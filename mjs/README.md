@@ -2,7 +2,7 @@
 
 ```
 node mjs/build.mjs            # -> mjs/build/doom128.d64   (needs node and exomizer; no cc65)
-node mjs/test-all.mjs         # build + prove it is the original (needs the reference build, see below, and x128)
+node mjs/test-all.mjs         # build + test: blobs, title screen, GAME STATE in x128 (byte checks against the original too when a reference build is in the root)
 ```
 
 `mjs/build/doom128.d64` is the C=128 disk of `make128.bat`: same 32 files, same order, **every file byte-identical** (the main program is the same exomizer-packed
@@ -14,22 +14,30 @@ image). `build.mjs` is: `link.mjs natural` (asm modules -> the cfg's memory map 
 |---|---|
 | `mjs/asm/*.asm` | the 24 project modules (the hand-written `.s`, and the C modules as compiler output with the C statements **and the C file's comments** as `;` lines) |
 | `mjs/asm/rt/*.asm` | the cc65 runtime library, 81 modules, disassembled from the original build (no source exists here) + `_equates.asm` (KERNAL / system symbols) |
-| `mjs/assets/` | levels 2-9, their music, intermission/victory music and the text screens: static files with their load addresses |
+| `mjs/asm/levels/*.asm`, `mjs/asm/music/*.asm` | levels 2-9 and all the music, each assembled ON ITS OWN at its load address (`blobs.mjs`): the separately loadable files |
+| `mjs/assets/text/` | the text screens (help, victory, credits, order), raw |
 | `mjs/tools/asm.mjs` | the assembler (lest-c64's `asm6502.mjs`, grown to reproduce ca65: expressions, illegal opcodes, ca65's long-branch rule, `!res`, PETSCII charmap) |
 | `mjs/link.mjs` | cfg-driven linker. `natural`: the real layout. `pinned <mod>`: one module at the original's addresses, compared byte for byte |
 | `mjs/tools/ca65tr.mjs`, `ccomments.mjs`, `rtgen.mjs`, `gen-cc65.sh`, `translate-all.mjs` | the porting tools (one-time; cc65 is only needed to rerun `gen-cc65.sh`) |
-| `mjs/tools/vice.mjs`, `shot.mjs`, `test-play.mjs`, `test-all.mjs` | x128 harness: monitor session, deterministic screenshots, scripted play-through |
+| `mjs/tools/vice.mjs`, `shot.mjs` | x128 harness: monitor session (resynchronised on connect), deterministic screenshots |
+| `mjs/tools/scenario.mjs`, `mjs/tests/scenarios.mjs`, `mjs/test-state.mjs`, `mjs/tests/baseline/*.json`, `mjs/tests/volatile.json` | GAME-STATE tests (below) |
+| `mjs/test-all.mjs` | the whole suite |
 
 ## How the port is checked
 
-The original build (`ref-build.bat` = `make128.bat` minus the launch) is the oracle: `refimage.mjs` loads its output into one memory picture and its `map.txt` into a
-module/segment table. `link.mjs natural` assembles everything from `mjs/asm` and requires all 151 module chunks, every exported label and all 9 output files
-(`doom_u128.prg stackcode sluts lowcode textures hicode e1m1 e1m1mus sounds`) to equal the original's. Then `test-all.mjs` checks the disk, boots both disks in x128
-for the same number of cycles (identical title-screen PNG) and plays both through the game's own input path with monitor breakpoints (menu -> new game -> walk, turn,
-walk): the camera position and angle at nine checkpoints are the same.
+**Bytes** (only while the layout is the original's): `link.mjs natural` assembles everything from `mjs/asm` and, if the original build's outputs (`ref-build.bat`) are in the repo root,
+requires all 151 module chunks, every exported label and all 9 output files to equal the original's; `blobs.mjs` does the same for the 19 level/music files against `src/levels` and `mid2vic`.
 
-(Whole-memory dumps of two runs are NOT compared: VICE's host-time-dependent parts make even two runs of the same disk differ in cycle counts by a few hundred
-thousand. The checkpoint states are what is deterministic.)
+**Game state** (survives any re-layout): `test-state.mjs` runs a scenario in x128 and compares the game's variables **by name**. The scenario stops the machine at the k-th call of
+`_readInput` (once per game frame) and pokes the keys the game would have scanned, so what happens depends on frame counts, not time. `link.mjs` writes `build/img/vars.json`
+(every variable of ZP/DATA/BSS: name, address, size) and `syms.json`; the test reads whatever the build's tables say, so no address is baked into a test.
+- `level1`: new game from the title menu, walk, turn, fire, use, strafe, back (8 checkpoints).
+- `levels`: warps through the game's own next-level path (`level`, `clev`, `endLevel`), so each of levels 2-9 and its music is loaded from the DISK, in god mode; walks in each (17 checkpoints).
+- 475 variables per checkpoint; 7 timing-dependent ones are skipped (`tests/volatile.json`: music position, `_frame`, `_acidBurn`, ...; found by running a scenario twice on one build).
+- Baselines (`tests/baseline/*.json`) were recorded from the ORIGINAL cc65 build. After an intended behaviour change, re-record from the new build and say why in the commit.
+  `node mjs/test-state.mjs record|check|volatile <d64> <imgDir> <scenario>`. A negative control (an injected difference) is found.
+
+Whole-memory dumps of two runs are NOT compared: VICE's host-time-dependent parts make even two runs of the same disk differ in cycle counts by a few hundred thousand.
 
 ## VICE rules
 

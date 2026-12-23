@@ -1,0 +1,62 @@
+// scenario.mjs -- run a scripted scenario on a build in x128 and read the game's STATE at checkpoints, by variable NAME.
+//
+// Why by name: the layout of the program will change (buffers are rehomed, variables move into zero page), so no address may be baked into a test. A build is
+// described by its two tables, written by link.mjs: syms.json (name -> address) and vars.json (every variable of the data segments: name, address, size).
+// The scenario drives the game through its own input path: the machine is stopped at the k-th call of _readInput (once per game frame) and the keys the game would
+// have scanned are poked into its key variables, so what happens depends on the frame count, not on wall-clock time.
+//
+//   scenario = { name, hits, events: [{ at, poke: { name: value | [bytes] } }], holds: [{ from, to, poke }], checkpoints: [hit, ...] }
+//   runScenario(d64, imgDir, scenario, { log }) -> { checkpoints: { [hit]: { [varName]: [bytes] } } }
+import { readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import { freePort, launch, textMonitor, LAUNCH_FLAGS } from './vice.mjs';
+
+const hex = n => n.toString(16);
+
+export async function runScenario(d64, imgDir, sc, { log = () => {} } = {}) {
+  const syms = JSON.parse(readFileSync(join(imgDir, 'syms.json'), 'utf8'));
+  const vars = JSON.parse(readFileSync(join(imgDir, 'vars.json'), 'utf8'));
+  const addr = n => { if (syms[n] === undefined) throw new Error(`scenario ${sc.name}: no symbol ${n}`); return syms[n]; };
+  // two reads cover all the state: zero page, and the span of DATA/BSS
+  const zp = vars.filter(v => v.seg === 'ZP'), mm = vars.filter(v => v.seg !== 'ZP');
+  const ranges = [[Math.min(...zp.map(v => v.addr)), Math.max(...zp.map(v => v.addr + v.size))], [Math.min(...mm.map(v => v.addr)), Math.max(...mm.map(v => v.addr + v.size))]];
+  const port = await freePort();
+  const v = await launch([...LAUNCH_FLAGS, '-40col', '-warp', '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`, '-autostart', resolve(d64)],
+    { hardCapMs: 900000, label: `scenario ${sc.name}` });
+  try {
+    const mon = await textMonitor(port, { replyMs: 300000 });
+    const RI = addr('_readInput');
+    await mon.cmd(`break ${hex(RI)}`);
+    const poke = async obj => { for (const [n, val] of Object.entries(obj)) await mon.cmd(`> ${hex(addr(n))} ${[].concat(val).map(b => b.toString(16)).join(' ')}`); };
+    const out = {};
+    for (let h = 1; h <= sc.hits; h++) {
+      let o = await mon.cmd('x');
+      for (let k = 0; k < 40 && mon.pcOf(o) !== RI; k++) o = await mon.cmd('x');   // autostart can enter the monitor early on: resume
+      if (mon.pcOf(o) !== RI) throw new Error(`scenario ${sc.name}, hit ${h}: stopped at $${hex(mon.pcOf(o))}, not _readInput`);
+      for (const e of sc.events) if (e.at === h) await poke(e.poke);
+      for (const hd of sc.holds ?? []) if (h >= hd.from && h < hd.to) await poke(hd.poke);
+      if (sc.checkpoints.includes(h)) {
+        const mems = []; for (const [a, b] of ranges) mems.push([a, await mon.mem(a, b - a)]);
+        const snap = {};
+        for (const x of vars) { const [base, bytes] = mems.find(([a, m]) => x.addr >= a && x.addr + x.size <= a + m.length) ?? []; if (bytes) snap[x.name] = bytes.slice(x.addr - base, x.addr - base + x.size); }
+        out[h] = snap; log(`  checkpoint ${h}: ${Object.keys(snap).length} variables`);
+      }
+    }
+    return { checkpoints: out };
+  } finally { v.kill(); }
+}
+
+// compare two results (same variable names): -> { compared, differ: [{ at, name, a, b }] }; `skip` = Set of volatile names
+export function compare(a, b, skip = new Set()) {
+  let compared = 0; const differ = [];
+  for (const at of Object.keys(a.checkpoints)) {
+    const x = a.checkpoints[at], y = b.checkpoints[at] ?? {};
+    for (const name of Object.keys(x)) {
+      if (skip.has(name)) continue;
+      if (!(name in y)) { differ.push({ at, name, a: x[name], b: null }); continue; }
+      compared++;
+      if (x[name].length !== y[name].length || x[name].some((byte, i) => byte !== y[name][i])) differ.push({ at, name, a: x[name], b: y[name] });
+    }
+  }
+  return { compared, differ };
+}

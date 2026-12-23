@@ -175,6 +175,24 @@ if (mode === 'pinned') {
     if (nd) fb++;
   }
   writeFileSync(join(HERE, 'build/img/syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
+  // vars.json: every named variable of the data segments -- name, address, size (to the next name in its chunk) -- so a test can compare game STATE by name
+  // whatever the layout. Zero page: the equates of zeropage.asm and the library's zero-page labels, each running to the next one (at most 8 bytes).
+  {
+    const vars = [];
+    const VSEG = new Set(['DATA', 'BSS', 'ZPSAVE']);
+    for (const c of res.chunks) {
+      const [mod, seg] = c.id.split(':'); if (!VSEG.has(seg) || c.end <= c.start) continue;
+      const ls = [...res.labels].filter(([, a]) => a >= c.start && a < c.end).sort((x, y) => x[1] - y[1]);
+      ls.forEach(([name, addr], i) => { const next = ls.slice(i + 1).find(([, a]) => a > addr); vars.push({ name, addr, size: (next ? next[1] : c.end) - addr, seg, mod }); });
+    }
+    const zp = []; const zsrc = readFileSync(join(HERE, 'asm/zeropage.asm'), 'latin1').split(/\r?\n/);
+    for (const t of zsrc) { const m = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$([0-9a-fA-F]{1,2})\b/.exec(t); if (m) zp.push([m[1], parseInt(m[2], 16)]); }
+    for (const c of res.chunks) if (c.id.endsWith(':ZEROPAGE')) for (const [n, a] of res.labels) if (a >= c.start && a < c.end) zp.push([n, a]);
+    zp.sort((x, y) => x[1] - y[1]);
+    zp.forEach(([name, addr], i) => { const next = zp.slice(i + 1).find(([, a]) => a > addr); if (addr >= 2) vars.push({ name, addr, size: Math.min(8, next ? next[1] - addr : 1), seg: 'ZP', mod: 'zeropage' }); });
+    writeFileSync(join(HERE, 'build/img/vars.json'), JSON.stringify(vars));
+  }
+
   console.log(bad || lb || fb ? `natural: ${bad} chunk(s), ${lb} label(s), ${fb} file(s) differ` : ref ? `natural: all ${ok} chunks, all labels and all ${files.size} files equal the original's` : `natural: ${files.size} files written (unchecked)`);
   process.exit(bad || lb || fb ? 1 : 0);
 } else if (mode) { console.error('usage: link.mjs pinned <module...> | natural'); process.exit(2); }
