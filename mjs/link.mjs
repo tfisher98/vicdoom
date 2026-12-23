@@ -153,7 +153,10 @@ if (LAYOUT) {
   const env = { ...process.env, LINK_BASE: '1', ASM_ALLOW_OVERLAP: '1' };
   execFileSync(process.execPath, [join(HERE, 'link.mjs')], { env, stdio: 'pipe' });
   execFileSync(process.execPath, [join(HERE, 'tools/classify.mjs')], { env, stdio: 'pipe' });
-  layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp: JSON.parse(readFileSync(join(HERE, 'layout/zp.json'), 'utf8')), opts: {} };
+  const zp = JSON.parse(readFileSync(join(HERE, 'layout/zp.json'), 'utf8'));
+  // ZP_POOL=$30-$3f,$50-$55 overrides the pool (the zero-page probe builds a second disk whose promoted variables sit elsewhere; see zpprobe.mjs)
+  if (process.env.ZP_POOL) zp.pool = process.env.ZP_POOL.split(',').flatMap(r => { const [a, b = a] = r.split('-').map(x => parseInt(x.replace('$', ''), 16)); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+  layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp, opts: {} };
 }
 const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl } = layoutProgram(layout);
 if (ovl) for (const r of ovl.report) console.log(r);
@@ -214,7 +217,8 @@ writeFileSync(join(IMG, 'lines.json'), JSON.stringify(res.listing.filter(l => l.
   for (const m of lmods) for (const x of m.chunks.get('ZEROPAGE') ?? []) { const t = code(x); const e = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$([0-9a-fA-F]{1,2})\b/.exec(t); if (e) { zp.push([e[1], parseInt(e[2], 16)]); const sz = /;\s*([0-9]+) byte/.exec(x.text); if (sz) zsize.set(e[1], +sz[1]); } }
   for (const c of res.chunks) if (c.id.endsWith(':ZEROPAGE')) for (const n of labelsIn(c.id)) zp.push([n, res.labels.get(n)]);
   zp.sort((x, y) => x[1] - y[1]);
-  zp.forEach(([name, addr], i) => { const next = zp.slice(i + 1).find(([, a]) => a > addr); if (addr >= 2) vars.push({ name, addr, size: zsize.get(name) ?? Math.min(8, next ? next[1] - addr : 1), seg: 'ZP', mod: 'zeropage' }); });
+  // a named zero-page variable runs to the next NAMED one, not to a promoted variable that happens to sit just above it (that would grow its recorded size when the pool moves)
+  zp.forEach(([name, addr], i) => { const next = zp.slice(i + 1).find(([n, a]) => a > addr && (zsize.has(name) || !zsize.has(n))); if (addr >= 2) vars.push({ name, addr, size: zsize.get(name) ?? Math.min(8, next ? next[1] - addr : 1), seg: 'ZP', mod: 'zeropage' }); });
   writeFileSync(join(IMG, 'vars.json'), JSON.stringify(vars));
 }
 

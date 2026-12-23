@@ -14,7 +14,7 @@ import { freePort, launch, textMonitor, LAUNCH_FLAGS } from './vice.mjs';
 const hex = n => n.toString(16);
 
 // opts: log(msg); setup(mon) after the _readInput breakpoint is set (e.g. a tracepoint); onReply(hit, text) with everything the monitor printed up to that hit
-export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply } = {}) {
+export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply, onEarly } = {}) {
   const syms = JSON.parse(readFileSync(join(imgDir, 'syms.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(imgDir, 'vars.json'), 'utf8'));
   const addr = n => { if (syms[n] === undefined) throw new Error(`scenario ${sc.name}: no symbol ${n}`); return syms[n]; };
@@ -30,14 +30,24 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
     await mon.cmd(`break ${hex(RI)}`);
     if (setup) await setup(mon, addr);
     const poke = async obj => { for (const [n, val] of Object.entries(obj)) await mon.cmd(`> ${hex(addr(n))} ${[].concat(val).map(b => b.toString(16)).join(' ')}`); };
-    const out = {};
+    const out = {}; let driver = null;
     for (let h = 1; h <= sc.hits; h++) {
       let o = await mon.cmd('x');
-      for (let k = 0; k < 40 && mon.pcOf(o) !== RI; k++) { onReply?.(0, o); o = await mon.cmd("x"); }   // autostart can enter the monitor early on (or the boot loads files before the first frame): resume
+      for (let k = 0; k < (sc.maxEarly ?? 40) && mon.pcOf(o) !== RI; k++) { onReply?.(0, o); await onEarly?.(o, mon); o = await mon.cmd("x"); }   // autostart can enter the monitor early on (or the boot loads files before the first frame): resume
       if (mon.pcOf(o) !== RI) throw new Error(`scenario ${sc.name}, hit ${h}: stopped at $${hex(mon.pcOf(o))}, not _readInput`);
       onReply?.(h, o);
       for (const e of sc.events) if (e.at === h) await poke(e.poke);
       for (const hd of sc.holds ?? []) if (h >= hd.from && h < hd.to) await poke(hd.poke);
+      if (sc.driver) {                                      // closed loop: a generator that sees the game's state each frame (sc.stateVars, one byte each) and yields the pokes
+        if (!driver) { driver = sc.driver(); driver.next(); }
+        const st = {}; for (const n of sc.stateVars) st[n] = (await mon.mem(addr(n), 1))[0];
+        if (process.env.SCLOG) {                            // debugging: which routine called _readInput (the return address on the stack)
+          const sp = parseInt(/SP:([0-9a-f]{2})/.exec(o)?.[1] ?? '0', 16), b = await mon.mem(0x100 + sp + 1, 2), ra = (b[0] | b[1] << 8) + 1;
+          const near = Object.entries(syms).filter(([n, a]) => a <= ra && !/_L[0-9A-F]{4}/.test(n) && a > 0x1c00).sort((x, y) => y[1] - x[1])[0];
+          console.log('hit', h, JSON.stringify(st), 'called from', near ? `${near[0]}+${ra - near[1]}` : '$' + ra.toString(16));
+        }
+        const r = driver.next(st); if (r.done) break; if (r.value) await poke(r.value);
+      }
       if (sc.checkpoints.includes(h)) {
         const mems = []; for (const [a, b] of ranges) mems.push([a, await mon.mem(a, b - a)]);
         const snap = {};

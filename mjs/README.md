@@ -102,10 +102,32 @@ cc65 passes arguments on a software stack (`sp`, $02/$03; `pusha`, `pushax`, `ld
 
 ## The zero page
 
-The KERNAL is mostly disabled but used for file loading and the screen editor. `zpprobe.mjs` traces stores into `$02-$ff` in x128 across a scripted run and keeps those made by KERNAL ROM code (`layout/zpprobe.json`): during play and
-loads it writes 32 bytes, all `$90` and up. `zpmap.mjs` builds the pool conservatively: it reserves the named zero-page variables, every literal zero-page operand, everything the ROM was seen to write, and all of `$90-$ff` whether
-seen or not (the probe has not covered the end-of-level and victory screens, the options menu or the cheats). That leaves 26 bytes (`$1e-$2f`, `$3e-$3f`, `$8a-$8f`). Each is worth about 87 cycles per frame; the next candidates are ranked by
-`classify.mjs` (the analysis itself is the library's: refs, zero-page save sites, pointers, page assumptions -> FIXED / PAGE / ALIGN / MOVE).
+The pool is measured, not guessed: **a byte is free unless the game uses it or the KERNAL touches it after the game has started.** `zpmap.mjs` builds `layout/zp.json` from
+- the game's own use (`tools/zpowners.mjs`): the CPU port, the named zero-page variables, every literal zero-page operand, and every zero-page address the code reaches *by name* through an equate (`KEY_COUNT`, `ST`, `CURS_X` ...);
+- `layout/zpprobe.json`: every zero-page byte KERNAL code **read or wrote** once the game was running (below). Nothing is reserved on a guess any more (the old policy held back all of `$90-$ff`).
+
+Result: **74 free bytes** (`$1e-$2f $3e $3f $8a-$8f $96 $97 $9b $9c $a5-$ab $b0-$b6 $bd-$bf $c1 $c2 $c5 $c8-$cb $ce $cf $da-$df $ea $ed $ee $f2 $f7 $f9-$ff`) where there were 26; the KERNAL uses 60 bytes. With 57 variables promoted
+instead of 22: 797 instructions shortened instead of 413, CODE -382 bytes, about -2,000 cycles per frame.
+
+**`zpprobe.mjs`** arms at the game's own entry (`$1c0d` the second time: the first is the packer's decruncher) so the boot is not counted, and combines two views, because neither is complete:
+- `trace store` on the bytes nobody owns: this sees what VICE's own **traps** write. Loading a file does not run the KERNAL's IEC code; VICE intercepts it and sets `$a4` (17,446 times in one run), `$ae`... directly, which no
+  instruction trace can see (a first version without it promoted a variable into `$a4` and the level loads overwrote it: the game-state test caught it).
+- `trace exec` on the ROM (`$c000-$ffff`) and the KERNAL's RAM routines (`$0200-$03ff`), decoding each instruction's zero-page operands (`lda ($c3),y` reads `$c3` and `$c4`; `lda $d0,x` uses X): VICE does not report zero-page loads.
+Stores are only traced on bytes the disk under test has not promoted a variable into (the game would hit the tracepoint millions of times), so there are two probe disks with different pools (`ZP_POOL=...`): run A, then run B
+`MERGE=1` into the same file. Pool B must avoid the bytes run A found the KERNAL using:
+```
+ZP_POOL='$1e-$2f,$3e-$3f,$8a-$8f' node mjs/build.mjs mjs/build/probe-A.d64 && cp -r mjs/build/img mjs/build/img-probe-A
+node mjs/zpprobe.mjs rom mjs/layout/zpprobe.json mjs/build/probe-A.d64 mjs/build/img-probe-A 1e-2f,3e-3f,8a-8f
+ZP_POOL='$a5-$ab,$b0-$b6,$da-$df,$f9-$fe' node mjs/build.mjs mjs/build/probe-B.d64 && cp -r mjs/build/img mjs/build/img-probe-B
+MERGE=1 node mjs/zpprobe.mjs rom mjs/layout/zpprobe.json mjs/build/probe-B.d64 mjs/build/img-probe-B a5-ab,b0-b6,da-df,f9-fe
+node mjs/zpmap.mjs && node mjs/build.mjs
+```
+
+The scenario `rom` (tests/scenarios.mjs) is a **closed loop**: a driver sees the game's state each frame (menu, item, level, health, frame counter) and presses the next key when the game is ready. It reaches the title menu, options and
+volumes, the controls and credits text screens, new game, level load, the pause menu, the automap, the end-of-level and victory screens, death, and a second new game; the probe prints which game routines were reached (`runMenu x3,
+load_full_text_screen x4, load_data_file x16, automap, meltScreen x2, summaryScreen, victoryScreen ...`). The text screens wait for a key through the KERNAL's own key count, which the probe answers at `_scan_keyboard`.
+**What it cannot show** is a ROM path the scenario did not take (a disk error, a screen scrolling at the bottom row ...): a repeat run added no byte, which is evidence, not proof. Cheats are compiled out (`#if 0`).
+`classify.mjs` ranks the next candidates (the analysis itself is the library's: refs, zero-page save sites, pointers, page assumptions -> FIXED / PAGE / ALIGN / MOVE).
 
 ## VICE rules
 

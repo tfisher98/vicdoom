@@ -25,7 +25,55 @@
   140,
   141,
   142,
-  143
+  143,
+  150,
+  151,
+  155,
+  156,
+  165,
+  166,
+  167,
+  168,
+  169,
+  170,
+  171,
+  176,
+  177,
+  178,
+  179,
+  180,
+  181,
+  182,
+  189,
+  190,
+  191,
+  193,
+  194,
+  197,
+  200,
+  201,
+  202,
+  203,
+  206,
+  207,
+  218,
+  219,
+  220,
+  221,
+  222,
+  223,
+  234,
+  237,
+  238,
+  242,
+  247,
+  249,
+  250,
+  251,
+  252,
+  253,
+  254,
+  255
  ],
  "reserved": [
   {
@@ -502,259 +550,139 @@
   },
   {
    "addr": 144,
-   "owner": "KERNAL ROM writes ($e43e $f2d3 $e38c)"
+   "owner": "equate ST in rt/crt0"
   },
   {
    "addr": 145,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($f66e $f65b)"
   },
   {
    "addr": 146,
-   "owner": "KERNAL ROM writes ($f188 $e096)"
+   "owner": "KERNAL ROM reads + writes ($f188 $f1cf)"
   },
   {
    "addr": 147,
-   "owner": "KERNAL ROM writes ($f26c $e096)"
+   "owner": "KERNAL ROM reads + writes ($f2e5 $f26c $f535)"
   },
   {
    "addr": 148,
-   "owner": "KERNAL ROM writes ($e508 $e34e $e096)"
+   "owner": "KERNAL ROM reads + writes ($e503 $e344 $e508)"
   },
   {
    "addr": 149,
    "owner": "KERNAL ROM writes ($e511 $e353 $e4d2)"
   },
   {
-   "addr": 150,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 151,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
    "addr": 152,
-   "owner": "KERNAL ROM writes ($efca $f1e6 $f224)"
+   "owner": "KERNAL ROM reads + writes ($f207 $efca $f1e6)"
   },
   {
    "addr": 153,
-   "owner": "KERNAL ROM writes ($f23a $e096 $f123)"
+   "owner": "KERNAL ROM reads + writes ($f23a $f22f)"
   },
   {
    "addr": 154,
-   "owner": "KERNAL ROM writes ($f236 $f169 $e096)"
-  },
-  {
-   "addr": 155,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 156,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($ef7a $f236 $f169)"
   },
   {
    "addr": 157,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($f50f $f71e)"
   },
   {
    "addr": 158,
-   "owner": "KERNAL ROM writes ($f285 $e096)"
+   "owner": "KERNAL ROM reads + writes ($f285 $f2c0)"
   },
   {
    "addr": 159,
-   "owner": "KERNAL ROM writes ($f28e $e096 $f89a)"
+   "owner": "KERNAL ROM reads + writes ($f3d9 $f28e $f29b)"
   },
   {
    "addr": 160,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($f60b)"
   },
   {
    "addr": 161,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($f607)"
   },
   {
    "addr": 162,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($f5f8 $f603)"
   },
   {
    "addr": 163,
-   "owner": "KERNAL ROM writes ($e349 $e350 $e096)"
+   "owner": "KERNAL ROM reads + writes ($e349 $e350)"
   },
   {
    "addr": 164,
-   "owner": "KERNAL ROM writes ($e43e $e096)"
-  },
-  {
-   "addr": 165,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 166,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 167,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 168,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 169,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 170,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 171,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM writes ($e43e)"
   },
   {
    "addr": 172,
-   "owner": "KERNAL ROM writes ($fc4e $e096 $f8f2)"
+   "owner": "KERNAL ROM writes ($fc4e)"
   },
   {
    "addr": 173,
-   "owner": "KERNAL ROM writes ($fc50 $e096 $f8f4)"
+   "owner": "KERNAL ROM writes ($fc50)"
   },
   {
    "addr": 174,
-   "owner": "KERNAL ROM writes ($f2fe $f2b3 $e096)"
+   "owner": "KERNAL ROM reads + writes ($f2fe $2b8 $f2b3)"
   },
   {
    "addr": 175,
-   "owner": "KERNAL ROM writes ($f302 $f2b8 $e096)"
-  },
-  {
-   "addr": 176,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 177,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 178,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 179,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 180,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 181,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 182,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($2b8 $f302 $f304)"
   },
   {
    "addr": 183,
-   "owner": "KERNAL ROM writes ($f731 $f3b3 $f29d)"
+   "owner": "KERNAL ROM reads + writes ($f0ff $f731 $f3b3)"
   },
   {
    "addr": 184,
-   "owner": "KERNAL ROM writes ($f215 $f738 $e096)"
+   "owner": "KERNAL ROM reads + writes ($f738 $f215 $efbd)"
   },
   {
    "addr": 185,
-   "owner": "KERNAL ROM writes ($f21a $f73c $efd5)"
+   "owner": "KERNAL ROM reads + writes ($f73c $f21a $efd5)"
   },
   {
    "addr": 186,
-   "owner": "KERNAL ROM writes ($f21f $f73a $e096)"
+   "owner": "KERNAL ROM reads + writes ($f73a $f21f $f272)"
   },
   {
    "addr": 187,
-   "owner": "KERNAL ROM writes ($f733 $e096)"
+   "owner": "KERNAL ROM reads + writes ($2a9 $f733)"
   },
   {
    "addr": 188,
-   "owner": "KERNAL ROM writes ($f735 $e096)"
-  },
-  {
-   "addr": 189,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 190,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 191,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($2a9 $f735)"
   },
   {
    "addr": 192,
    "owner": "literal in drawColumnAsm_c128"
   },
   {
-   "addr": 193,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 194,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
    "addr": 195,
-   "owner": "KERNAL ROM writes ($f265 $e096 $e05b)"
+   "owner": "KERNAL ROM writes ($f265)"
   },
   {
    "addr": 196,
-   "owner": "KERNAL ROM writes ($f267 $e096 $e05d)"
-  },
-  {
-   "addr": 197,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM writes ($f267)"
   },
   {
    "addr": 198,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($f7c4 $f73f)"
   },
   {
    "addr": 199,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 200,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 201,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 202,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 203,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "equate FNAM_BANK in rt/crt0"
   },
   {
    "addr": 204,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c5a9 $c581 $c64a)"
   },
   {
    "addr": 205,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 206,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 207,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c5a9 $c586 $c64f)"
   },
   {
    "addr": 208,
@@ -774,179 +702,107 @@
   },
   {
    "addr": 212,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c569 $c69a $c5bc)"
   },
   {
    "addr": 213,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c69c $c656)"
   },
   {
    "addr": 214,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM writes ($c739)"
   },
   {
    "addr": 215,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "equate MODE in rt/color"
   },
   {
    "addr": 216,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c19f $c1af)"
   },
   {
    "addr": 217,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 218,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 219,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 220,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 221,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 222,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 223,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c1ea)"
   },
   {
    "addr": 224,
-   "owner": "KERNAL ROM writes ($c166 $cd39 $e096)"
+   "owner": "KERNAL ROM reads + writes ($c166 $c17c $cc44)"
   },
   {
    "addr": 225,
-   "owner": "KERNAL ROM writes ($c17a $cd39 $e096)"
+   "owner": "KERNAL ROM reads + writes ($c17a $c180 $cc44)"
   },
   {
    "addr": 226,
-   "owner": "KERNAL ROM writes ($c17e $cd39 $e096)"
+   "owner": "KERNAL ROM reads + writes ($c17e $cc47)"
   },
   {
    "addr": 227,
-   "owner": "KERNAL ROM writes ($c191 $cd39 $e096)"
+   "owner": "KERNAL ROM reads + writes ($c191 $cc47)"
   },
   {
    "addr": 228,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($cc71)"
   },
   {
    "addr": 229,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($cc6d $cc97)"
   },
   {
    "addr": 230,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($cc7a $cc9d)"
   },
   {
    "addr": 231,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c33e $cbf0 $cc7e)"
   },
   {
    "addr": 232,
-   "owner": "KERNAL ROM writes ($cc8d $ef10 $c154)"
+   "owner": "KERNAL ROM writes ($cc8d)"
   },
   {
    "addr": 233,
-   "owner": "KERNAL ROM writes ($cc88 $ef0c $c15a)"
-  },
-  {
-   "addr": 234,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM writes ($cc88)"
   },
   {
    "addr": 235,
-   "owner": "KERNAL ROM writes ($cc8b $cbc3 $cbca)"
+   "owner": "equate CURS_Y in rt/cputc, rt/gotoxy"
   },
   {
    "addr": 236,
-   "owner": "KERNAL ROM writes ($cbfc $cc86 $cc18)"
-  },
-  {
-   "addr": 237,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 238,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "equate CURS_X in rt/cputc, rt/gotoxy"
   },
   {
    "addr": 239,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c72d $c743 $c30c)"
   },
   {
    "addr": 240,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads + writes ($c30e $c74d)"
   },
   {
    "addr": 241,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 242,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "equate CHARCOLOR in rt/color"
   },
   {
    "addr": 243,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c322)"
   },
   {
    "addr": 244,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c7c5)"
   },
   {
    "addr": 245,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c328 $c7bd $c313)"
   },
   {
    "addr": 246,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 247,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "KERNAL ROM reads ($c32e)"
   },
   {
    "addr": 248,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 249,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 250,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 251,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 252,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 253,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 254,
-   "owner": "KERNAL area (reserved, not seen written)"
-  },
-  {
-   "addr": 255,
-   "owner": "KERNAL area (reserved, not seen written)"
+   "owner": "equate SCROLL in rt/cputc"
   }
  ]
 }
