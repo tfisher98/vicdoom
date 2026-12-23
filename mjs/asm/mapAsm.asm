@@ -1,0 +1,1214 @@
+; mapAsm  (translated from mapAsm.s by ca65tr.mjs)
+; exports: _preTransformSectors _transformSectorToScreenSpace _getTransformedX _getTransformedY _getScreenX _getNumVerts _getVertexX _getVertexY _getNumSectors _getVertexIndex _getEdgeIndex _getEdgeLen _getOtherSector getOtherSector _getNextEdge _getEdgeTexture _setEdgeTexture _resetDoorClosedAmounts _isEdgeDoor _isEdgeSwitch _isDoorClosed _basicOpenDoor _basicCloseDoor getEdgeIndex getSectorVertexXY _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType vertX edgeTex secVerts numVerts _setObjectX _setObjectY _setObjectSector _setObjectType _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _addObjectToSector _removeObjectFromSector _getFirstObjectInSector _getNextObjectInSector _getNumEnemies _getNumItems _getNumSecrets _getParTime _resetSectorsVisited _setSectorVisited _getNumVisitedSecrets _playerOverlapsEdge clampIntToChar
+; imports: sp _getCurSector _getPlayerX _getPlayerY vertexCount vertexCounter vertexCounterPP x_L x_R outsideSector xToTransform yToTransform cosa sina cameraX cameraY PRODUCT edgeIndex sectorIndex numberOfVerts
+
+
+; sector/vertex functions
+
+; sector/edge functions
+
+
+
+; object functions
+
+
+
+
+
+
+
+
+
+; ---- begin include e1m1.s
+
+!segment MAPDATA
+; sector data
+secVerts:
+	!byte 3, 0, 1, 2, 0, 0, 0, 0, 0, 4, 5, 1, 7, 6, 0, 0
+	!byte 11, 12, 7, 6, 5, 51, 13, 0, 15, 16, 17, 18, 12, 11, 13, 14
+	!byte 19, 20, 16, 15, 0, 0, 0, 0, 9, 21, 22, 23, 10, 0, 0, 0
+	!byte 23, 22, 24, 27, 28, 31, 32, 34, 31, 28, 29, 30, 0, 0, 0, 0
+	!byte 27, 24, 25, 26, 0, 0, 0, 0, 35, 26, 25, 33, 36, 0, 0, 0
+	!byte 34, 32, 35, 36, 70, 69, 68, 0, 36, 33, 44, 37, 0, 0, 0, 0
+	!byte 37, 44, 39, 38, 0, 0, 0, 0, 40, 38, 39, 43, 42, 41, 0, 0
+	!byte 78, 43, 75, 83, 82, 81, 0, 0, 80, 79, 78, 81, 0, 0, 0, 0
+	!byte 64, 63, 41, 42, 45, 46, 0, 0, 86, 65, 63, 64, 47, 46, 45, 44
+	!byte 86, 66, 67, 65, 29, 0, 0, 0, 88, 48, 46, 45, 47, 89, 49, 50
+	!byte 53, 51, 50, 49, 56, 54, 58, 57, 53, 52, 87, 51, 0, 0, 0, 0
+	!byte 87, 52, 48, 88, 0, 0, 0, 0, 90, 55, 54, 56, 32, 0, 0, 0
+	!byte 89, 47, 55, 90, 0, 0, 0, 0, 61, 62, 57, 58, 59, 60, 0, 0
+	!byte 73, 76, 85, 74, 27, 78, 0, 0, 43, 39, 73, 74, 75, 110, 0, 0
+	!byte 83, 85, 76, 77, 84, 82, 0, 0, 6, 7, 8, 9, 10, 5, 4, 81
+	!byte 68, 69, 70, 71, 72, 67, 66, 0
+	!fill 264, 0
+
+secEdges:
+	!byte 3, 0, 1, 2, 0, 0, 0, 0, 4, 5, 6, 0, 76, 6, 0, 0
+	!byte 13, 14, 8, 12, 77, 61, 51, 0, 18, 19, 20, 21, 13, 15, 16, 17
+	!byte 23, 24, 18, 22, 0, 0, 0, 0, 25, 105, 26, 106, 11, 0, 0, 0
+	!byte 26, 27, 31, 32, 36, 42, 40, 39, 36, 33, 34, 35, 0, 0, 0, 0
+	!byte 31, 28, 29, 30, 0, 0, 0, 0, 37, 29, 38, 119, 44, 0, 0, 0
+	!byte 40, 41, 44, 43, 82, 83, 89, 0, 119, 107, 51, 108, 0, 0, 0, 0
+	!byte 51, 50, 46, 45, 0, 0, 0, 0, 104, 46, 80, 49, 48, 47, 0, 0
+	!byte 92, 83, 91, 120, 86, 90, 0, 0, 88, 89, 90, 87, 0, 0, 0, 0
+	!byte 97, 70, 48, 52, 53, 71, 0, 0, 100, 72, 97, 99, 41, 40, 39, 38
+	!byte 98, 73, 74, 100, 21, 0, 0, 0, 110, 55, 53, 54, 112, 117, 56, 103
+	!byte 60, 61, 56, 118, 58, 62, 63, 64, 59, 111, 101, 60, 0, 0, 0, 0
+	!byte 111, 109, 110, 102, 0, 0, 0, 0, 114, 57, 58, 116, 94, 0, 0, 0
+	!byte 112, 113, 114, 115, 0, 0, 0, 0, 68, 69, 63, 65, 66, 67, 0, 0
+	!byte 84, 121, 85, 122, 101, 102, 0, 0, 80, 81, 122, 82, 83, 152, 0, 0
+	!byte 95, 121, 96, 93, 94, 120, 0, 0, 8, 9, 10, 11, 124, 5, 7, 119
+	!byte 123, 76, 77, 78, 79, 73, 75, 0
+	!fill 264, 0
+
+; summary data (8 bytes)
+numVerts:
+	!byte 91
+numEdges:
+	!byte 125
+mapAsm__numSectors:
+	!byte 31
+numObj:
+	!byte 35
+playerSpawnX:
+	!byte -17
+playerSpawnY:
+	!byte -11
+playerSpawnAngle:
+	!byte 0
+playerSpawnSector:
+	!byte 0
+numEnemies:
+	!byte 14
+numItems:
+	!byte 8
+numSecrets:
+	!byte 2
+parTime:
+	!byte 30
+secretSectors:
+	!byte 28, 30
+	!fill 6, 0
+
+; sector info
+secNumVerts:
+	!byte 4, 4, 4, 8, 4, 5, 8, 4, 4, 5, 4, 4, 4, 6, 6, 4
+	!byte 6, 4, 4, 8, 8, 4, 4, 4, 4, 6, 4, 5, 6, 7, 7
+	!fill 33, 0
+
+; object data
+objXhi:
+	!byte -19, -19, -11, -11, -46, -46, -14, -60, -50, 51, 40, -56, 6, 16, 23, 28
+	!byte 46, 40, 7, 38, 34, 47, 42, 38, 58, 59, 42, 31, 47, 36, 16, 25
+	!byte -50, 7, 7
+	!fill 13, 0
+
+objYhi:
+	!byte 0, 7, 7, 0, 0, 7, 11, 3, 7, -8, -48, 3, 19, 27, 28, -14
+	!byte -18, -34, 3, 11, -33, -33, -5, 0, -7, 0, -51, -29, 2, -4, 25, 1
+	!byte 0, 7, -1
+	!fill 13, 0
+
+objType:
+	!byte 13, 13, 13, 13, 13, 13, 12, 5, 0, 1, 1, 0, 0, 0, 0, 0
+	!byte 0, 0, 6, 0, 12, 12, 1, 0, 7, 8, 8, 1, 15, 15, 8, 7
+	!byte 17, 15, 15
+	!fill 13, 0
+
+objSec:
+	!byte 29, 29, 29, 29, 3, 3, 29, 4, 3, 14, 25, 4, 6, 7, 9, 17
+	!byte 15, 19, 30, 12, 22, 24, 13, 13, 28, 28, 25, 22, 27, 13, 7, 30
+	!byte 3, 30, 30
+	!fill 13, 0
+
+; vertex data
+vertX:
+	!byte -20, -14, -14, -20, -28, -6, -28, -28, -28, -12, -6, -37, -37, -39, -48, -55
+	!byte -55, -48, -39, -63, -63, -9, 4, 4, 4, 26, 20, 14, 14, 18, 18, 14
+	!byte 14, 26, 4, 20, 26, 33, 37, 43, 33, 38, 43, 49, 37, 43, 38, 45
+	!byte 36, 45, 36, 34, 28, 28, 53, 53, 47, 37, 42, 44, 44, 35, 35, 38
+	!byte 38, 20, 15, 20, -3, -3, 23, 30, 30, 48, 51, 52, 56, 61, 49, 45
+	!byte 45, 49, 56, 56, 61, 56, 15, 34, 36, 45, 47
+	!fill 49, 0
+
+vertY:
+	!byte -10, -10, -13, -13, -6, -6, -1, 8, 13, 13, 13, 1, 6, -3, -3, 0
+	!byte 7, 10, 10, 0, 7, 25, 29, 23, 37, 37, 32, 32, 30, 30, 23, 23
+	!byte 21, 22, 16, 21, 16, 14, 8, 8, -6, -9, -9, -7, 20, -21, -21, -25
+	!byte -25, -38, -38, -38, -25, -44, -44, -25, -38, -44, -44, -48, -53, -53, -48, -12
+	!byte -17, -12, -7, -7, -7, 13, 13, 6, -7, 7, 2, -5, 13, 11, -14, -14
+	!byte -20, -20, -17, -11, -15, 6, -17, -36, -36, -36, -36
+	!fill 49, 0
+
+; edge data
+edgeTex:
+	!byte 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	!byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70, 3, 3, 0, 2, 0
+	!byte 2, 2, 0, 2, 0, 2, 3, 3, 0, 2, 2, 3, 0, 1, 0, 1
+	!byte 0, 1, 1, 0, 1, 70, 0, 0, 0, 4, 0, 4, 2, 0, 4, 70
+	!byte 4, 0, 0, 0, 197, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0
+	!byte 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1
+	!byte 1, 64, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0
+	!byte 4, 4, 0, 0, 0, 0, 0, 200, 105, 200, 105, 0, 0
+	!fill 75, 0
+
+edgeSec1:
+	!byte 0, -1, -1, -1, -1, 1, -1, -1, 2, -1, -1, 5, -1, 2, -1, -1
+	!byte -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, 5, -1, -1, 8, -1, 6
+	!byte -1, -1, -1, -1, 6, -1, -1, -1, 6, -1, -1, -1, 9, -1, 12, -1
+	!byte 13, -1, -1, 11, -1, 16, -1, -1, 19, -1, 20, -1, 20, -1, -1, 20
+	!byte -1, -1, -1, -1, -1, -1, -1, -1, -1, 18, -1, -1, -1, -1, -1, -1
+	!byte 13, -1, -1, 14, -1, -1, -1, -1, -1, -1, 14, -1, -1, -1, -1, -1
+	!byte -1, 16, -1, -1, 17, -1, -1, -1, -1, -1, -1, -1, -1, -1, 19, 21
+	!byte 19, -1, 23, -1, -1, -1, -1, 9, 14, 26, 26, -1, -1
+	!fill 75, 0
+
+edgeSec2:
+	!byte 1, -1, -1, -1, -1, 29, -1, -1, 29, -1, -1, 29, -1, 3, -1, -1
+	!byte -1, -1, 4, -1, -1, -1, -1, -1, -1, -1, 6, -1, -1, 9, -1, 8
+	!byte -1, -1, -1, -1, 7, -1, -1, -1, 10, -1, -1, -1, 10, -1, 13, -1
+	!byte 16, -1, -1, 12, -1, 19, -1, -1, 20, -1, 23, -1, 21, -1, -1, 25
+	!byte -1, -1, -1, -1, -1, -1, -1, -1, -1, 30, -1, -1, -1, -1, -1, -1
+	!byte 27, -1, -1, 27, -1, -1, -1, -1, -1, -1, 15, -1, -1, -1, -1, -1
+	!byte -1, 17, -1, -1, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, 22, 22
+	!byte 24, -1, 24, -1, -1, -1, -1, 11, 28, 28, 27, -1, -1
+	!fill 75, 0
+
+edgeLen:
+	!byte 6, 3, 6, 3, 9, 22, 9, 5, 9, 5, 16, 6, 10, 5, 10, 5
+	!byte 9, 8, 7, 8, 9, 5, 8, 7, 8, 13, 6, 8, 22, 8, 6, 12
+	!byte 2, 4, 7, 4, 7, 11, 15, 7, 12, 6, 2, 22, 8, 8, 6, 6
+	!byte 5, 7, 14, 8, 12, 5, 5, 5, 9, 19, 9, 19, 9, 2, 11, 5
+	!byte 9, 5, 5, 9, 5, 5, 3, 4, 18, 5, 5, 18, 26, 10, 13, 10
+	!byte 17, 6, 8, 4, 10, 7, 8, 4, 6, 4, 6, 8, 7, 26, 6, 17
+	!byte 6, 5, 10, 23, 8, 2, 2, 2, 15, 14, 15, 12, 8, 8, 11, 13
+	!byte 11, 8, 13, 2, 2, 2, 2, 6, 6, 7, 6, 20, 19
+	!fill 75, 0
+
+
+; ---- end include
+
+
+!segment CODE
+
+;; TWF TODO : no need to waste this much space on door status
+doorStatus:
+	!fill 200, 0
+
+objXlo:
+	!fill 48, 0
+
+objYlo:
+	!fill 48, 0
+
+!segment LOWCODE
+
+; r/w parts (48 bytes)
+xfvertXhi:
+	!fill 8, 0
+xfvertXlo:
+	!fill 8, 0
+xfvertYhi:
+	!fill 8, 0
+xfvertYlo:
+	!fill 8, 0
+xfvertScreenX:
+	!fill 8, 0
+
+NUMSEC = 64
+
+_getScreenX:	; .proc _getScreenX
+	tay
+	lda xfvertScreenX,y
+	rts
+			; .endproc
+
+_getTransformedX:	; .proc _getTransformedX
+; A - vertexIndex
+	tay
+	ldx xfvertXhi,y
+	lda xfvertXlo,y
+	rts
+			; .endproc
+
+_getTransformedY:	; .proc _getTransformedY
+; A - vertexIndex
+	tay
+	ldx xfvertYhi,y
+	lda xfvertYlo,y
+	rts
+			; .endproc
+
+
+clampIntToChar:	; .proc clampIntToChar
+; x high, a low
+	tay
+	txa
+	bpl clampIntToChar_sxpos
+	cmp #$ff
+	bne clampIntToChar_clampNegative
+	tya
+	cmp #$c0
+	bcs clampIntToChar_clipdone
+clampIntToChar_clampNegative:
+	lda #$c0
+	rts
+clampIntToChar_sxpos:
+	cmp #0
+	bne clampIntToChar_clampPositive
+	tya
+	cmp #$3f
+	bcc clampIntToChar_clipdone
+clampIntToChar_clampPositive:
+	lda #$3f
+clampIntToChar_clipdone:
+	rts
+			; .endproc
+
+
+
+_getNumVerts:	; .proc _getNumVerts
+; A - sectorIndex
+	tay
+	lda secNumVerts,y
+	rts
+			; .endproc
+
+
+getSectorVertexXY:	; .proc getSectorVertexXY
+; A - vertexIndex
+; X - sectorIndex
+	sta edgeIndex
+	txa
+	asl
+	asl
+	asl
+	sta getSectorVertexXY_modify+1	; point to the correct sector verts - requires page alignment!
+	lda #0
+	adc #>secVerts
+	sta getSectorVertexXY_modify+2
+	ldy edgeIndex
+getSectorVertexXY_modify:
+	lda secVerts, y
+	tay
+	lda vertX,y
+	tax
+	lda vertY,y
+	tay
+	rts
+			; .endproc
+
+getVertexIndex:	; .proc getVertexIndex
+; A - sectorIndex
+; X - vertexIndex	
+	asl
+	asl
+	asl
+	sta getVertexIndex_modify+1
+	lda #>secVerts
+	adc #0
+	sta getVertexIndex_modify+2
+getVertexIndex_modify:
+	lda secVerts,x
+	rts
+			; .endproc
+
+_getVertexIndex:	; .proc _getVertexIndex
+; params:
+; A - vertexIndex
+; TOS - sectorIndex	
+	tax
+	ldy #0
+	lda (sp),y
+	jsr getVertexIndex
+	jmp incsp1
+			; .endproc
+
+_getVertexX:	; .proc _getVertexX
+; params:
+; A - global vertexIndex
+	tay
+	lda vertX,y
+	rts
+			; .endproc
+
+_getVertexY:	; .proc _getVertexY
+; params:
+; A - global vertexIndex
+	tay
+	lda vertY,y
+	rts
+			; .endproc
+
+getEdgeIndex:	; .proc getEdgeIndex
+; A - edge index
+; X = sector index
+	sta edgeIndex
+	txa
+	asl
+	asl
+	asl
+	sta getEdgeIndex_modify+1
+	lda #0
+	adc #>secEdges
+	sta getEdgeIndex_modify+2
+	ldy edgeIndex
+getEdgeIndex_modify:
+	lda secEdges,y
+	rts
+			; .endproc
+
+_getEdgeIndex:	; .proc _getEdgeIndex
+; params:
+; A - edgeIndex
+; TOS - sectorIndex
+	sta edgeIndex
+	ldy #0
+	lda (sp),y
+	asl
+	asl
+	asl
+	sta _getEdgeIndex_modify+1
+	lda #0
+	adc #>secEdges
+	sta _getEdgeIndex_modify+2
+	ldy edgeIndex
+_getEdgeIndex_modify:
+	lda secEdges,y
+	jmp incsp1
+			; .endproc
+
+_getEdgeTexture:	; .proc _getEdgeTexture
+; params:
+; A - global edgeIndex
+	tay
+	lda edgeTex,y
+	rts
+			; .endproc
+
+_setEdgeTexture:	; .proc _setEdgeTexture
+; params:
+; TOS - global edgeIndex
+; A - texture
+	tay
+	ldx #0
+	lax (sp,x)
+	tya
+	sta edgeTex,x
+	jmp incsp1
+			; .endproc
+
+_getEdgeLen:	; .proc _getEdgeLen
+; params:
+; A - global edgeIndex
+	tay
+	lda edgeLen,y
+	rts
+			; .endproc
+
+_getOtherSector:	; .proc _getOtherSector
+; params:
+; A - sector index
+; TOS - global edgeIndex
+	sta sectorIndex
+	ldy #0
+	lda (sp),y
+	tay
+	lda edgeSec1,y
+	cmp #$ff
+	beq _getOtherSector_end
+	cmp sectorIndex
+	bne _getOtherSector_end
+	lda edgeSec2,y
+_getOtherSector_end:
+	jmp incsp1
+			; .endproc
+
+getOtherSector:	; .proc getOtherSector
+; params:
+; A - global edgeIndex
+; X - sectorIndex
+	stx sectorIndex
+	tax
+	lda edgeSec1,x
+	cmp #$ff
+	beq getOtherSector_end
+	cmp sectorIndex
+	bne getOtherSector_end
+	lda edgeSec2,x
+getOtherSector_end:
+	rts
+			; .endproc
+
+getNextEdge:	; .proc getNextEdge
+; X - edgeIndex
+; Y - sectorIndex
+	lda secNumVerts,y
+	sta numberOfVerts
+	inx
+	txa
+	cmp numberOfVerts
+	bne getNextEdge_done
+	lda #0
+getNextEdge_done:
+	rts
+			; .endproc
+
+_getNextEdge:	; .proc _getNextEdge
+; params:
+; A - edgeIndex
+; TOS - sectorIndex
+	tax
+	ldy #0
+	lda (sp),y
+	tay
+	jsr getNextEdge
+_getNextEdge_done:
+	jmp incsp1
+			; .endproc
+
+
+!segment CODE
+_getNumObjects:	; .proc _getNumObjects
+	lda numObj
+	rts
+			; .endproc
+
+objectIndex:
+	!byte 0
+
+_getObjectSector:	; .proc _getObjectSector
+	tay
+	lda objSec,y
+	ldx #0
+	rts
+			; .endproc
+
+_getObjectX:	; .proc _getObjectX
+	tay
+	ldx objXhi,y
+	lda objXlo,y
+	rts
+			; .endproc
+
+_setObjectX:	; .proc _setObjectX
+; A,X - ObjectX
+; TOS - object
+	pha
+	ldy #0
+	lda (sp),y
+	tay
+	pla
+	sta objXlo,y
+	txa
+	sta objXhi,y
+	jmp incsp1
+			; .endproc
+
+_setObjectY:	; .proc _setObjectY
+	pha
+	ldy #0
+	lda (sp),y
+	tay
+	pla
+	sta objYlo,y
+	txa
+	sta objYhi,y
+	jmp incsp1
+			; .endproc
+
+_getObjectY:	; .proc _getObjectY
+	tay
+	ldx objYhi,y
+	lda objYlo,y
+	rts
+			; .endproc
+
+_getObjectType:	; .proc _getObjectType
+	tay
+	lda objType,y
+	rts
+			; .endproc
+
+_setObjectType:	; .proc _setObjectType
+; A - type
+; TOS - object
+	tay
+	ldx #0
+	lax (sp,x)
+	tya
+	sta objType,x
+	jmp incsp1
+			; .endproc
+
+_getNumSectors:	; .proc _getNumSectors
+	lda mapAsm__numSectors
+	ldx #0
+	rts
+			; .endproc
+
+_getPlayerSpawnX:	; .proc _getPlayerSpawnX
+	ldx playerSpawnX
+	lda #0
+	rts
+			; .endproc
+
+_getPlayerSpawnY:	; .proc _getPlayerSpawnY
+	ldx playerSpawnY
+	lda #0
+	rts
+			; .endproc
+
+_getPlayerSpawnAngle:	; .proc _getPlayerSpawnAngle
+	lda playerSpawnAngle
+	rts
+			; .endproc
+
+_getPlayerSpawnSector:	; .proc _getPlayerSpawnSector
+	lda playerSpawnSector
+	rts
+			; .endproc
+
+sectorFirstObj:
+; one for each sector
+	!fill 64, $ff
+
+sectorNextObj:
+; one for each object
+	!fill 48, $ff
+
+sectorPrevObj:
+; one for each object
+	!fill 48, $ff
+
+addObjectToSector:	; .proc addObjectToSector
+; x contains object index
+; a contains sector index	
+	cmp #$ff
+	bne mapAsm_u1
+	rts
+mapAsm_u1:
+; o->next = first->next
+; o->prev = 0xff
+; first->next->prev = o
+; first = o
+	tay	; A = sec, Y = sec, X = o
+	lda sectorFirstObj,y	; A = next, Y = sec, X = o
+
+	sta sectorNextObj,x	; o->next = next
+	lda #$ff	; A = ff, Y = sec, X = o
+	sta sectorPrevObj,x	; o->prev = ff
+	stx objectIndex	; A = ff, Y = sec, X = o, tmp = o
+	lda sectorFirstObj,y	; A = next, Y = sec, X = tmp = o
+	tax	; A = next, Y = sec, X = next, tmp = o
+	bmi addObjectToSector_top_skip
+	lda objectIndex	; A = o, Y = sec, X = next, tmp = o
+	sta sectorPrevObj,x	; next->prev = o
+addObjectToSector_top_skip:
+	lda objectIndex	; A = o, Y = sec, X = next, tmp = o
+	sta sectorFirstObj,y	; first = o
+	tax	; A = o, X = o
+	rts
+			; .endproc
+
+_addObjectsToSectors:	; .proc _addObjectsToSectors
+; clear first objects
+	ldx #(NUMSEC-1)
+	lda #$ff
+_addObjectsToSectors_top_clearLoop:
+	sta sectorFirstObj,x
+	dex
+	bpl _addObjectsToSectors_top_clearLoop
+
+; add obj
+	ldx numObj
+	dex
+_addObjectsToSectors_top_loop:
+	lda objSec,x
+	jsr addObjectToSector
+	dex
+	bpl _addObjectsToSectors_top_loop
+	rts
+			; .endproc
+
+_getFirstObjectInSector:	; .proc _getFirstObjectInSector
+	tay
+	lda sectorFirstObj,y
+	ldx #0
+	rts
+			; .endproc
+
+_getNextObjectInSector:	; .proc _getNextObjectInSector
+	tay
+	lda sectorNextObj,y
+	ldx #0
+	rts
+			; .endproc
+
+_removeObjectFromSector:	; .proc _removeObjectFromSector
+; A contains object index
+;
+; if (first == o) first = o->next
+; o->next->prev = o->prev
+; o->prev->next = o->next
+; note that after the operation, the prev and next pointers are still valid for the sector
+
+	tay
+	lda objSec,y
+	tax
+	tya
+	cmp sectorFirstObj,x
+	bne _removeObjectFromSector_top_notfirst
+	lda sectorNextObj,y
+	sta sectorFirstObj,x
+
+_removeObjectFromSector_top_notfirst:
+	lda sectorPrevObj,y
+	bmi _removeObjectFromSector_top_skip
+	tax
+	lda sectorNextObj,y
+	sta sectorNextObj,x
+_removeObjectFromSector_top_skip:
+	lda sectorNextObj,y
+	bmi _removeObjectFromSector_top_skip2
+	tax
+	lda sectorPrevObj,y
+	sta sectorPrevObj,x
+_removeObjectFromSector_top_skip2:
+	rts
+			; .endproc
+
+_addObjectToSector:	; .proc _addObjectToSector
+; A contains object index
+; TOS contains sector index
+	tax
+	ldy #0
+	lda (sp),y
+	jsr addObjectToSector
+	jmp incsp1
+			; .endproc
+
+_setObjectSector:	; .proc _setObjectSector
+; TOS - object
+; A - sector
+	sta sectorIndex
+	ldy #0
+	lda (sp),y
+	sta objectIndex
+	jsr _removeObjectFromSector
+
+	lda sectorIndex
+	ldx objectIndex
+	jsr addObjectToSector
+; x is unchanged
+
+	lda sectorIndex
+	sta objSec,x
+
+	jmp incsp1
+			; .endproc
+
+_getNumEnemies:	; .proc _getNumEnemies
+	lda numEnemies
+	ldx #0
+	rts
+			; .endproc
+
+_getNumItems:	; .proc _getNumItems
+	lda numItems
+	ldx #0
+	rts
+			; .endproc
+
+_getNumSecrets:	; .proc _getNumSecrets
+	lda numSecrets
+	ldx #0
+	rts
+			; .endproc
+
+_getParTime:	; .proc _getParTime
+	lda parTime
+	ldx #0
+	rts
+			; .endproc
+
+visitedSectors:
+	!fill 64, 0
+
+_resetSectorsVisited:	; .proc _resetSectorsVisited
+	ldx mapAsm__numSectors
+	lda #0
+mapAsm_u2:
+	sta visitedSectors,x
+	dex
+	bpl mapAsm_u2
+	rts
+			; .endproc
+
+_setSectorVisited:	; .proc _setSectorVisited
+	tax
+	lda #1
+	sta visitedSectors,x
+	rts
+			; .endproc
+
+numVisitedSecrets:
+	!byte 0
+
+_getNumVisitedSecrets:	; .proc _getNumVisitedSecrets
+	lda #0
+	sta numVisitedSecrets
+	ldx numSecrets
+	dex
+_getNumVisitedSecrets_secretLoop:
+	ldy secretSectors,x
+	lda visitedSectors,y
+	beq mapAsm_u3
+	inc numVisitedSecrets
+mapAsm_u3:
+	dex
+	bpl _getNumVisitedSecrets_secretLoop
+	lda numVisitedSecrets
+	ldx #0
+	rts
+			; .endproc
+
+;; TWF TODO : no need to waste this much space on door status
+_resetDoorClosedAmounts:	; .proc _resetDoorClosedAmounts
+	ldy #0
+_resetDoorClosedAmounts_resetDoorsLoop:
+	ldx #1
+	lda edgeTex,y
+	and #$C0	; EDGE_TYPE_MASK
+	cmp #$40	; EDGE_TYPE_DOOR
+	beq mapAsm_u4
+	dex
+mapAsm_u4:
+	txa
+	sta doorStatus,y
+	iny
+	cpy #200
+	bne _resetDoorClosedAmounts_resetDoorsLoop
+	rts
+			; .endproc
+
+_isDoorClosed:	; .proc _isDoorClosed
+	tay
+	lda doorStatus,y
+	and #$0f
+	rts
+			; .endproc
+
+_basicOpenDoor:	; .proc _basicOpenDoor
+	tay
+	lda #0
+	sta doorStatus,y
+	rts
+			; .endproc
+
+_basicCloseDoor:	; .proc _basicCloseDoor
+	tay
+	lda #1
+	sta doorStatus,y
+	rts
+			; .endproc
+
+_isEdgeDoor:	; .proc _isEdgeDoor
+	tay
+	ldx #0
+	lda edgeTex,y
+	and #$C0	; EDGE_TYPE_MASK
+	cmp #$40	; EDGE_TYPE_DOOR
+	bne mapAsm_u5
+	inx
+mapAsm_u5:
+	txa
+	rts
+			; .endproc
+
+_isEdgeSwitch:	; .proc _isEdgeSwitch
+	tay
+	ldx #0
+	lda edgeTex,y
+	and #$C0	; EDGE_TYPE_MASK
+	cmp #$C0	; EDGE_TYPE_SWITCH
+	bne mapAsm_u6
+	inx
+mapAsm_u6:
+	txa
+	rts
+			; .endproc
+
+; ----------------------------
+; transform sector
+; ----------------------------
+
+; x = vx - px
+; y = vy - py
+
+; x = x*cosa - y*sina
+; y = y*cosa + x*sina
+; (4 16.8 multiplies)
+
+; x = (vx-px)*cosa - (vy-py)*sina
+;   = vx*cosa - vy*sina - px*cosa + py*sina
+; y = (vy-py)*cosa + (vx-px)*sina
+;   = vy*cosa + vx*sina - py*cosa - px*sina
+; (4 8.8 multiplies per vert + 4 16.8 multiplies per screen!)
+; requires a little more summing
+; ah, but we know vx and vy are always positive
+; balls, we do not know that at all
+
+; pre-transform
+
+pxcosa:
+	!word 0
+pysina:
+	!word 0
+pycosa:
+	!word 0
+pxsina:
+	!word 0
+pysina_minus_pxcosa:
+	!word 0
+pycosa_plus_pxsina:
+	!word 0
+
+
+_preTransformSectors:	; .proc _preTransformSectors
+	lda cosa
+	jsr _fastMultiplySetup16x8
+	lda cameraX
+	ldx cameraX+1
+	jsr _fastMultiply16x8
+	sta pxcosa
+	stx pxcosa+1
+	lda cameraY
+	ldx cameraY+1
+	jsr _fastMultiply16x8
+	sta pycosa
+	stx pycosa+1
+
+	lda sina
+	jsr _fastMultiplySetup16x8
+	lda cameraX
+	ldx cameraX+1
+	jsr _fastMultiply16x8
+	sta pxsina
+	stx pxsina+1
+	lda cameraY
+	ldx cameraY+1
+	jsr _fastMultiply16x8
+	sta pysina
+	stx pysina+1
+
+	sec
+	lda pysina
+	sbc pxcosa
+	sta pysina_minus_pxcosa
+	lda pysina+1
+	sbc pxcosa+1
+	sta pysina_minus_pxcosa+1
+
+	clc
+	lda pycosa
+	adc pxsina
+	sta pycosa_plus_pxsina
+	lda pycosa+1
+	adc pxsina+1
+	sta pycosa_plus_pxsina+1
+
+	rts
+			; .endproc	; _preTransformSectors
+
+_transformSectorToScreenSpace:	; .proc _transformSectorToScreenSpace
+; A is the sector index
+	tax
+	lda secNumVerts,x
+	tay
+	dey
+	sty vertexCount
+
+; loop and transform
+
+; see getVertexIndex
+	txa
+	asl
+	asl
+	asl
+	sta _transformSectorToScreenSpace_modify1+1
+	sta _transformSectorToScreenSpace_modify2+1
+	lda #>secVerts
+	adc #0
+	sta _transformSectorToScreenSpace_modify1+2
+	sta _transformSectorToScreenSpace_modify2+2
+
+	lda cosa
+	jsr _fastMultiplySetup8x8
+
+	ldy vertexCount
+
+_transformSectorToScreenSpace_loop1:
+_transformSectorToScreenSpace_modify1:
+	ldx secVerts,y
+	stx _transformSectorToScreenSpace_modify1a+1
+	lda vertX,x
+	jsr _fastMultiply8x8
+	sta xfvertXlo,y
+	txa
+	sta xfvertXhi,y
+
+_transformSectorToScreenSpace_modify1a:
+	ldx #0	; global vertex index
+	lda vertY,x
+	jsr _fastMultiply8x8
+	sta xfvertYlo,y
+	txa
+	sta xfvertYhi,y
+
+	dey
+	bpl _transformSectorToScreenSpace_loop1
+
+	lda sina
+	jsr _fastMultiplySetup8x8
+
+	ldy vertexCount
+
+_transformSectorToScreenSpace_loop2:
+_transformSectorToScreenSpace_modify2:
+	ldx secVerts,y
+	stx _transformSectorToScreenSpace_modify2a+1
+	lda vertX,x
+	jsr _fastMultiply8x8
+; y = vy*cosa + vx*sina - py*cosa - px*sina
+	clc
+	adc xfvertYlo,y
+	sta PRODUCT
+	txa
+	adc xfvertYhi,y
+	tax
+	sec
+	lda PRODUCT
+	sbc pycosa_plus_pxsina
+	sta PRODUCT
+	txa
+	sbc pycosa_plus_pxsina+1
+
+	asl PRODUCT
+	rol
+	sta xfvertYhi,y
+	lda PRODUCT
+	sta xfvertYlo,y
+
+_transformSectorToScreenSpace_modify2a:
+	ldx #0	; global vertex index
+	lda vertY,x
+	jsr _fastMultiply8x8
+; x = vx*cosa - vy*sina - px*cosa + py*sina
+	sec
+	lda xfvertXlo,y
+	sbc PRODUCT
+	sta PRODUCT
+	lda xfvertXhi,y
+	sbc PRODUCT+1
+	tax
+	clc
+	lda PRODUCT
+	adc pysina_minus_pxcosa
+	sta PRODUCT
+	txa
+	adc pysina_minus_pxcosa+1
+
+	asl PRODUCT
+	rol
+	sta xfvertXhi,y
+	lda PRODUCT
+	sta xfvertXlo,y
+
+; to finish, need to do the division
+
+	lda xfvertYhi, y
+	bmi _transformSectorToScreenSpace_Yneg
+	bne _transformSectorToScreenSpace_Ypos
+	lda xfvertYlo, y
+	bne _transformSectorToScreenSpace_Ypos
+_transformSectorToScreenSpace_Yneg:
+	lda xfvertXhi, y
+	bpl _transformSectorToScreenSpace_Xpos
+	lda #$c0
+	bmi _transformSectorToScreenSpace_over
+_transformSectorToScreenSpace_Xpos:
+	lda #$3f
+_transformSectorToScreenSpace_over:
+	sta xfvertScreenX, y
+	bne _transformSectorToScreenSpace_continue
+_transformSectorToScreenSpace_Ypos:
+	sty vertexCounter
+	lda xfvertXlo, y
+	ldx xfvertXhi, y
+	jsr pushax
+	ldy vertexCounter
+	lda xfvertYlo, y
+	ldx xfvertYhi, y
+	jsr _leftShift4ThenDiv
+	jsr clampIntToChar
+
+	ldy vertexCounter
+	sta xfvertScreenX, y
+
+_transformSectorToScreenSpace_continue:
+	dey
+	bmi mapAsm_u7
+	jmp _transformSectorToScreenSpace_loop2
+mapAsm_u7:
+	rts
+			; .endproc	;_transformSectorToScreenSpace
+
+
+__curSector:
+	!byte 0
+thisEdgeIndex:
+	!byte 0
+nextEdgeIndex:
+	!byte 0
+playercoord:
+	!byte 0
+box:
+	!byte 0, 0
+
+_playerOverlapsEdge:	; .proc _playerOverlapsEdge
+	sta thisEdgeIndex
+	jsr _getCurSector
+	sta __curSector
+	tay
+	ldx thisEdgeIndex
+	jsr getNextEdge
+	sta nextEdgeIndex
+	ldx thisEdgeIndex
+	lda __curSector
+	jsr getVertexIndex
+	sta thisEdgeIndex
+	ldx nextEdgeIndex
+	lda __curSector
+	jsr getVertexIndex
+	tay
+
+	jsr _getPlayerX
+	clc
+	adc #127
+	bcc mapAsm_u8
+	inx
+mapAsm_u8:
+	txa
+	clc
+	adc #128
+	sta playercoord
+
+	ldx thisEdgeIndex
+
+	lda vertX,x
+	clc
+	adc #128
+	sta box
+	lda vertX,y
+	clc
+	adc #128
+	sta box+1
+	cmp box
+	bcc _playerOverlapsEdge_top_xswap
+
+	lda box
+	sec
+	sbc #4
+	sec
+	sbc playercoord
+	bpl _playerOverlapsEdge_top_no_overlap
+
+	lda box+1
+	clc
+	adc #5
+	sec
+	sbc playercoord
+	bpl _playerOverlapsEdge_top_checky
+
+_playerOverlapsEdge_top_no_overlap:
+
+	lda #0
+	rts
+
+_playerOverlapsEdge_top_xswap:
+	lda box
+	clc
+	adc #5
+	sec
+	sbc playercoord
+	bmi _playerOverlapsEdge_top_no_overlap
+
+	lda box+1
+	sec
+	sbc #4
+	sec
+	sbc playercoord
+	bpl _playerOverlapsEdge_top_no_overlap
+
+_playerOverlapsEdge_top_checky:
+
+	jsr _getPlayerY
+	clc
+	adc #127
+	bcc mapAsm_u9
+	inx
+mapAsm_u9:
+	txa
+	clc
+	adc #128
+	sta playercoord
+
+	ldx thisEdgeIndex
+
+	lda vertY,x
+	clc
+	adc #128
+	sta box
+	lda vertY,y
+	clc
+	adc #128
+	sta box+1
+	cmp box
+	bcc _playerOverlapsEdge_top_yswap
+
+	lda box
+	sec
+	sbc #4
+	sec
+	sbc playercoord
+	bpl _playerOverlapsEdge_top_no_overlap
+
+	lda box+1
+	clc
+	adc #5
+	sec
+	sbc playercoord
+	bmi _playerOverlapsEdge_top_no_overlap
+	bpl _playerOverlapsEdge_top_overlap
+
+_playerOverlapsEdge_top_yswap:
+	lda box
+	clc
+	adc #5
+	sec
+	sbc playercoord
+	bmi _playerOverlapsEdge_top_no_overlap
+
+	lda box+1
+	sec
+	sbc #4
+	sec
+	sbc playercoord
+	bpl _playerOverlapsEdge_top_no_overlap
+
+_playerOverlapsEdge_top_overlap:
+	lda #1
+	rts
+			; .endproc
+

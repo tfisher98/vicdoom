@@ -271,7 +271,7 @@ export function translate(modules, { inc = [], defined = [] } = {}) {
           const args = it.args.trim();
           if (it.dir === '.byte') outl.push(`\t!byte ${splitArgs(args).map(a => translateOperand(a, it, lastG)).join(', ')}${cm(it.c)}`);
           else if (it.dir === '.word' || it.dir === '.addr') outl.push(`\t!word ${splitArgs(args).map(a => translateOperand(a, it, lastG)).join(', ')}${cm(it.c)}`);
-          else if (it.dir === '.res') outl.push(`\t!res ${args}${cm(it.c)}`);
+          else if (it.dir === '.res') { const ra = splitArgs(args); outl.push(ra.length > 1 ? `\t!fill ${ra[0]}, ${translateOperand(ra[1], it, lastG)}${cm(it.c)}` : `\t!res ${args}${cm(it.c)}`); }
           else if (it.dir === '.align') outl.push(`\t!align ${args}${cm(it.c)}`);
           else throw new Error(`${m.name}: ${it.dir}`);
           break;

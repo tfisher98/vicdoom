@@ -34,11 +34,10 @@ export function readModule(name) {
   const p = [join(HERE, 'asm', name + '.asm'), join(HERE, 'asm/rt', name + '.asm')].find(existsSync);
   if (!p) return null;
   const chunks = new Map();            // segment -> lines [{text, src}]
-  let seg = null; const order = [];
+  let seg = 'CODE'; const order = ['CODE']; chunks.set('CODE', []);   // ca65's default segment
   readFileSync(p, 'latin1').split(/\r?\n/).forEach((text, i) => {
     const m = /^!segment\s+(\S+)/.exec(text);
     if (m) { seg = m[1]; if (!chunks.has(seg)) { chunks.set(seg, []); order.push(seg); } return; }
-    if (seg === null) { if (text.trim() !== '' && !text.startsWith(';')) throw new Error(`${name}.asm:${i + 1}: text before the first !segment`); return; }
     chunks.get(seg).push({ text, src: `${name}:${i + 1}` });
   });
   return { name, path: p, chunks, order };

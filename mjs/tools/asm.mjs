@@ -69,7 +69,7 @@ const tokenize = s => {
     if ((m = /^\$[0-9a-fA-F]+/.exec(s.slice(i)))) { t.push({ k: 'n', v: parseInt(m[0].slice(1), 16) }); i += m[0].length; continue; }
     if ((m = /^%[01]+/.exec(s.slice(i)))) { t.push({ k: 'n', v: parseInt(m[0].slice(1), 2) }); i += m[0].length; continue; }
     if ((m = /^[0-9]+/.exec(s.slice(i)))) { t.push({ k: 'n', v: parseInt(m[0], 10) }); i += m[0].length; continue; }
-    if (c === "'") { const m2 = /^'(\\.|[^'])'/.exec(s.slice(i)); if (!m2) throw new Error(`bad character constant in ${s}`); t.push({ k: 'n', v: m2[1].length === 2 ? { n: 10, r: 13, t: 9, 0: 0 }[m2[1][1]] ?? m2[1].charCodeAt(1) : m2[1].charCodeAt(0) }); i += m2[0].length; continue; }
+    if (c === "'") { const m2 = /^'(\\.|[^'])'/.exec(s.slice(i)); if (!m2) throw new Error(`bad character constant in ${s}`); t.push({ k: 'n', v: m2[1].length === 2 ? { n: 10, r: 13, t: 9, 0: 0 }[m2[1][1]] ?? PET(m2[1].charCodeAt(1)) : PET(m2[1].charCodeAt(0)) }); i += m2[0].length; continue; }
     if ((m = /^\.?[A-Za-z_@][A-Za-z0-9_@]*/.exec(s.slice(i)))) { t.push({ k: 'i', v: m[0] }); i += m[0].length; continue; }
     if (s.startsWith('<<', i) || s.startsWith('>>', i)) { t.push({ k: 'o', v: s.slice(i, i + 2) }); i += 2; continue; }
     if ('+-*/%&|^~<>()'.includes(c)) { t.push({ k: 'o', v: c }); i++; continue; }
@@ -152,7 +152,9 @@ const splitArgs = s => {
   if (cur.trim() !== '' || out.length) out.push(cur.trim());
   return out;
 };
-const strBytes = lit => { const b = []; for (let i = 1; i < lit.length - 1; i++) { let c = lit[i]; if (c === '\\') { c = lit[++i]; b.push({ n: 10, r: 13, t: 9, 0: 0 }[c] ?? c.charCodeAt(0)); } else b.push(c.charCodeAt(0)); } return b; };
+// ca65 -t c128's default charmap (target.c CBMSystem): a-z -> $41-$5a, A-Z -> $c1-$da, and a few punctuation marks; characters and strings pass through it
+const PET = c => (c >= 0x61 && c <= 0x7a) ? c - 0x20 : (c >= 0x41 && c <= 0x5a) ? c + 0x80 : ({ 0x5f: 0xa4, 0x7b: 0xb3, 0x7c: 0xdd, 0x7d: 0xab, 0x7e: 0xb1 })[c] ?? c;
+const strBytes = lit => { const b = []; for (let i = 1; i < lit.length - 1; i++) { let c = lit[i]; if (c === '\\') { c = lit[++i]; b.push({ n: 10, r: 13, t: 9, 0: 0 }[c] ?? PET(c.charCodeAt(0))); } else b.push(PET(c.charCodeAt(0))); } return b; };
 
 // operand -> { mode, expr }
 const parseOperand = (mn, op) => {
