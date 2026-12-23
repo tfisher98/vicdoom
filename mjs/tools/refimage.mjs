@@ -42,6 +42,7 @@ export function loadRef(root = ROOT) {
     const s = /^\s+(\S+)\s+Offs = ([0-9A-F]+)\s+Size = ([0-9A-F]+)/.exec(map[i]);
     if (s && cur) cur.segs[s[1]] = { off: parseInt(s[2], 16), size: parseInt(s[3], 16) };
   }
+  { const seen = new Set(); for (const m of modules) { if (seen.has(m.short)) m.short = 'rt_' + m.short; seen.add(m.short); } }   // c128.lib has its own zeropage.o
   const segments = {};
   for (i++; i < map.length && !/^Exports list:/.test(map[i]); i++) {
     const s = /^(\S+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})/.exec(map[i]);

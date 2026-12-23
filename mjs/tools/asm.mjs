@@ -19,7 +19,7 @@
 // assemble(lines, opts) -> { mem, wrote, lo, hi, labels: Map, listing: [{at, len, src, bytes}], passes }
 //   lines : an array of strings, or { text, src } where src names where the line came from (module:line), used in error messages
 //   opts  : { origin }
-const OPS = (() => {
+export const OPS = (() => {
   const o = {};
   const add = (m, modes) => { o[m] = modes; };
   const std = (m, imm, zp, zpx, abs, absx, absy, indx, indy) => add(m, { imm, zp, zpx, abs, absx, absy, indx, indy });
