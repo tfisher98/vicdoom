@@ -321,10 +321,12 @@ _printCentered_L0004:
 	sta _printCentered_L0004
 ; cputsxy(20 - len/2, y, str);
 	lda #$14
-	jsr pusha0
+	ldx #$00
+	sta _tosc
+	stx _tosc+1
 	lda _printCentered_L0004
 	lsr a
-	jsr tossuba0
+	jsr tossuba0_c
 	jsr pusha
 	lda _printCentered_args
 	jsr pusha

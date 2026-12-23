@@ -20,7 +20,7 @@ const volatile = () => new Set(existsSync(VOL) ? JSON.parse(readFileSync(VOL, 'u
 const readList = f => JSON.parse(readFileSync(join(HERE, 'tests', f), 'utf8'));
 const layoutDep = () => {
   const s = new Set(readList('layout-dependent.json'));
-  for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.reloc) s.add(v.name);
+  for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.reloc || v.overlay) s.add(v.name);   // tables of addresses; locals that share bytes with other functions' locals
   return s;
 };
 const skipSet = () => new Set([...volatile(), ...layoutDep(), ...Object.keys(readList('changed.json'))]);

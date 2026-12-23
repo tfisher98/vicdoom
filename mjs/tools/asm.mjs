@@ -201,7 +201,7 @@ export function assemble(input, opts = {}) {
   let lo = 0x10000, hi = 0, passes = 0, chunks = [];
   const put = (a, v, src) => {
     if (a < 0 || a > 0xffff) throw new Error(`${src}: address $${a.toString(16)} outside 64K`);
-    if (wrote[a]) { if (process.env.ASM_ALLOW_OVERLAP === "1") return;   // the layout engine's analysis link (LINK_BASE) may overflow: only its labels are used
+    if (wrote[a]) { if (process.env.ASM_ALLOW_OVERLAP === "1") { globalThis.__overlap = (globalThis.__overlap ?? 0) + 1; return; }   // the layout engine's analysis link (LINK_BASE) may overflow: only its labels are used
       throw new Error(`${src}: OVERLAPPING OUTPUT at $${a.toString(16)}`); }
     mem[a] = v & 255; wrote[a] = 1; if (a < lo) lo = a; if (a >= hi) hi = a + 1;
   };
@@ -284,7 +284,7 @@ export function assemble(input, opts = {}) {
             else if (SIZE[mode] === 2 && mode !== 'rel') b.push(v & 255);
             else if (SIZE[mode] === 3) b.push(v & 255, (v >> 8) & 255);
             if (mode === 'imm' && (v < -128 || v > 255) && final) throw new Error(`immediate out of range: ${v}`);
-            if (final) { b.forEach((x, i) => put(pc + i, x, s.src)); listing.push({ at: pc, len: b.length, src: s.text, bytes: b }); }
+            if (final) { b.forEach((x, i) => put(pc + i, x, s.src)); listing.push({ at: pc, len: b.length, src: s.text, where: s.src, bytes: b }); }
             pc += b.length; break;
           }
         }

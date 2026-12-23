@@ -818,10 +818,11 @@ _A_Missile_L0333:
 ; long dx = (playerx - getObjectX(objIndex))/16;
 	lda _playerx
 	ldx _playerx+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectX
-	jsr tossubax
+	jsr tossubax_c
 	jsr asrax4
 	jsr axlong
 	sta _A_Missile_L0336
@@ -833,10 +834,11 @@ _A_Missile_L0333:
 ; long dy = (playery - getObjectY(objIndex))/16;
 	lda _playery
 	ldx _playery+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectY
-	jsr tossubax
+	jsr tossubax_c
 	jsr asrax4
 	jsr axlong
 	sta _A_Missile_L033A
@@ -1087,10 +1089,11 @@ _A_Fly_L039C:
 	sta _A_Fly_L039C
 ; damagePlayer(mobjHealth() + (P_Random()&15));
 	jsr _mobjHealth
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	jsr _P_Random
 	and #$0F
-	jsr tosadda0
+	jsr tosadda0_c
 	jsr _damagePlayer
 ; playSound(SOUND_OOF);
 	lda #$05
@@ -1286,9 +1289,11 @@ _P_DamageMobj_L015E:
 ; if (damage > getMobjPainChance())
 	ldx #$00
 	lda _P_DamageMobj_args
-	jsr pusha0
+	ldx #$00
+	sta _tosc
+	stx _tosc+1
 	jsr _getMobjPainChance
-	jsr tosicmp
+	jsr tosicmp_c
 	jcc _P_DamageMobj_ret
 	jeq _P_DamageMobj_ret
 ; P_SetMobjState(getMobjPainState());
@@ -1344,18 +1349,20 @@ _p_enemy_single_think_L00FA:
 ; distanceFromPlayer = P_ApproxDistance(playerx - getObjectX(objIndex), playery - getObjectY(objIndex));
 	lda _playerx
 	ldx _playerx+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectX
-	jsr tossubax
+	jsr tossubax_c
 	sta _P_ApproxDistance_args
 	stx _P_ApproxDistance_args+1
 	lda _playery
 	ldx _playery+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectY
-	jsr tossubax
+	jsr tossubax_c
 	jsr _P_ApproxDistance
 	sta _distanceFromPlayer
 ; if (distanceFromPlayer > 12)
@@ -1508,10 +1515,11 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 	jsr _playSound
 ; damagePlayer(mobjHealth() + (P_Random()&15));
 	jsr _mobjHealth
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	jsr _P_Random
 	and #$0F
-	jsr tosadda0
+	jsr tosadda0_c
 	jsr _damagePlayer
 ; }
 	rts
@@ -1782,13 +1790,14 @@ _try_move_L01B9:
 	bpl _try_move_L01DB
 	dex
 _try_move_L01DB:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _try_move_L019B
 	bpl _try_move_L01DC
 	dex
 _try_move_L01DC:
-	jsr tossubax
+	jsr tossubax_c
 	sta _try_move_L019F
 ; ey = v2y - v1y;
 	ldx #$00
@@ -1796,13 +1805,14 @@ _try_move_L01DC:
 	bpl _try_move_L01DF
 	dex
 _try_move_L01DF:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _try_move_L019C
 	bpl _try_move_L01E0
 	dex
 _try_move_L01E0:
-	jsr tossubax
+	jsr tossubax_c
 	sta _try_move_L01A0
 ;; check if moving towards edge
 ;; dot = trydx*ey - trydy*ex;
@@ -1842,23 +1852,25 @@ _try_move_L01ED:
 ; px = tx - (((short)v1x)<<8);
 	lda _try_move_L01B3
 	ldx _try_move_L01B3+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L019B
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	sta _try_move_L01A1
 	stx _try_move_L01A1+1
 ; py = ty - (((short)v1y)<<8);
 	lda _try_move_L01B6
 	ldx _try_move_L01B6+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L019C
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	sta _try_move_L01A2
 	stx _try_move_L01A2+1
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
@@ -1954,15 +1966,17 @@ _try_move_L03C5:
 ; if (distance > edgeLen && distance < edgeLen2 - edgeLen) {
 	lda _try_move_L01A7
 	ldx _try_move_L01A7+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L01A5
 	ldx _try_move_L01A5+1
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _try_move_L0225
 	beq _try_move_L0225
 	lda _try_move_L01A7
 	ldx _try_move_L01A7+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L01A6
 	sec
 	sbc _try_move_L01A5
@@ -1971,7 +1985,7 @@ _try_move_L03C5:
 	sbc _try_move_L01A5+1
 	tax
 	pla
-	jsr tosicmp
+	jsr tosicmp_c
 	bpl _try_move_L0225
 ; if (height <= 0) {
 	lda _try_move_L01A4
@@ -1995,16 +2009,18 @@ _try_move_L0229:
 _try_move_L0225:
 	lda _try_move_L01A7
 	ldx _try_move_L01A7+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L01A5
 	ldx _try_move_L01A5+1
 	jsr negax
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _try_move_L01BB
 	beq _try_move_L01BB
 	lda _try_move_L01A7
 	ldx _try_move_L01A7+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _try_move_L01A6
 	clc
 	adc _try_move_L01A5
@@ -2013,7 +2029,7 @@ _try_move_L0225:
 	adc _try_move_L01A5+1
 	tax
 	pla
-	jsr tosicmp
+	jsr tosicmp_c
 	bpl _try_move_L01BB
 ; sectorToReturn = -1;
 	lda #$FF
@@ -2289,19 +2305,21 @@ _P_NewChaseDir_L03CF:
 ; deltax = (playerx - getObjectX(objIndex))>>8;
 	lda _playerx
 	ldx _playerx+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectX
-	jsr tossubax
+	jsr tossubax_c
 	cpx #$80
 	stx _P_NewChaseDir_L0283
 ; deltay = (playery - getObjectY(objIndex))>>8;
 	lda _playery
 	ldx _playery+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _objIndex
 	jsr _getObjectY
-	jsr tossubax
+	jsr tossubax_c
 	cpx #$80
 	stx _P_NewChaseDir_L0284
 ; if (deltax > 0) d1 = DI_EAST;
@@ -2373,10 +2391,11 @@ _P_NewChaseDir_L03CD:
 	bcc _P_NewChaseDir_L03C8
 	inx
 _P_NewChaseDir_L03C8:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx _P_NewChaseDir_L0283
 	jsr boolge
-	jsr tosadda0
+	jsr tosadda0_c
 	sta ptr1
 	txa
 	clc

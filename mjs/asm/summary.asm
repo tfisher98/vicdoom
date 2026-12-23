@@ -186,10 +186,11 @@ _rollInTime_L0039:
 _rollInTime_L003E:
 	lda _rollInTime_L0030
 	ldx _rollInTime_L0030+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx _rollInTime_args+3
 	lda _rollInTime_args+2
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _rollInTime_L003F
 	beq _rollInTime_L003F
 	ldy #$03
@@ -209,12 +210,13 @@ _rollInTime_L003F:
 ; il = i - 60 * ih;
 	lda _rollInTime_L0030
 	ldx _rollInTime_L0030+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda #$3C
 	jsr pusha0
 	lda _rollInTime_L0032
 	jsr tosumula0
-	jsr tossubax
+	jsr tossubax_c
 	sta _rollInTime_L0033
 ; print2DigitNumToScreen(ih, scr);
 	lda _rollInTime_L0032

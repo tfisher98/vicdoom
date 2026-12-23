@@ -15,12 +15,14 @@ import { fileURLToPath } from 'url';
 import { assemble } from './tools/asm.mjs';
 import { parseCfg, promoteZeroPage, loadcopyModule } from './vendor/lest/tools/layout/index.mjs';
 import { generate } from './generators/index.mjs';
+import { overlayFrames } from './tools/overlay.mjs';
 import { execFileSync } from 'child_process';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
 // LINK_BASE=1 is the engine's own child run: the unmodified layout, analysed before the engine rewrites anything (images in build/img-base)
 const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
+const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
 const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1' };
 const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
@@ -65,6 +67,12 @@ function layoutProgram(layout) {
   let lay = null;
   mods.forEach((m, i) => { if (!m) throw new Error(`no asm for module ${order[i]}`); });
   if (layout) { lay = promoteZeroPage(mods, layout.rows, layout.zp, layout.opts); mods.push(lay.extra); }
+  let ovl = null;
+  if (OVERLAY) {                                                         // after the promotion: what is left in the BSS is overlaid
+    execFileSync(process.execPath, [join(HERE, 'tools/survey.mjs')], { stdio: 'pipe' });
+    const graph = new Map(JSON.parse(readFileSync(join(HERE, 'build/survey.json'), 'utf8')).map(f => [f.name, { kind: f.kind, calls: f.calls }]));
+    ovl = overlayFrames(mods, graph); mods.push(ovl.extra);
+  }
   if (loadSegs.length) mods.push(loadcopyModule(loadSegs));
   const lines = [], todo = [];
   const eqf = join(HERE, 'asm/rt/_equates.asm');
@@ -89,7 +97,7 @@ function layoutProgram(layout) {
       if (s.name === 'INIT') lines.push({ text: '!chunk -', src: 'link' }, { text: '\t!byte 0', src: 'link' });
     }
   }
-  return { lines, todo, cfg, mods, lay, loadSegs };
+  return { lines, todo, cfg, mods, lay, loadSegs, ovl };
 }
 
 // The output files are CONCATENATIONS, not memory images (ld65's rule, kept): each memory area with a file contributes its non-bss segments' bytes from the area start to
@@ -147,7 +155,8 @@ if (LAYOUT) {
   execFileSync(process.execPath, [join(HERE, 'tools/classify.mjs')], { env, stdio: 'pipe' });
   layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp: JSON.parse(readFileSync(join(HERE, 'layout/zp.json'), 'utf8')), opts: {} };
 }
-const { lines, todo, cfg, mods: lmods, lay, loadSegs } = layoutProgram(layout);
+const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl } = layoutProgram(layout);
+if (ovl) for (const r of ovl.report) console.log(r);
 if (lay) for (const r of lay.report) console.log(r);
 // two passes when segments are merged: the first gives the sizes and so the file layout, hence the load addresses the copy table needs; the second has them
 const equates = loads => loadSegs.flatMap(s => ['LOAD', 'RUN', 'SIZE'].map(k => ({ text: `__${s.name}_${k}__ = ${loads?.[s.name]?.[k] ?? 0}`, src: 'link' })));
@@ -158,6 +167,8 @@ const { files, loads } = buildFiles(res, cfg, todo);
 for (const s of loadSegs) console.log(`  merged ${s.name.padEnd(10)} ${String(loads[s.name].SIZE).padStart(5)} B  stored at $${loads[s.name].LOAD.toString(16)}  runs at $${loads[s.name].RUN.toString(16)}`);
 for (const [f, parts] of files) { const out = Buffer.concat(parts); writeFileSync(join(IMG, f), out); console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes`); }
 writeFileSync(join(IMG, 'syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
+// address -> source line, for the profiler (tools/hotlines.mjs): [at, length, 'module:line', text]
+writeFileSync(join(IMG, 'lines.json'), JSON.stringify(res.listing.filter(l => l.where && !/^!/.test(l.src)).map(l => [l.at, l.len, l.where, l.src])));
 { const sz = {}; for (const c of res.chunks) { const seg = c.id.split(':')[1]; if (seg) sz[seg] = (sz[seg] ?? 0) + (c.end - c.start); } writeFileSync(join(IMG, 'segments.json'), JSON.stringify(sz)); }
 
 // vars.json: every named variable of the data segments -- name, address, size (to the next name in its chunk) -- so a test can compare game STATE by name
@@ -196,6 +207,8 @@ writeFileSync(join(IMG, 'syms.json'), JSON.stringify(Object.fromEntries(res.labe
     const ls = labelsIn(c.id).map(n => [n, res.labels.get(n)]).filter(([, a]) => a >= c.start && a < c.end).sort((x, y) => x[1] - y[1]);
     ls.forEach(([name, addr], i) => { const next = ls.slice(i + 1).find(([, a]) => a > addr); vars.push({ name, addr, size: bssSize.get(name) ?? ((next ? next[1] : c.end) - addr), seg, mod, ...(reloc.has(name) ? { reloc: true } : {}) }); });
   }
+  // overlaid locals have no label line any more (an equate into the shared area); named here so the tests can skip them (at any time their bytes belong to some other function)
+  for (const o of ovl?.overlaid ?? []) if (res.labels.has(o.name)) vars.push({ name: o.name, addr: res.labels.get(o.name), size: o.size, seg: 'BSS', mod: 'overlay', overlay: true });
   const zp = [];
   const zsize = new Map();     // layout_gen's equates say their size in a comment: `name = $1e ; 4 byte(s), ...`
   for (const m of lmods) for (const x of m.chunks.get('ZEROPAGE') ?? []) { const t = code(x); const e = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$([0-9a-fA-F]{1,2})\b/.exec(t); if (e) { zp.push([e[1], parseInt(e[2], 16)]); const sz = /;\s*([0-9]+) byte/.exec(x.text); if (sz) zsize.set(e[1], +sz[1]); } }

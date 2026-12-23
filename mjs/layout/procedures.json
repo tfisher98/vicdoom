@@ -2114,6 +2114,54 @@
    "converted": false
   },
   {
+   "name": "tosadda0_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "tosaddax_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "tossuba0_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "tossubax_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 10,
+   "converted": false
+  },
+  {
+   "name": "tosicmp0_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "tosicmp_c",
+   "kind": "asm",
+   "module": "tosc",
+   "argBytes": null,
+   "callers": 8,
+   "converted": false
+  },
+  {
    "name": "intToAsc",
    "kind": "asm",
    "module": "utilAsm_c128",

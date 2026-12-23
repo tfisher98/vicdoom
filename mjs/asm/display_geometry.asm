@@ -400,12 +400,13 @@ _drawWall_L0088:
 ; denom = dx - (fastMultiply16x8(dy)<<3);
 	lda _drawWall_L0039
 	ldx _drawWall_L0039+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _drawWall_L003C
 	ldx _drawWall_L003C+1
 	jsr _fastMultiply16x8
 	jsr aslax3
-	jsr tossubax
+	jsr tossubax_c
 	sta _drawWall_L0041
 	stx _drawWall_L0041+1
 ; if (denom <= 0) break;    
@@ -822,28 +823,30 @@ _drawObject_L010F:
 	bpl _drawObject_L0117
 	dex
 _drawObject_L0117:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$03
 	ldx #$00
 	lda _drawObject_args+1
 	bpl _drawObject_L0118
 	dex
 _drawObject_L0118:
-	jsr tosicmp
+	jsr tosicmp_c
 	jpl _drawObject_ret
 	ldx #$00
 	lda _drawObject_L0101
 	bpl _drawObject_L0119
 	dex
 _drawObject_L0119:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$04
 	ldx #$00
 	lda _drawObject_args+2
 	bpl _drawObject_L011A
 	dex
 _drawObject_L011A:
-	jsr tosicmp
+	jsr tosicmp_c
 	jmi _drawObject_ret
 	jeq _drawObject_ret
 ; if (startX < x_L)
@@ -852,14 +855,15 @@ _drawObject_L011A:
 	bpl _drawObject_L011E
 	dex
 _drawObject_L011E:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$04
 	ldx #$00
 	lda _drawObject_args+2
 	bpl _drawObject_L011F
 	dex
 _drawObject_L011F:
-	jsr tosicmp
+	jsr tosicmp_c
 	bpl _drawObject_L011C
 ; startX = x_L;
 	ldy #$02
@@ -872,14 +876,15 @@ _drawObject_L011C:
 	bpl _drawObject_L0125
 	dex
 _drawObject_L0125:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$03
 	ldx #$00
 	lda _drawObject_args+1
 	bpl _drawObject_L0126
 	dex
 _drawObject_L0126:
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _drawObject_L0123
 	beq _drawObject_L0123
 ; endX = x_R;
@@ -970,13 +975,14 @@ _drawObject_L0149:
 	bpl _drawObject_L0155
 	ldx #$FF
 _drawObject_L0155:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _drawObject_L00FF
 	bpl _drawObject_L0156
 	dex
 _drawObject_L0156:
-	jsr tossubax
+	jsr tossubax_c
 	jsr _getObjectTexIndex
 	sta _drawObject_L00FD+1
 	lda #$00
@@ -1367,10 +1373,12 @@ _drawObjectsInSector_L01CE:
 	sta _drawObjectsInSector_L01C7
 _drawObjectsInSector_L01F4:
 	lda _drawObjectsInSector_L01C7
-	jsr pusha0
+	ldx #$00
+	sta _tosc
+	stx _tosc+1
 	lda _numSorted
 	jsr decax1
-	jsr tosicmp
+	jsr tosicmp_c
 	jcs _drawObjectsInSector_L01F5
 ; for (j = i + 1; j < numSorted; ++j)
 	lda _drawObjectsInSector_L01C7
@@ -1737,14 +1745,15 @@ _ffeis_L026E:
 	bpl _ffeis_L0282
 	dex
 _ffeis_L0282:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0283
 	dex
 _ffeis_L0283:
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _ffeis_L0280
 	beq _ffeis_L0280
 ; if (sx1 <= x_L || (ty1 <= 0 && ty2 > 0)) 
@@ -1753,14 +1762,15 @@ _ffeis_L0283:
 	bpl _ffeis_L0286
 	dex
 _ffeis_L0286:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0287
 	dex
 _ffeis_L0287:
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _ffeis_L0285
 	beq _ffeis_L0285
 	lda _ffeis_L0269
@@ -1793,16 +1803,17 @@ _ffeis_L0280:
 	bpl _ffeis_L0293
 	dex
 _ffeis_L0293:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0294
 	dex
 _ffeis_L0294:
-	jsr tosicmp
+	jsr tosicmp_c
 	beq _ffeis_L03B2
-	bpl _ffeis_L0261
+	jpl _ffeis_L0261
 _ffeis_L03B2:
 	lda _ffeis_L0269
 	cmp #$01
@@ -1833,14 +1844,15 @@ _ffeis_L027E:
 	bpl _ffeis_L029E
 	dex
 _ffeis_L029E:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L029F
 	dex
 _ffeis_L029F:
-	jsr tosicmp
+	jsr tosicmp_c
 	beq _ffeis_L03B3
 	bpl _ffeis_L0261
 _ffeis_L03B3:
@@ -1849,14 +1861,15 @@ _ffeis_L03B3:
 	bpl _ffeis_L02A1
 	dex
 _ffeis_L02A1:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L02A2
 	dex
 _ffeis_L02A2:
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _ffeis_L0261
 	beq _ffeis_L0261
 	ldx _ffeis_L0269+1
@@ -2033,26 +2046,28 @@ _drawSpans_L03B6:
 	bpl _drawSpans_L02F8
 	dex
 _drawSpans_L02F8:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _drawSpans_L02B1
 	bpl _drawSpans_L02F9
 	dex
 _drawSpans_L02F9:
-	jsr tosicmp
+	jsr tosicmp_c
 	bmi _drawSpans_L02F7
 	ldx #$00
 	lda _drawSpans_L02B3
 	bpl _drawSpans_L02FA
 	dex
 _drawSpans_L02FA:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _drawSpans_L02AD
 	bpl _drawSpans_L02FB
 	dex
 _drawSpans_L02FB:
-	jsr tosicmp
+	jsr tosicmp_c
 	beq _drawSpans_L02F6
 	bmi _drawSpans_L02F6
 _drawSpans_L02F7:
@@ -2100,13 +2115,14 @@ _drawSpans_L030B:
 	bpl _drawSpans_L0319
 	dex
 _drawSpans_L0319:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _drawSpans_L02B3
 	bpl _drawSpans_L031A
 	dex
 _drawSpans_L031A:
-	jsr tosicmp
+	jsr tosicmp_c
 	jpl _drawSpans_L0336
 ;; come back to this
 ; if (stackTop < 10)

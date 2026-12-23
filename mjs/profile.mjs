@@ -13,6 +13,7 @@ const r = await runScenario(d64, img, sc);
 const byAddr = new Map(); for (const [n, a] of Object.entries(S)) if (!/_L[0-9A-F]{4}$/.test(n) && !/^__/.test(n) && a >= 0x100 && a < 0xc000 && !byAddr.has(a)) byAddr.set(a, n);
 const STACK = /^(pusha|pusha0|push0|pushax|pushw|pushwysp|pushw0sp|ldaxysp|ldax0sp|staxysp|stax0sp|incsp[1-8]|decsp[1-8]|addysp|subysp|pushbysp|ldaxidx|staspidx|ldai|ldaxi|popa|popsreg)$/;
 const PROMO = /^(tos[a-z]*ax|aslax[0-9]|asrax[0-9]|shrax[0-9]|asleax[0-9]|asreax[0-9]|incax[0-9]|decax[0-9]|incaxy|decaxy|axlong|bnega|bneg|bool[a-z]+|ldiv|udiv|mul|mul8|div|umul|toslong|tosult|tosugt|tosule|tosuge|negax|complax)$/;
+const pcCyc = new Map();
 const stackBy = new Map(), promoBy = new Map(), agg = new Map(), tot = { cycles: 0, iters: 0, stack: 0, promo: 0 };
 for (const hit of Object.keys(r.checkpoints).map(Number)) {
   const st = r.checkpoints[hit], mem = Uint8Array.from(st.mem_0 ?? []), regs = st.__regs; if (mem.length !== 65536 || !regs) continue;
@@ -28,7 +29,9 @@ for (const hit of Object.keys(r.checkpoints).map(Number)) {
     if (op === 0x20) { flush(); const tgt = mem[cpu.pc + 1] | mem[cpu.pc + 2] << 8; const nm = byAddr.get(tgt) ?? '$' + tgt.toString(16); stack.push({ name: nm, start: cpu.cycles }); rec(nm, 0).calls++; }
     else if (op === 0x4c) { const tgt = mem[cpu.pc + 1] | mem[cpu.pc + 2] << 8; const nm = byAddr.get(tgt); if (nm && stack.length) { flush(); stack.at(-1).name = nm; rec(nm, 0).calls++; } }   // a tail call / a helper's jump: the frame continues as that routine
     else if (op === 0x60) { flush(); const f = stack.pop(); if (f) { const e = rec(f.name, 0); e.inc += cpu.cycles - f.start; } }
+    const pc0 = cpu.pc, c0 = cpu.cycles;
     cpu.step();
+    pcCyc.set(pc0, (pcCyc.get(pc0) ?? 0) + cpu.cycles - c0);
     if (cpu.pc === S._readInput && steps > 1) { flush(); break; }
   }
   if (steps >= 3e6) { console.log(`hit ${hit}: no loop end in 3M steps (pc $${cpu.pc.toString(16)})`); continue; }
@@ -44,4 +47,5 @@ const top = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, 18);
 console.log('\nsoftware-stack cycles per iteration, by the function that incurs them:'); for (const [n, c] of top(stackBy)) console.log('  ' + n.padEnd(34), String(Math.round(c / tot.iters)).padStart(7), (100 * c / tot.cycles).toFixed(2).padStart(6) + '%');
 console.log('\n16-bit promotion-helper cycles per iteration, by function:'); for (const [n, c] of top(promoBy).slice(0, 10)) console.log('  ' + n.padEnd(34), String(Math.round(c / tot.iters)).padStart(7), (100 * c / tot.cycles).toFixed(2).padStart(6) + '%');
 writeFileSync('mjs/build/profile.json', JSON.stringify({ iters: tot.iters, cyclesPerIter: tot.cycles / tot.iters, rows }));
+writeFileSync('mjs/build/profile-pc.json', JSON.stringify({ iters: tot.iters, pc: [...pcCyc].map(([a, c]) => [a, c / tot.iters]) }));
 process.exit(0);

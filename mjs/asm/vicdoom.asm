@@ -770,13 +770,14 @@ _push_out_from_edge_L00E1:
 	bpl _push_out_from_edge_L00F9
 	dex
 _push_out_from_edge_L00F9:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1x
 	bpl _push_out_from_edge_L00FA
 	dex
 _push_out_from_edge_L00FA:
-	jsr tossubax
+	jsr tossubax_c
 	sta _ex
 ; ey = v2y - v1y;
 	ldx #$00
@@ -784,23 +785,25 @@ _push_out_from_edge_L00FA:
 	bpl _push_out_from_edge_L00FD
 	dex
 _push_out_from_edge_L00FD:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1y
 	bpl _push_out_from_edge_L00FE
 	dex
 _push_out_from_edge_L00FE:
-	jsr tossubax
+	jsr tossubax_c
 	sta _ey
 ; px = playerx - (((short)v1x)<<8);
 	lda _playerx
 	ldx _playerx+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _v1x
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	jsr axlong
 	sta _px
 	stx _px+1
@@ -811,12 +814,13 @@ _push_out_from_edge_L00FE:
 ; py = playery - (((short)v1y)<<8);
 	lda _playery
 	ldx _playery+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _v1y
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	jsr axlong
 	sta _py
 	stx _py+1
@@ -1317,12 +1321,13 @@ _push_out_from_edge_L017B:
 ; px = playerx - (((int)v2x)<<8);
 	lda _playerx
 	ldx _playerx+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _v2x
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	jsr axlong
 	sta _px
 	stx _px+1
@@ -1333,12 +1338,13 @@ _push_out_from_edge_L017B:
 ; py = playery - (((int)v2y)<<8);
 	lda _playery
 	ldx _playery+1
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _v2y
 	cmp #$80
 	tax
 	lda #$00
-	jsr tossubax
+	jsr tossubax_c
 	jsr axlong
 	sta _py
 	stx _py+1
@@ -1618,24 +1624,26 @@ _oldPlayerInFrontOfEdge_L01B4:
 ; ex = getVertexX(vert2GlobalIndex) - v1x;
 	lda _vert2GlobalIndex
 	jsr _getVertexX
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1x
 	bpl _oldPlayerInFrontOfEdge_L01CA
 	dex
 _oldPlayerInFrontOfEdge_L01CA:
-	jsr tossubax
+	jsr tossubax_c
 	sta _ex
 ; ey = getVertexY(vert2GlobalIndex) - v1y;
 	lda _vert2GlobalIndex
 	jsr _getVertexY
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1y
 	bpl _oldPlayerInFrontOfEdge_L01CE
 	dex
 _oldPlayerInFrontOfEdge_L01CE:
-	jsr tossubax
+	jsr tossubax_c
 	sta _ey
 ; ppx = ((playeroldx + 127)>>8) - v1x;
 	lda _playeroldx
@@ -1648,13 +1656,14 @@ _oldPlayerInFrontOfEdge_L01CE:
 	bcc _oldPlayerInFrontOfEdge_L01D3
 	dex
 _oldPlayerInFrontOfEdge_L01D3:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1x
 	bpl _oldPlayerInFrontOfEdge_L01D4
 	dex
 _oldPlayerInFrontOfEdge_L01D4:
-	jsr tossubax
+	jsr tossubax_c
 	sta _oldPlayerInFrontOfEdge_L01B1
 ; ppy = ((playeroldy + 127)>>8) - v1y;
 	lda _playeroldy
@@ -1667,13 +1676,14 @@ _oldPlayerInFrontOfEdge_L01D4:
 	bcc _oldPlayerInFrontOfEdge_L01D9
 	dex
 _oldPlayerInFrontOfEdge_L01D9:
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	ldx #$00
 	lda _v1y
 	bpl _oldPlayerInFrontOfEdge_L01DA
 	dex
 _oldPlayerInFrontOfEdge_L01DA:
-	jsr tossubax
+	jsr tossubax_c
 	sta _oldPlayerInFrontOfEdge_L01B2
 ;; height = px * ey - py * ex;
 ; fastMultiplySetup8x8(ppx);
@@ -2187,15 +2197,17 @@ _updateBarrels_L02F0:
 	sta _updateBarrels_L02DA
 _updateBarrels_L02F7:
 	lda _updateBarrels_L02DA
-	jsr pusha0
+	ldx #$00
+	sta _tosc
+	stx _tosc+1
 	jsr _getNumObjects
-	jsr tosicmp
+	jsr tosicmp_c
 	jcs _updateBarrels_L02F8
 ; if (getObjectSector(k) != 255)
 	lda _updateBarrels_L02DA
 	jsr _getObjectSector
 	cmp #$FF
-	beq _updateBarrels_L02F9
+	jeq _updateBarrels_L02F9
 ; char ot = getObjectType(k);
 	lda _updateBarrels_L02DA
 	jsr _getObjectType
@@ -2210,19 +2222,21 @@ _updateBarrels_L02F7:
 _updateBarrels_L0306:
 	lda _updateBarrels_L02DA
 	jsr _getObjectX
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _updateBarrels_L02DC
 	jsr _getObjectX
-	jsr tossubax
+	jsr tossubax_c
 	sta _updateBarrels_L02DD
 	stx _updateBarrels_L02DD+1
 ; dy = getObjectY(k) - getObjectY(o);
 	lda _updateBarrels_L02DA
 	jsr _getObjectY
-	jsr pushax
+	sta _tosc
+	stx _tosc+1
 	lda _updateBarrels_L02DC
 	jsr _getObjectY
-	jsr tossubax
+	jsr tossubax_c
 	sta _updateBarrels_L02DE
 	stx _updateBarrels_L02DE+1
 ; d = P_ApproxDistance(dx, dy);

@@ -235,7 +235,7 @@ function walk(f, fr, frame) {
       if (tgt === 'ldaxidx') { if (y && y.v !== null) y = { v: y.v - 1, def: y.def }; else y = null; continue; }
       if (tgt === 'ldaxi') { y = { v: 0, def: -1 }; continue; }
       const pn = popOfHelper(tgt);
-      if (pn !== null) { popBytes(pn, i, tgt); if (tgt !== 'staspidx') y = null; continue; }
+      if (pn !== null) { const region = popBytes(pn, i, tgt); pops.push({ idx: i, op: tgt, n: pn, region, exit: false, tos: true, ydef: -1 }); if (tgt !== 'staspidx') y = null; continue; }
       if (tgt === 'subysp') { errors.push(`L${i + 1}: subysp (stack-allocated locals) is not modelled`); continue; }
       // a call
       let pop = calleePop(tgt);
@@ -313,7 +313,15 @@ if (mode === 'apply' || mode === 'plan') {
   if (mode === 'apply' && process.env.PORTING !== '1') { console.error('procconv apply rewrites mjs/asm/*.asm in place: set PORTING=1'); process.exit(2); }
   const only = new Set(targets);
   const pick = r => r.f.args.length > 0 && !r.errors.length && !r.f.addressTaken && !convertedSet.has(r.f.name) && (!only.size || only.has(r.f.name));
-  const toConvert = new Set([...results.values()].filter(pick).map(r => r.f.name));
+  // TOSC=1: the second kind of removable push -- an expression temporary (pushax/pusha0 ... tosicmp/tossubax/tosaddax) goes into the one cell _tosc and the helper's _c variant (asm/tosc.asm)
+  // reads it from there. Only when nothing between the push and the helper can use _tosc: no other such temporary, no call to a function that uses _tosc.
+  const tosMode = process.env.TOSC === '1';
+  const TOSC_VARIANT = new Set(['tosicmp', 'tosicmp0', 'tossubax', 'tossuba0', 'tosaddax', 'tosadda0']);
+  const TOSC_LAY = { label: '_tosc', sizes: [2] };
+  const usesTosc = new Set();
+  const toConvert = new Set(tosMode ? [] : [...results.values()].filter(pick).map(r => r.f.name));
+  // callees before callers, so that "does this callee use _tosc" is known when the caller is decided
+  const order = []; { const seen = new Set(); const visit = n => { if (seen.has(n)) return; seen.add(n); for (const c of S.get(n)?.calls ?? []) if (results.has(c)) visit(c); if (results.has(n)) order.push(results.get(n)); }; for (const n of results.keys()) visit(n); }
   const skipped = [...results.values()].filter(r => r.f.args.length && !toConvert.has(r.f.name) && !convertedSet.has(r.f.name) && (!only.size || only.has(r.f.name)));
   for (const r of skipped) console.log(`not converted: ${r.f.name} (${r.errors.length ? r.errors[0] : r.f.addressTaken ? 'address taken' : '?'})`);
 
@@ -334,7 +342,7 @@ if (mode === 'apply' || mode === 'plan') {
   const summary = [];
   const pendingBad = [];
 
-  for (const r of results.values()) {
+  for (const r of order) {
     const { f, fr } = r; const { L } = fr; const ed = editOf(f.mod);
     const selfConv = toConvert.has(f.name); const selfLay = selfConv ? layoutOf(f.name) : null;
     let allowRemoval = true;
@@ -359,6 +367,24 @@ if (mode === 'apply' || mode === 'plan') {
           if (ok) removed.set(it, { lay, o });
         });
         const fb = list.filter(x => !x.ok); if (fb.length) fallback.set(c.idx, { list, call: c });
+      }
+      // ---- 1b. expression temporaries into _tosc
+      const toscUses = [];
+      if (tosMode && allowRemoval && f.kind === 'C') {
+        const cand = [];
+        for (const pp of r.pops) {
+          if (!pp.tos || !TOSC_VARIANT.has(pp.op) || pp.region.length !== 1) continue;
+          const it = pp.region[0];
+          if (it.src === null || r.pushes.get(it.src) !== it || it.ambig || it.kind !== 'tmp' || it.size !== 2 || !(it.helper === 'pushax' || it.helper === 'pusha0')) continue;
+          cand.push({ it, push: it.src, use: pp.idx, pp });
+        }
+        cand.sort((a, b) => (a.use - a.push) - (b.use - b.push));          // innermost first
+        for (const c of cand) {
+          if (toscUses.some(a => a.push > c.push && a.push < c.use)) continue;                          // an inner temporary already owns _tosc in that stretch
+          const clobbered = r.calls.some(k => k.idx > c.push && k.idx < c.use && (k.callee === 'callax' || [...usesTosc].some(u => k.callee === u || reaches(k.callee, u))));
+          if (clobbered) continue;
+          toscUses.push(c); removed.set(c.it, { lay: TOSC_LAY, o: 0 });
+        }
       }
       const removedBytes = above => above.reduce((n, it) => n + (removed.has(it) ? it.size : 0), 0);
       const cellOf = it => removed.has(it) ? removed.get(it) : (selfConv && it.kind === 'arg' ? { lay: selfLay, o: selfLay.off.get(it.argIdx) } : null);
@@ -445,6 +471,7 @@ if (mode === 'apply' || mode === 'plan') {
           else { const tail = p.op === 'jmp'; if (n2 === 0) put(pp.idx, tail ? [`\trts`] : []); else put(pp.idx, [`\t${p.op} incsp${n2}`]); }
         }
       }
+      for (const c of toscUses) put(c.use, [`\tjsr ${c.pp.op}_c`]);                  // the helper's variant that reads _tosc
       function setY2(def, v) { if (def < 0) { bad.push('exit addysp: Y not from ldy #imm'); return; } ydelta.set(def, { abs: v }); }
       // ---- 6. ldy adjustments become edits
       for (const [def, d] of ydelta) {
@@ -459,7 +486,8 @@ if (mode === 'apply' || mode === 'plan') {
       for (const pp of r.pops) if (selfConv && pp.exit && pp.ydef >= 0) candsOf(f.mod).add(pp.ydef);
       // cond-exit return label (appended before .endproc)
       if (selfConv && r.pops.some(pp => pp.cond)) ed.set(fr.e, fr.asm ? [L[fr.e], `${f.name}_ret:`, `\trts`] : [`${f.name}_ret:`, `\trts`, L[fr.e]]);
-      summary.push({ name: f.name, conv: selfConv, removed: removed.size, fallback: fallback.size, retry: !!r.retryNote });
+      if (toscUses.length) usesTosc.add(f.name);
+      summary.push({ name: f.name, conv: selfConv, removed: removed.size, fallback: fallback.size, tosc: toscUses.length, retry: !!r.retryNote });
       break;
     }
   }
@@ -516,7 +544,7 @@ if (mode === 'apply' || mode === 'plan') {
   }
   console.log(`\n${toConvert.size} function(s) to convert; ${summary.filter(s => s.removed || s.fallback).length} caller function(s) change; ${yGone} dead Y instructions removed`);
   let nRem = 0, nFb = 0; for (const s of summary) { nRem += s.removed; nFb += s.fallback; }
-  console.log(`pushes redirected into cells: ${nRem}; calls that copy-and-pop instead: ${nFb}`);
+  console.log(`pushes redirected into cells: ${nRem}; calls that copy-and-pop instead: ${nFb}; expression temporaries into _tosc: ${summary.reduce((n, s) => n + (s.tosc ?? 0), 0)}`);
   for (const s of summary.filter(s => s.retry)) console.log(`  (${s.name}: removals given up because of ${results.get(s.name).retryNote.join(' | ')})`);
   if (mode === 'apply') {
     for (const [mod, out] of outFiles) writeFileSync(join(ASM, mod + '.asm'), out.join('\n'), 'latin1');
@@ -535,4 +563,15 @@ if (mode === 'asmlist') {                                        // hand-written
   }
   console.log('routine                 module        pop sites  shapes of the stack arguments at the call sites');
   for (const row of [...rows.values()].sort((a, b) => b.sites - a.sites)) console.log(row.name.padEnd(24), row.mod.padEnd(13), String(row.pop).padStart(3), String(row.sites).padStart(5), '  ', [...row.shapes].map(([s, n]) => `${s}x${n}`).join(' '));
+}
+
+if (mode === 'tospairs') {                                       // which pushes are consumed by which tos* helper, and what lies between them
+  const rows = new Map();
+  for (const r of results.values()) {
+    if (r.f.kind !== 'C') continue;
+    const L = r.fr.L;
+    // re-walk is not needed: pushes are items; find their consumers by simulating the model again would duplicate the walk, so pair them textually with the walk's depth: use accesses/pops lists
+    for (const pp of r.pops ?? []) {}
+  }
+  console.log('(see procconv tos mode)');
 }
