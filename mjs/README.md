@@ -63,7 +63,7 @@ quarter-square multiply tables at build time (measured: -68 bytes of image, +938
 Not compared: whole-memory dumps of two runs (VICE's host-time-dependent parts make even two runs of the same disk differ in cycle counts by a few hundred thousand; the per-frame cycle counts between breakpoints, in contrast,
 repeat to a couple of cycles).
 
-## Cleaning up cc65's code (in progress)
+## Cleaning up cc65's code
 
 cc65 passes arguments on a software stack (`sp`, $02/$03; `pusha`, `pushax`, `ldaxysp`, `incsp`...: 24-53 cycles a push) and widens every byte to 16 bits. The measurements:
 - `tools/survey.mjs`: 274 functions (87 compiled C, 187 hand-written asm). **No function is on a call-graph cycle (no recursion) and no C function is reachable from the IRQ handler**
@@ -74,10 +74,31 @@ cc65 passes arguments on a software stack (`sp`, $02/$03; `pusha`, `pushax`, `ld
   **8.1%** of the frame (17,645 cycles) and the 16-bit promotion helpers 3.1% (6,468), concentrated in a few functions: `_drawWall` (7,256 stack cycles), `_drawSpans`, `_drawObjectsInSector`,
   `_try_move`, `_push_out`, `_drawObject`.
 - `tools/promo-scan.mjs`: the widening idioms in the compiled code: 62 sign extensions, 123 zero extensions, 8 compares of two widened values, 46 16-bit stack-operand ops; mostly in the same functions.
-- **Pilot done:** `drawColumn` and `drawColumnTransparent` (30+ calls a frame, 4-6 stacked bytes each) take their arguments in static cells (`dc_*`, `dct_*`; callers store into them; the last argument is still in A).
-  **-5,539 cycles per iteration (-2.55%)**; the whole suite passes. The cells are ordinary BSS variables, so the layout engine can promote them to zero page.
-- **Conversion rules** (for the rest): a caller's argument pushes become stores into the callee's cells; a `pushwysp`/`pushw` becomes loads from the frame word / the pointed-to word, with its Y offset reduced by the
-  one-byte pushes already removed (`ldy #k` after n pushes names frame offset k - 3 - n); the callee's `(sp),y` reads become cell reads and its `incsp`/`addysp` exit becomes `rts`.
+- **Done, in order** (emulated cycles per game-loop iteration on the level 1 walk; each step passed `test-all`):
+
+  | step | cycles / iteration | saved |
+  |---|---|---|
+  | cc65 as ported (survey baseline) | 216,897 | |
+  | `drawColumn`, `drawColumnTransparent` take their arguments in static cells (by hand) | 211,358 | -5,539 |
+  | **`tools/procconv.mjs`**: the 39 C functions with arguments | 210,162 | -1,196 |
+  | `procconv`: 17 hand-written asm routines that take stack arguments (`getEdgeIndex`, `div88`, ...) | 204,426 | -5,736 |
+  | `procconv` with `TOSC=1` (expression temporaries) and `tools/overlay.mjs` (frames) | 198,475 | -5,951 |
+  | | | **-18,422 (-8.5%)** |
+
+  Software-stack helpers went from 8.1% of the frame to 1.0%; the 16-bit promotion helpers from 3.1% to 2.7%. CODE grew 199 bytes, BSS shrank from 674 to 545.
+- **`tools/procconv.mjs`** (`report`, `plan`, `PORTING=1 ... apply`, `asmlist`): follows the stack depth through every function (labels, branches, conditional exits, tail calls, `inc sp` runs;
+  the model balances on all 87 C functions, which is its own check) and rewrites: a callee's prologue push -> a store into `<fn>_args` (the image of the frame it had), its `(sp),y` reads -> the cell,
+  its exits pop nothing; a caller's argument pushes -> stores into the callee's cells (`pushw`, `pushwysp` become loads; every other offset drops by the bytes of the pushes that are gone), or, where a call
+  between the push and the call could reach the callee again, a copy-and-pop just before the call (none needed so far). Dead `ldy/iny/dey` are removed. `tools/fixbranch.mjs` makes the short
+  branches the longer code pushed out of range long. `layout/procedures.json` records what is converted. Cells are ordinary BSS: the layout engine promotes the hot ones to zero page.
+- **`TOSC=1`**: `pushax ... tossubax` pairs whose life contains nothing else that uses the cell go through the one cell `_tosc` and `asm/tosc.asm`'s `_c` variants of the helpers (49 sites).
+- **`tools/overlay.mjs`** (link time, on by default): static locals of functions that cannot be active together share one area, laid out like a stack (56 frames, 300 -> 63 bytes). Argument cells are not
+  overlaid. **The tests no longer compare those locals** (212 names skipped; `vars.json` marks them `overlay`): what is compared is the 1640 + 3485 values of the game's own variables. `LAYOUT=0` and
+  `OVERLAY=0` builds no longer fit below HILUTS ($9800); they exist for diagnosis only.
+- **Not done, and why.** The 16-bit promotion left is mostly real 16-bit work: `_drawWall`'s shifts and multiplies on screen coordinates and log/exp products (`shrax1`, `asrax4`, `aslax1`, ...),
+  `ldaxi` on `int` tables. The byte-compare idioms (`pusha0 ... tosicmp`, sign extensions of `signed char` for `==`) are ~1,500 cycles spread over ~100 sites, none above 0.03% of the frame,
+  and each needs its flags and X traced: a hand job for `_drawWall` (7.9% of the frame by itself) would pay more. About half of every frame is `drawColumn`'s inner loop (hand-written already).
+  `tools/hotlines.mjs` lists the hottest source lines of the last `profile.mjs` run.
 
 ## The zero page
 
