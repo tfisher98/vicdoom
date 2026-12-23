@@ -935,18 +935,19 @@ void __fastcall__ setUpScreenForBitmap(void)
 {
   clearScreen();
   setupBitmap(COLOR_BLUE+8); 
+ // POKE(0xdd00, 3);    // VIC Bank 0
 }
 
 void __fastcall__ setUpScreenForMenu(void)
 {
   drawBorders(32);
+//  POKE(0xdd00, 3);    // VIC Bank 0
 }
 
 void __fastcall__ setUpScreenForGameplay(void)
 {
   clearMenuArea();
   setupBitmap(COLOR_BLUE+8); 
-  //POKE(0x900F, 8 + 5); // green border, and black screen
   drawBorders(29);
   // name of level
   textcolor(2);
@@ -960,6 +961,7 @@ void __fastcall__ setUpScreenForGameplay(void)
   // face
   colorFace(0);
   drawFace();  
+//  POKE(0xdd00, 0);    // VIC Bank 3
 }
 
 #if 0
