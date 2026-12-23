@@ -107,7 +107,7 @@ _rollInPercentage_L0020:
 ; print3DigitNumToScreen(i, scr);
 _rollInPercentage_L001E:
 	lda _rollInPercentage_L0011
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx _rollInPercentage_args+1
 	lda _rollInPercentage_args
 	jsr _print3DigitNumToScreen
@@ -218,13 +218,13 @@ _rollInTime_L003F:
 	sta _rollInTime_L0033
 ; print2DigitNumToScreen(ih, scr);
 	lda _rollInTime_L0032
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx _rollInTime_args+1
 	lda _rollInTime_args
 	jsr _print2DigitNumToScreen
 ; print2DigitNumToScreen(il, scr + 3);
 	lda _rollInTime_L0033
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx _rollInTime_args+1
 	lda _rollInTime_args
 	jsr incax3

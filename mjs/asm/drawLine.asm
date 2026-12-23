@@ -690,25 +690,25 @@ _automap_draw:	; .proc _automap_draw
 	sta player_a
 
 	ldy #0
-	lda (sp),y
+	lda _automap_draw_args
 	sta player_y
 	iny
-	lda (sp),y
+	lda _automap_draw_args+1
 	sta player_x
 	iny
-	lda (sp),y
+	lda _automap_draw_args+2
 	sta zoom
 	iny
-	lda (sp),y
+	lda _automap_draw_args+3
 	sta offsetY
 	iny
-	lda (sp),y
+	lda _automap_draw_args+4
 	sta offsetY+1
 	iny
-	lda (sp),y
+	lda _automap_draw_args+5
 	sta offsetX
 	iny
-	lda (sp),y
+	lda _automap_draw_args+6
 	sta offsetX+1
 	iny
 
@@ -758,8 +758,7 @@ _automap_draw_top_loop:
 	bne _automap_draw_top_loop
 
 _automap_draw_top_end:
-	ldy #7
-	jmp addysp
+	rts
 			; .endproc
 
 _drawLine:	; .proc _drawLine
@@ -794,3 +793,9 @@ _drawLine:	; .proc _drawLine
 			; .endproc
 
 
+
+
+!segment BSS
+; _automap_draw: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_automap_draw_args:
+	!fill 7, $00

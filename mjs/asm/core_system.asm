@@ -50,10 +50,8 @@ _load_bank:	; .proc _load_bank
 ; TOS - fname
 _load_file:	; .proc _load_file
 	pha
-	ldy #0
-	lax (sp), y	; x contains low byte
-	iny
-	lda (sp), y
+	lax _load_file_args
+	lda _load_file_args+1
 	tay	; y contains high byte
 	pla
 
@@ -66,7 +64,7 @@ _load_file:	; .proc _load_file
 	lda #$00	; $00 means: load to memory (not verify)
 	jsr LOAD	; $FFD5
 
-	jmp incsp2
+	rts
 			; .endproc
 
 !segment LOWCODE2
@@ -260,3 +258,9 @@ _getNumKeys:	; .proc _getNumKeys
 	rts
 			; .endproc
 
+
+
+!segment BSS
+; _load_file: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_load_file_args:
+	!fill 2, $00

@@ -55,7 +55,7 @@
    "module": "core_math",
    "argBytes": null,
    "callers": 2,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_div128over",
@@ -71,7 +71,7 @@
    "module": "core_math",
    "argBytes": null,
    "callers": 1,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_transformx",
@@ -95,7 +95,7 @@
    "module": "core_math",
    "argBytes": null,
    "callers": 1,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_setCameraAngle",
@@ -151,7 +151,7 @@
    "module": "core_system",
    "argBytes": null,
    "callers": 1,
-   "converted": false
+   "converted": true
   },
   {
    "name": "nmi_handler",
@@ -383,7 +383,7 @@
    "module": "display_screen",
    "argBytes": null,
    "callers": 5,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_print2DigitNumToScreen",
@@ -391,7 +391,7 @@
    "module": "display_screen",
    "argBytes": null,
    "callers": 4,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_load_full_text_screen",
@@ -551,7 +551,7 @@
    "module": "drawLine",
    "argBytes": null,
    "callers": 1,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_drawLine",
@@ -623,7 +623,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 3,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getVertexX",
@@ -655,7 +655,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 7,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getEdgeTexture",
@@ -687,7 +687,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 6,
-   "converted": false
+   "converted": true
   },
   {
    "name": "getOtherSector",
@@ -711,7 +711,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 4,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getNumObjects",
@@ -743,7 +743,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 2,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_setObjectY",
@@ -751,7 +751,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 2,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getObjectY",
@@ -775,7 +775,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 4,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getNumSectors",
@@ -871,7 +871,7 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 5,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_getNumEnemies",
@@ -1663,7 +1663,7 @@
    "module": "enemy",
    "argBytes": null,
    "callers": 4,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_setMobjCurrentType",
@@ -2159,7 +2159,7 @@
    "module": "utilAsm_c128",
    "argBytes": null,
    "callers": 2,
-   "converted": false
+   "converted": true
   },
   {
    "name": "_objForMobj",

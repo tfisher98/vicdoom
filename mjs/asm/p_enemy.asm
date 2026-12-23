@@ -329,7 +329,7 @@ _allocMobj_L0071:
 	inc _numEnemies
 ; setObjForMobj(o, i);
 	lda _allocMobj_args
-	jsr pusha
+	sta _setObjForMobj_args
 	lda _allocMobj_L0070
 	jsr _setObjForMobj
 ; setMobjIndex(i);
@@ -932,19 +932,19 @@ _A_Missile_L0341:
 	stx _missile_momy+1
 ; setObjectX(MAX_OBJ-1, getObjectX(objIndex));
 	lda #$2F
-	jsr pusha
+	sta _setObjectX_args
 	lda _objIndex
 	jsr _getObjectX
 	jsr _setObjectX
 ; setObjectY(MAX_OBJ-1, getObjectY(objIndex));
 	lda #$2F
-	jsr pusha
+	sta _setObjectY_args
 	lda _objIndex
 	jsr _getObjectY
 	jsr _setObjectY
 ; setObjectSector(MAX_OBJ-1, getObjectSector(objIndex));
 	lda #$2F
-	jsr pusha
+	sta _setObjectSector_args
 	lda _objIndex
 	jsr _getObjectSector
 	jsr _setObjectSector
@@ -977,12 +977,12 @@ _A_Missile_L0341:
 	jsr _setMobjIndex
 ; setObjForMobj(MAX_OBJ - 1, MAX_MOBJ - 1);
 	lda #$2F
-	jsr pusha
+	sta _setObjForMobj_args
 	lda #$14
 	jsr _setObjForMobj
 ; setObjectType(MAX_OBJ - 1, kOT_ImpShot);
 	lda #$2F
-	jsr pusha
+	sta _setObjectType_args
 	lda #$19
 	jsr _setObjectType
 ; setMobjReactiontime(P_Random()&7);
@@ -1023,7 +1023,7 @@ _A_Fall_L0389:
 	sta _A_Fall_L0389
 ; setObjectType(objIndex, kOT_PossessedCorpseWithAmmo + ot);
 	lda _objIndex
-	jsr pusha
+	sta _setObjectType_args
 	ldx #$00
 	lda _A_Fall_L0389
 	ldy #$14
@@ -1129,7 +1129,7 @@ _A_Fly_L03B3:
 	beq _A_Fly_L03B7
 ; setObjectSector(objIndex, -1);
 	lda _objIndex
-	jsr pusha
+	sta _setObjectSector_args
 	lda #$FF
 	jsr _setObjectSector
 ; setMobjAllocated(0);
@@ -1348,7 +1348,8 @@ _p_enemy_single_think_L00FA:
 	lda _objIndex
 	jsr _getObjectX
 	jsr tossubax
-	jsr pushax
+	sta _P_ApproxDistance_args
+	stx _P_ApproxDistance_args+1
 	lda _playery
 	ldx _playery+1
 	jsr pushax
@@ -1370,38 +1371,38 @@ _p_enemy_single_think_L0112:
 	jsr _printAction
 ; print3DigitNumToScreen(distanceFromPlayer, 0x0400 + 40*3 +5);
 	lda _distanceFromPlayer
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$7D
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(mobjIndex, 0x0400 + 40*4 +5);
 	lda _p_enemy_single_think_args
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$A5
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(objIndex, 0x0400 + 40*5 +5);
 	lda _objIndex
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$CD
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(getObjectSector(objIndex), 0x0400 + 40*6 +5);
 	lda _objIndex
 	jsr _getObjectSector
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$F5
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(mobjStateIndex(), 0x0400 + 40*7 +5);
 	jsr _mobjStateIndex
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$05
 	lda #$1D
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(actionIndex, 0x0400 + 40*8 +5);
 	lda _actionIndex
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$05
 	lda #$45
 	jsr _print3DigitNumToScreen
@@ -1743,19 +1744,19 @@ _try_move_L01B9:
 	jcs _try_move_L01BA
 ; ni = getNextEdge(curSector, i);
 	lda _try_move_L01AB
-	jsr pusha
+	sta _getNextEdge_args
 	lda _try_move_L0199
 	jsr _getNextEdge
 	sta _try_move_L019A
 ; vertGlobalIndex = getVertexIndex(curSector, i);
 	lda _try_move_L01AB
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _try_move_L0199
 	jsr _getVertexIndex
 	sta _try_move_L01A9
 ; vert2GlobalIndex = getVertexIndex(curSector, ni);
 	lda _try_move_L01AB
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _try_move_L019A
 	jsr _getVertexIndex
 	sta _try_move_L01AA
@@ -1862,7 +1863,7 @@ _try_move_L01ED:
 	stx _try_move_L01A2+1
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _try_move_L01AB
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _try_move_L0199
 	jsr _getEdgeIndex
 	sta _try_move_L01A8
@@ -1939,7 +1940,7 @@ _try_move_L03C5:
 ;; check we're within the extents of the edge
 ; thatSector = getOtherSector(edgeGlobalIndex, curSector);
 	lda _try_move_L01A8
-	jsr pusha
+	sta _getOtherSector_args
 	lda _try_move_L01AB
 	jsr _getOtherSector
 	sta _try_move_L0198
@@ -2063,7 +2064,7 @@ _P_TryMove_L0236:
 	beq _P_TryMove_L023A
 ; setObjectX(objIndex, getObjectX(objIndex) + trydx);
 	lda _objIndex
-	jsr pusha
+	sta _setObjectX_args
 	lda _objIndex
 	jsr _getObjectX
 	sta ptr1
@@ -2080,7 +2081,7 @@ _P_TryMove_L0236:
 	jsr _setObjectX
 ; setObjectY(objIndex, getObjectY(objIndex) + trydy);
 	lda _objIndex
-	jsr pusha
+	sta _setObjectY_args
 	lda _objIndex
 	jsr _getObjectY
 	sta ptr1
@@ -2106,7 +2107,7 @@ _P_TryMove_L0236:
 ; setObjectSector(objIndex, nextSector);
 _P_TryMove_L03C7:
 	lda _objIndex
-	jsr pusha
+	sta _setObjectSector_args
 	lda _P_TryMove_L0236
 	jsr _setObjectSector
 ; return true;

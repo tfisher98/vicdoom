@@ -64,6 +64,7 @@ const asmPop = name => {
 // __fastcall__ (the last argument travels in A:X) or cc65's default convention (everything pushed, the callee pops it all): from the signature comment above the .proc
 const fastCache = new Map();
 const isFast = f => {
+  if (f.kind !== 'C') return true;
   if (!fastCache.has(f.name)) { const fr = funcRange(f); let fast = true; if (fr) for (let i = fr.s - 1; i >= Math.max(0, fr.s - 8); i--) if (/__near__.*\(/.test(fr.L[i])) { fast = /__fastcall__/.test(fr.L[i]); break; } fastCache.set(f.name, fast); }
   return fastCache.get(f.name);
 };
@@ -88,6 +89,15 @@ const parseLine = raw => {
   const m = /^(\S+)\s*(.*)$/.exec(t); return { kind: 'ins', op: m[1], arg: m[2].replace(/\s+/g, '') };
 };
 const funcRange = f => {
+  if (f.kind !== 'C') {
+    const L = load(f.mod); const s = L.findIndex(l => l.startsWith(f.name + ':')); if (s < 0) return null;
+    let e = s + 1;
+    for (; e < L.length; e++) {
+      if (/^!segment/.test(L[e]) && !/CODE/.test(L[e])) break;
+      const lm = /^([A-Za-z_]\w*):/.exec(L[e]); if (lm && S.has(lm[1]) && lm[1] !== f.name) break;
+    }
+    return { L, s, e: e - 1, asm: true };
+  }
   const L = load(f.mod); const s = L.findIndex(l => l.startsWith(f.name + ':\t; .proc')); if (s < 0) return null;
   let e = s; while (e < L.length && !/; \.endproc/.test(L[e])) e++;
   return { L, s, e };
@@ -99,7 +109,7 @@ function walk(f, fr, frame) {
   const { L, s, e } = fr;
   const errors = [], pushes = new Map(), calls = [], accesses = [], pops = [], exits = [], ydefs = new Map();
   const item = (size, src, kind, extra = {}) => ({ size, src, kind, ...extra });
-  let noPrologue = false, fl = null, aVal = null, items = [], y = null, alive = true, code = false, prologueIdx = -1;
+  let noPrologue = false, fl = null, aVal = null, items = [], y = null, alive = true, code = !!fr.asm, prologueIdx = -1;
   // entry state: the callee's frame, top = last argument (C: pushed by the prologue; asm: stays in A, not on the stack)
   const sizes = frame.sizes;
   for (let i = 0; i < sizes.length; i++) { if (i === sizes.length - 1 && frame.fast) continue; items.unshift(item(sizes[i], null, 'arg', { argIdx: i })); }
@@ -138,8 +148,9 @@ function walk(f, fr, frame) {
     accesses.push({ idx: i, kind, k, len, ...loc, ydef: y.def, ...extra });
     if (y.def >= 0) (ydefs.get(y.def) ?? ydefs.set(y.def, []).get(y.def)).push(i);
   };
-  let started = false, first = true;
+  let started = false, first = true, skipTo = -1, stopAt = -1;
   for (let i = s; i <= e && i < L.length; i++) {
+    if (i <= skipTo) continue;
     const p = parseLine(L[i]);
     if (p.kind === 'dir') { if (/^!segment/.test(p.text)) { code = /^!segment\s+CODE\b/.test(p.text); } continue; }
     if (p.kind === 'blank' || !code && p.kind !== 'ins') { if (p.kind === 'label' && !code) continue; if (p.kind !== 'ins') continue; }
@@ -147,7 +158,7 @@ function walk(f, fr, frame) {
     if (p.kind === 'label') {
       fl = null; aVal = null;
       const st = labelState.get(p.name);
-      if (!alive) { if (st) { items = st.items.slice(); y = st.y; alive = true; } else { errors.push(`L${i + 1}: label ${p.name} entered with no known state after an unconditional jump`); items = []; y = null; alive = true; } }
+      if (!alive) { if (st) { items = st.items.slice(); y = st.y; alive = true; } else if (fr.asm) { stopAt = i; break; } else { errors.push(`L${i + 1}: label ${p.name} entered with no known state after an unconditional jump`); items = []; y = null; alive = true; } }
       else if (st) { const m = merge(snap(), st, `L${i + 1} ${p.name}`); items = m.items.slice(); y = m.y; labelState.set(p.name, snap()); }
       else labelState.set(p.name, snap());
       continue;
@@ -163,8 +174,13 @@ function walk(f, fr, frame) {
         noPrologue = true;                                         // the last argument is used straight from A: no cell is needed for it
       }
     }
+    if (op === 'inc' && arg === 'sp') {                                // a run of `inc sp` pops that many bytes (hand-written asm, page-aligned stack)
+      let k = 1; while (/^\s+inc\s+sp\s*(;.*)?$/.test(L[i + k] ?? '')) k++;
+      const idxs = []; for (let q = 0; q < k; q++) idxs.push(i + q);
+      const region = popBytes(k, i, 'inc sp x' + k); pops.push({ idx: i, op: 'incsp-raw', n: k, region, exit: false, raw: idxs, ydef: -1 }); skipTo = i + k - 1; continue;
+    }
     // direct uses of sp other than through (sp),y
-    if (/\(sp,x\)/.test(arg) && (op === 'lda' || op === 'sta')) {   // cc65 reads/writes stack byte 0 as (sp,x) when X is 0
+    if (/\(sp,x\)/.test(arg) && (op === 'lda' || op === 'sta' || op === 'lax')) {   // cc65 reads/writes stack byte 0 as (sp,x) when X is 0
       const loc = locate(0, 1, i); if (loc) accesses.push({ idx: i, kind: op === 'sta' ? 'write' : 'read', k: 0, len: 1, ...loc, ydef: -1, op, indx: true });
       continue;
     }
@@ -240,6 +256,8 @@ function walk(f, fr, frame) {
     if (op === 'rts') { if (items.length) errors.push(`L${i + 1}: rts with ${depth()} bytes on the stack`); exits.push(i); alive = false; continue; }
     if (/^(b[a-z]{2})$/.test(op) && !/^(bit|brk)$/.test(op)) { toLabel(arg, i); continue; }
   }
+  // an asm function's range may run on into data (no label of ours ends it): the walk stops at the first unreachable label; nothing after it may touch the stack
+  if (stopAt >= 0) for (let q = stopAt; q <= e && q < L.length; q++) if (/\bsp\b|\bincsp|\baddysp|\bpush(a|ax|w)|\btos[a-z]/.test(L[q].replace(/;.*$/, ''))) errors.push(`L${q + 1}: stack use after the walk stopped at L${stopAt + 1} (data after the code?)`);
   return { errors, pushes, calls, accesses, pops, exits, ydefs, prologueIdx, noPrologue };
 }
 const findLabelIn = (L, s, e, name) => { for (let i = s; i <= e; i++) if (L[i].startsWith(name + ':')) return true; return false; };
@@ -256,7 +274,28 @@ for (const f of survey) {
   const fr = funcRange(f); if (!fr) { results.set(f.name, { f, errors: ['no .proc range'] }); continue; }
   results.set(f.name, { f, fr, ...walk(f, fr, frameOf(f)) });
 }
+// ---- hand-written asm callees with stack arguments: their arguments are what the (C) call sites push; the last one is in A ----
+const asmSkip = new Map();
+{
+  const shapes = new Map();
+  for (const r of [...results.values()]) for (const c of r.calls ?? []) {
+    const g = S.get(c.callee); if (!g || g.kind === 'C' || convertedSet.has(c.callee)) continue;
+    const pop = asmPop(c.callee); if (!pop || typeof pop === 'object') continue;
+    (shapes.get(c.callee) ?? shapes.set(c.callee, new Set()).get(c.callee)).add(c.region.map(i => i.size).join('+'));
+  }
+  for (const [name, set] of shapes) {
+    const g = S.get(name);
+    if (set.size !== 1) { asmSkip.set(name, `call sites push different shapes (${[...set]})`); continue; }
+    const bad = g.callers.filter(cn => S.get(cn)?.kind !== 'C');
+    if (bad.length) { asmSkip.set(name, `also called from hand-written asm (${bad})`); continue; }
+    if (g.addressTaken) { asmSkip.set(name, 'address taken'); continue; }
+    g.args = [...[...set][0].split('+').map(Number).reverse().map(n => n === 1 ? 'unsigned char' : 'int'), 'unsigned char'];
+    const fr = funcRange(g); if (!fr) { asmSkip.set(name, 'no body found'); continue; }
+    results.set(name, { f: g, fr, ...walk(g, fr, frameOf(g)) });
+  }
+}
 if (mode === 'report') {
+  for (const [n, why] of asmSkip) console.log(`asm callee ${n}: not a candidate: ${why}`);
   let bad = 0, withArgs = 0;
   for (const r of results.values()) {
     const n = r.f.args.length; if (n) withArgs++;
@@ -390,6 +429,11 @@ if (mode === 'apply' || mode === 'plan') {
       if (selfConv) {
         if (r.prologueIdx >= 0) { const sz = selfLay.sizes[selfLay.sizes.length - 1]; put(r.prologueIdx, sz === 1 ? [`\tsta ${selfLay.label}`] : [`\tsta ${selfLay.label}`, `\tstx ${selfLay.label}+1`]); }
         for (const pp of r.pops) {
+          if (pp.raw) {                                                         // a run of inc sp (hand-written pop): all of it was the arguments
+            if (pp.region.reduce((n, it) => n + (it.kind === 'arg' ? it.size : 0), 0) !== pp.n) bad.push(`L${pp.idx + 1}: inc sp run pops more than the arguments`);
+            else for (const q of pp.raw) put(q, []);
+            continue;
+          }
           if (!pp.exit) continue;
           const argBytes = pp.region.reduce((n, it) => n + (it.kind === 'arg' ? it.size : 0), 0);
           const n2 = pp.n - argBytes; const p = lineOf(pp.idx);
@@ -414,7 +458,7 @@ if (mode === 'apply' || mode === 'plan') {
       for (const i of cands) candsOf(f.mod).add(i);
       for (const pp of r.pops) if (selfConv && pp.exit && pp.ydef >= 0) candsOf(f.mod).add(pp.ydef);
       // cond-exit return label (appended before .endproc)
-      if (selfConv && r.pops.some(pp => pp.cond)) ed.set(fr.e, [`${f.name}_ret:`, `\trts`, L[fr.e]]);
+      if (selfConv && r.pops.some(pp => pp.cond)) ed.set(fr.e, fr.asm ? [L[fr.e], `${f.name}_ret:`, `\trts`] : [`${f.name}_ret:`, `\trts`, L[fr.e]]);
       summary.push({ name: f.name, conv: selfConv, removed: removed.size, fallback: fallback.size, retry: !!r.retryNote });
       break;
     }

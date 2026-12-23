@@ -367,7 +367,7 @@ _drawHudArmor_L0092:
 	jsr _setTextColor
 ; print3DigitNumToScreen(armor, 0x0400 + 40*21 + 14);
 	lda _armor
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$07
 	lda #$56
 	jmp _print3DigitNumToScreen
@@ -425,7 +425,7 @@ _drawHudAmmo_L00B7:
 _drawHudAmmo_L00CD:
 	lda _bullets
 _drawHudAmmo_L00E2:
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx #$07
 	lda #$4A
 	jmp _print2DigitNumToScreen
@@ -453,7 +453,7 @@ _drawHudHealth:	; .proc _drawHudHealth
 	jsr _setTextColor
 ; print3DigitNumToScreen(health, 0x0400 + 40*21 + 6);
 	lda _health
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$07
 	lda #$4E
 	jmp _print3DigitNumToScreen

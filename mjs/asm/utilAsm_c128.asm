@@ -86,14 +86,13 @@ _setObjForMobj:
 ; x - mobj
 	tax
 ; y - obj
-	ldy #0
-	lda (sp),y
+	lda _setObjForMobj_args
 	tay
 	sta objForMobj,x
 	txa
 	sta mobjForObj,y
 	ldy #1
-	jmp incsp1
+	rts
 
 _objForMobj:
 	tax
@@ -106,3 +105,9 @@ _mobjForObj:
 	rts
 
 
+
+
+!segment BSS
+; _setObjForMobj: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_setObjForMobj_args:
+	!fill 1, $00

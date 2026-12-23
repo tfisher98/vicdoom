@@ -20,7 +20,8 @@ _load_data_file:	; .proc _load_data_file
 ; load_file(fname, strlen(fname));
 	ldx _load_data_file_args+1
 	lda _load_data_file_args
-	jsr pushax
+	sta _load_file_args
+	stx _load_file_args+1
 	ldx _load_data_file_args+1
 	lda _load_data_file_args
 	jsr _strlen

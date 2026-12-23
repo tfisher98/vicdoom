@@ -265,8 +265,7 @@ _print3DigitNumToScreen:	; .proc _print3DigitNumToScreen
 	adc #(charcolorstart-charscreenstart)/256
 	sta _print3DigitNumToScreen_sm2+2
 
-	ldy #0
-	lda (sp),y
+	lda _print3DigitNumToScreen_args
 	jsr intToAsc
 	pha
 	txa
@@ -286,7 +285,7 @@ _print3DigitNumToScreen_sm2:
 	cpy #3
 	bne display_screen_u10
 
-	jmp incsp1
+	rts
 			; .endproc
 
 _print2DigitNumToScreen:	; .proc _print2DigitNumToScreen
@@ -299,8 +298,7 @@ _print2DigitNumToScreen:	; .proc _print2DigitNumToScreen
 	clc
 	adc #(charcolorstart-charscreenstart)/256
 	sta _print2DigitNumToScreen_sm2+2
-	ldy #0
-	lda (sp),y
+	lda _print2DigitNumToScreen_args
 	jsr intToAsc
 	pha
 	txa
@@ -317,6 +315,17 @@ _print2DigitNumToScreen_sm2:
 	iny
 	cpy #2
 	bne display_screen_u11
-	jmp incsp1
+	rts
 			; .endproc
 
+
+
+!segment BSS
+; _print2DigitNumToScreen: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_print2DigitNumToScreen_args:
+	!fill 1, $00
+
+!segment BSS
+; _print3DigitNumToScreen: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_print3DigitNumToScreen_args:
+	!fill 1, $00

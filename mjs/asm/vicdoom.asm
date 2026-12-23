@@ -482,7 +482,8 @@ _updateAcid_L06FA:
 ; d = P_ApproxDistance(dx, dy);
 	lda _updateAcid_L0065
 	ldx _updateAcid_L0065+1
-	jsr pushax
+	sta _P_ApproxDistance_args
+	stx _P_ApproxDistance_args+1
 	lda _updateAcid_L0066
 	ldx _updateAcid_L0066+1
 	jsr _P_ApproxDistance
@@ -709,19 +710,19 @@ _push_out_from_edge_L0185:
 	inc _totalCheckedEdges
 ; ni = getNextEdge(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getNextEdge_args
 	lda _push_out_from_edge_args
 	jsr _getNextEdge
 	sta _ni
 ; vertGlobalIndex = getVertexIndex(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _push_out_from_edge_args
 	jsr _getVertexIndex
 	sta _vertGlobalIndex
 ; vert2GlobalIndex = getVertexIndex(curSector, ni);
 	lda _curSector
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _ni
 	jsr _getVertexIndex
 	sta _vert2GlobalIndex
@@ -826,7 +827,7 @@ _push_out_from_edge_L00FE:
 ;; need to precalc 65536/edge.len
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _push_out_from_edge_args
 	jsr _getEdgeIndex
 	sta _edgeGlobalIndex
@@ -1075,7 +1076,7 @@ _push_out_from_edge_L0134:
 	jeq _push_out_from_edge_L0149
 ; thatSector = getOtherSector(edgeGlobalIndex, curSector);
 	lda _edgeGlobalIndex
-	jsr pusha
+	sta _getOtherSector_args
 	lda _curSector
 	jsr _getOtherSector
 	sta _thatSector
@@ -1590,19 +1591,19 @@ _oldPlayerInFrontOfEdge_L01B4:
 
 ; ni = getNextEdge(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getNextEdge_args
 	lda _oldPlayerInFrontOfEdge_args
 	jsr _getNextEdge
 	sta _ni
 ; vertGlobalIndex = getVertexIndex(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _oldPlayerInFrontOfEdge_args
 	jsr _getVertexIndex
 	sta _vertGlobalIndex
 ; vert2GlobalIndex = getVertexIndex(curSector, ni);
 	lda _curSector
-	jsr pusha
+	sta _getVertexIndex_args
 	lda _ni
 	jsr _getVertexIndex
 	sta _vert2GlobalIndex
@@ -1793,12 +1794,12 @@ _push_out_L0215:
 	bcs _push_out_L0208
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _push_out_L01EF
 	jsr _getEdgeIndex
 	sta _edgeGlobalIndex
 ; thatSector = getOtherSector(edgeGlobalIndex, curSector);
-	jsr pusha
+	sta _getOtherSector_args
 	lda _curSector
 	jsr _getOtherSector
 	sta _thatSector
@@ -1998,37 +1999,37 @@ _push_out_L0291:
 ; print3DigitNumToScreen(playerSector, 0x0400 + 40*3);
 _push_out_L0290:
 	lda _playerSector
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$78
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(totalCheckedEdges, 0x0400 + 40*4);
 	lda _totalCheckedEdges
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$A0
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(numSectorsToCheck, 0x0400 + 40*5);
 	lda _numSectorsToCheck
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$C8
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(numWallsToCheck, 0x0400 + 40*6);
 	lda _numWallsToCheck
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$F0
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(numPushedOutFrom, 0x0400 + 40*7 +1);
 	lda _push_out_L01F4
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$05
 	lda #$19
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(numCrossablesToCheck, 0x0400 + 40*8);
 	lda _numCrossablesToCheck
-	jsr pusha
+	sta _print3DigitNumToScreen_args
 	ldx #$05
 	lda #$40
 	jmp _print3DigitNumToScreen
@@ -2054,7 +2055,7 @@ _addExplodingBarrel_L02BC:
 	sta _addExplodingBarrel_args
 ; setObjectType(o, kOT_ExplodingBarrel);
 	lda _addExplodingBarrel_args
-	jsr pusha
+	sta _setObjectType_args
 	lda #$1A
 	jsr _setObjectType
 ; for (i = 0; i < 4; ++i)
@@ -2227,7 +2228,8 @@ _updateBarrels_L0306:
 ; d = P_ApproxDistance(dx, dy);
 	lda _updateBarrels_L02DD
 	ldx _updateBarrels_L02DD+1
-	jsr pushax
+	sta _P_ApproxDistance_args
+	stx _P_ApproxDistance_args+1
 	lda _updateBarrels_L02DE
 	ldx _updateBarrels_L02DE+1
 	jsr _P_ApproxDistance
@@ -2276,7 +2278,8 @@ _updateBarrels_L02F8:
 ; d = P_ApproxDistance(dx, dy);
 	lda _updateBarrels_L02DD
 	ldx _updateBarrels_L02DD+1
-	jsr pushax
+	sta _P_ApproxDistance_args
+	stx _P_ApproxDistance_args+1
 	lda _updateBarrels_L02DE
 	ldx _updateBarrels_L02DE+1
 	jsr _P_ApproxDistance
@@ -2294,7 +2297,7 @@ _updateBarrels_L02F5:
 	bne _updateBarrels_L02E1
 ; setObjectSector(o, -1);
 	lda _updateBarrels_L02DC
-	jsr pusha
+	sta _setObjectSector_args
 	lda #$FF
 	jsr _setObjectSector
 ; explodingBarrelsObject[i] = -1;
@@ -2407,7 +2410,8 @@ _checkSectorForPickups_L0707:
 ; d = P_ApproxDistance(dx, dy);
 	lda _checkSectorForPickups_L0346
 	ldx _checkSectorForPickups_L0346+1
-	jsr pushax
+	sta _P_ApproxDistance_args
+	stx _P_ApproxDistance_args+1
 	lda _checkSectorForPickups_L0347
 	ldx _checkSectorForPickups_L0347+1
 	jsr _P_ApproxDistance
@@ -2427,7 +2431,7 @@ _checkSectorForPickups_L0707:
 	bne _checkSectorForPickups_L0369
 ; setObjectType(o, kOT_PossessedCorpse);
 	lda _checkSectorForPickups_L0343
-	jsr pusha
+	sta _setObjectType_args
 	lda #$13
 	jsr _setObjectType
 ; remove = 0;
@@ -2673,7 +2677,7 @@ _checkSectorForPickups_L0384:
 	jeq _checkSectorForPickups_ret
 ; setObjectSector(o, -1);
 	lda _checkSectorForPickups_L0343
-	jsr pusha
+	sta _setObjectSector_args
 	lda #$FF
 	jsr _setObjectSector
 ; ++numItemsGot;
@@ -2728,12 +2732,12 @@ _checkForPickups_L0410:
 	bcs _checkForPickups_L0411
 ; char edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _curSector
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _checkForPickups_L0409
 	jsr _getEdgeIndex
 	sta _checkForPickups_L0418
 ; char thatSector = getOtherSector(edgeGlobalIndex, curSector);
-	jsr pusha
+	sta _getOtherSector_args
 	lda _curSector
 	jsr _getOtherSector
 	sta _checkForPickups_L041C
@@ -3984,7 +3988,7 @@ _main_L0685:
 	bne _main_L06B1
 ; char otherSec = getOtherSector(itemAtCenterOfView, playerSector);
 	lda _itemAtCenterOfView
-	jsr pusha
+	sta _getOtherSector_args
 	lda _playerSector
 	jsr _getOtherSector
 	sta _main_L06A8
@@ -4013,7 +4017,7 @@ _main_L06B1:
 	jsr _push_out
 ; print2DigitNumToScreen(getTickCount(), 0x0424);
 	jsr _getTickCount
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$24
 	jsr _print2DigitNumToScreen
@@ -4029,7 +4033,7 @@ _main_L06B1:
 	jsr _displayRenderFrame
 ; print2DigitNumToScreen(getTickCount(), 0x0400 + 40 * 1 + 36);
 	jsr _getTickCount
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$4C
 	jsr _print2DigitNumToScreen
@@ -4039,7 +4043,7 @@ _main_L06B1:
 	jsr _p_enemy_think
 ; print2DigitNumToScreen(getTickCount(), 0x0400 + 40 * 2 + 36);
 	jsr _getTickCount
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$74
 	jsr _print2DigitNumToScreen

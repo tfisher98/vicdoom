@@ -240,16 +240,18 @@ _automap_update_L0047:
 ; automap_draw(offsetX, offsetY, zoom, pxhi, pyhi, playera);
 	lda _offsetX
 	ldx _offsetX+1
-	jsr pushax
+	sta _automap_draw_args+5
+	stx _automap_draw_args+6
 	lda _offsetY
 	ldx _offsetY+1
-	jsr pushax
+	sta _automap_draw_args+3
+	stx _automap_draw_args+4
 	lda _zoom
-	jsr pusha
+	sta _automap_draw_args+2
 	lda _automap_update_L0019
-	jsr pusha
+	sta _automap_draw_args+1
 	lda _automap_update_L001A
-	jsr pusha
+	sta _automap_draw_args
 	lda _playera
 	jsr _automap_draw
 ; copyToPrimaryBuffer();

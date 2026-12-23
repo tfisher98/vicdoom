@@ -35,10 +35,10 @@ enemy_u1:
 
 ; pop y
 	ldy #0
-	lda (sp),y
+	lda _P_ApproxDistance_args
 	sta tmp3
 	iny
-	lda (sp),y
+	lda _P_ApproxDistance_args+1
 	tax
 
 ; abs
@@ -86,7 +86,7 @@ enemy_u4:
 ; return
 	lda tmp2
 
-	jmp incsp2
+	rts
 
 
 !segment CODE
@@ -462,3 +462,9 @@ _texFrameWidth:
 	ldx #0
 	rts
 
+
+
+!segment BSS
+; _P_ApproxDistance: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_P_ApproxDistance_args:
+	!fill 2, $00

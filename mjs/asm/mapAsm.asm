@@ -318,10 +318,9 @@ _getVertexIndex:	; .proc _getVertexIndex
 ; A - vertexIndex
 ; TOS - sectorIndex	
 	tax
-	ldy #0
-	lda (sp),y
+	lda _getVertexIndex_args
 	jsr getVertexIndex
-	jmp incsp1
+	rts
 			; .endproc
 
 _getVertexX:	; .proc _getVertexX
@@ -363,8 +362,7 @@ _getEdgeIndex:	; .proc _getEdgeIndex
 ; A - edgeIndex
 ; TOS - sectorIndex
 	sta edgeIndex
-	ldy #0
-	lda (sp),y
+	lda _getEdgeIndex_args
 	asl
 	asl
 	asl
@@ -375,7 +373,7 @@ _getEdgeIndex:	; .proc _getEdgeIndex
 	ldy edgeIndex
 _getEdgeIndex_modify:
 	lda secEdges,y
-	jmp incsp1
+	rts
 			; .endproc
 
 _getEdgeTexture:	; .proc _getEdgeTexture
@@ -411,8 +409,7 @@ _getOtherSector:	; .proc _getOtherSector
 ; A - sector index
 ; TOS - global edgeIndex
 	sta sectorIndex
-	ldy #0
-	lda (sp),y
+	lda _getOtherSector_args
 	tay
 	lda edgeSec1,y
 	cmp #$ff
@@ -421,7 +418,7 @@ _getOtherSector:	; .proc _getOtherSector
 	bne _getOtherSector_end
 	lda edgeSec2,y
 _getOtherSector_end:
-	jmp incsp1
+	rts
 			; .endproc
 
 getOtherSector:	; .proc getOtherSector
@@ -459,12 +456,11 @@ _getNextEdge:	; .proc _getNextEdge
 ; A - edgeIndex
 ; TOS - sectorIndex
 	tax
-	ldy #0
-	lda (sp),y
+	lda _getNextEdge_args
 	tay
 	jsr getNextEdge
 _getNextEdge_done:
-	jmp incsp1
+	rts
 			; .endproc
 
 
@@ -495,26 +491,24 @@ _setObjectX:	; .proc _setObjectX
 ; A,X - ObjectX
 ; TOS - object
 	pha
-	ldy #0
-	lda (sp),y
+	lda _setObjectX_args
 	tay
 	pla
 	sta objXlo,y
 	txa
 	sta objXhi,y
-	jmp incsp1
+	rts
 			; .endproc
 
 _setObjectY:	; .proc _setObjectY
 	pha
-	ldy #0
-	lda (sp),y
+	lda _setObjectY_args
 	tay
 	pla
 	sta objYlo,y
 	txa
 	sta objYhi,y
-	jmp incsp1
+	rts
 			; .endproc
 
 _getObjectY:	; .proc _getObjectY
@@ -535,10 +529,10 @@ _setObjectType:	; .proc _setObjectType
 ; TOS - object
 	tay
 	ldx #0
-	lax (sp,x)
+	lax _setObjectType_args
 	tya
 	sta objType,x
-	jmp incsp1
+	rts
 			; .endproc
 
 _getNumSectors:	; .proc _getNumSectors
@@ -692,8 +686,7 @@ _setObjectSector:	; .proc _setObjectSector
 ; TOS - object
 ; A - sector
 	sta sectorIndex
-	ldy #0
-	lda (sp),y
+	lda _setObjectSector_args
 	sta objectIndex
 	jsr _removeObjectFromSector
 
@@ -705,7 +698,7 @@ _setObjectSector:	; .proc _setObjectSector
 	lda sectorIndex
 	sta objSec,x
 
-	jmp incsp1
+	rts
 			; .endproc
 
 _getNumEnemies:	; .proc _getNumEnemies
@@ -1212,3 +1205,44 @@ _playerOverlapsEdge_top_overlap:
 	rts
 			; .endproc
 
+
+
+!segment BSS
+; _getEdgeIndex: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getEdgeIndex_args:
+	!fill 1, $00
+
+!segment BSS
+; _getNextEdge: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getNextEdge_args:
+	!fill 1, $00
+
+!segment BSS
+; _getOtherSector: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getOtherSector_args:
+	!fill 1, $00
+
+!segment BSS
+; _setObjectX: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_setObjectX_args:
+	!fill 1, $00
+
+!segment BSS
+; _setObjectY: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_setObjectY_args:
+	!fill 1, $00
+
+!segment BSS
+; _setObjectSector: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_setObjectSector_args:
+	!fill 1, $00
+
+!segment BSS
+; _setObjectType: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_setObjectType_args:
+	!fill 1, $00
+
+!segment BSS
+; _getVertexIndex: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getVertexIndex_args:
+	!fill 1, $00

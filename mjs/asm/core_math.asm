@@ -140,12 +140,8 @@ _div88:	; .proc _div88
 	jsr log2
 	sta tmp+2
 	stx tmp+3
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
-	inc sp
-	inc sp
+	lax _div88_args+1
+	lda _div88_args
 	jsr log2
 	sec
 	sbc tmp+2
@@ -193,10 +189,8 @@ _transformxy:	; .proc _transformxy
 	sbc cameraY+1
 	sta yToTransform+1
 
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
+	lax _transformxy_args+1
+	lda _transformxy_args
 	sec
 	sbc cameraX
 	sta xToTransform
@@ -238,7 +232,7 @@ _transformxy:	; .proc _transformxy
 	rol tmps
 	ldx tmps
 
-	jmp incsp2
+	rts
 
 			; .endproc
 
@@ -346,7 +340,7 @@ _getObjectTexIndex:	; .proc _getObjectTexIndex
 	bne _getObjectTexIndex_txnotzero
 	cpx #0
 	bne _getObjectTexIndex_txnotzero
-	jmp incsp2
+	rts
 
 _getObjectTexIndex_txnotzero:
 
@@ -371,10 +365,8 @@ _getObjectTexIndex_txnotzero:
 	sta tmp+1
 
 ; take log of w
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
+	lax _getObjectTexIndex_args+1
+	lda _getObjectTexIndex_args
 	jsr log2
 	sta tmp+2
 	stx tmp+3
@@ -392,8 +384,6 @@ _getObjectTexIndex_txnotzero:
 
 	and #15
 
-	inc sp
-	inc sp
 	rts
 
 			; .endproc
@@ -988,3 +978,19 @@ core_math__sqrt24_noround:
 ;; rts
 
 
+
+
+!segment BSS
+; _div88: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_div88_args:
+	!fill 2, $00
+
+!segment BSS
+; _getObjectTexIndex: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getObjectTexIndex_args:
+	!fill 2, $00
+
+!segment BSS
+; _transformxy: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_transformxy_args:
+	!fill 2, $00

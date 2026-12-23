@@ -198,7 +198,7 @@ _drawWall_L0048:
 	sta _drawWall_args
 ; char edgeGlobalIndex = getEdgeIndex(sectorIndex, curEdgeIndex);
 	lda _drawWall_args+4
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _drawWall_args+3
 	jsr _getEdgeIndex
 	sta _drawWall_L0029
@@ -478,7 +478,8 @@ _drawWall_L009D:
 _drawWall_L00A0:
 	lda _drawWall_L0040
 	ldx _drawWall_L0040+1
-	jsr pushax
+	sta _div88_args
+	stx _div88_args+1
 	lda _drawWall_L0041
 	ldx _drawWall_L0041+1
 	jsr _div88
@@ -962,7 +963,9 @@ _drawObject_L0138:
 ; u = getObjectTexIndex(w, startX - leftX) << 8;
 _drawObject_L0149:
 	lda _drawObject_L00F2
-	jsr pusha0
+	ldx #$00
+	sta _getObjectTexIndex_args
+	stx _getObjectTexIndex_args+1
 	lda _drawObject_L0100
 	bpl _drawObject_L0155
 	ldx #$FF
@@ -980,7 +983,9 @@ _drawObject_L0156:
 	sta _drawObject_L00FD
 ; du = div88(8, w);
 	lda #$08
-	jsr pusha0
+	ldx #$00
+	sta _div88_args
+	stx _div88_args+1
 	lda _drawObject_L00F2
 	jsr _div88
 	sta _drawObject_L00FE
@@ -1166,7 +1171,7 @@ _drawDoor_L01A3:
 	sta _drawDoor_args
 ; char edgeGlobalIndex = getEdgeIndex(sectorIndex, curEdgeIndex);
 	lda _drawDoor_args+4
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _drawDoor_args+3
 	jsr _getEdgeIndex
 	sta _drawDoor_L01A3
@@ -1280,7 +1285,8 @@ _drawObjectsInSector_L03A3:
 ; vy = transformxy(getObjectX(o), getObjectY(o));
 	lda _drawObjectsInSector_L01C6
 	jsr _getObjectX
-	jsr pushax
+	sta _transformxy_args
+	stx _transformxy_args+1
 	lda _drawObjectsInSector_L01C6
 	jsr _getObjectY
 	jsr _transformxy
@@ -2014,7 +2020,7 @@ _drawSpans_L02EE:
 ; nextEdge = getNextEdge(sectorIndex, curEdge);
 _drawSpans_L03B6:
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _getNextEdge_args
 	lda _drawSpans_L02AF
 	jsr _getNextEdge
 	sta _drawSpans_L02B2
@@ -2055,12 +2061,12 @@ _drawSpans_L02F7:
 ; edgeGlobalIndex = getEdgeIndex(sectorIndex, curEdge);
 _drawSpans_L02F6:
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _getEdgeIndex_args
 	lda _drawSpans_L02AF
 	jsr _getEdgeIndex
 	sta _drawSpans_L02B0
 ; thatSector = getOtherSector(edgeGlobalIndex, sectorIndex);
-	jsr pusha
+	sta _getOtherSector_args
 	lda _drawSpans_L02AB
 	jsr _getOtherSector
 	sta _drawSpans_L02B4
@@ -2147,7 +2153,7 @@ _drawSpans_L032F:
 ; print2DigitNumToScreen(thatSector, 0x0400 + 5*40);
 _drawSpans_L031B:
 	lda _drawSpans_L02B4
-	jsr pusha
+	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$C8
 	jsr _print2DigitNumToScreen
