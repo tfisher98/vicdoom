@@ -12,22 +12,13 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { assemble } from './tools/asm.mjs';
 import { loadRef, BSS_SEGS } from './tools/refimage.mjs';
+import { parseCfg } from './tools/cfg.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
 const CFG = join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
 
 // ---- the cfg ----
-export function parseCfg(path = CFG) {
-  const txt = readFileSync(path, 'latin1').replace(/#.*$/gm, '');
-  const block = n => new RegExp(`${n}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(txt)[1];
-  const attrs = s => { const o = {}; for (const m of s.matchAll(/(\w+)\s*=\s*("[^"]*"|[^,;\s]+)/g)) o[m[1]] = m[2].replace(/"/g, ''); return o; };
-  const num = v => (v === undefined ? undefined : v.startsWith('$') ? parseInt(v.slice(1), 16) : parseInt(v, 10));
-  const memory = [], segments = [];
-  for (const l of block('MEMORY').split(';')) { const m = /^\s*(\w+)\s*:(.*)$/s.exec(l); if (!m) continue; const a = attrs(m[2]); memory.push({ name: m[1], start: num(a.start), size: num(a.size), file: a.file, fill: a.fill === 'yes' }); }
-  for (const l of block('SEGMENTS').split(';')) { const m = /^\s*(\w+)\s*:(.*)$/s.exec(l); if (!m) continue; const a = attrs(m[2]); segments.push({ name: m[1], load: a.load, type: a.type, align: num(a.align), optional: a.optional === 'yes' }); }
-  return { memory, segments };
-}
 
 // ---- modules ----
 export function readModule(name) {
@@ -175,6 +166,7 @@ if (mode === 'pinned') {
     if (nd) fb++;
   }
   writeFileSync(join(HERE, 'build/img/syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
+  { const sz = {}; for (const c of res.chunks) { const seg = c.id.split(':')[1]; if (seg) sz[seg] = (sz[seg] ?? 0) + (c.end - c.start); } writeFileSync(join(HERE, 'build/img/segments.json'), JSON.stringify(sz)); }
   // vars.json: every named variable of the data segments -- name, address, size (to the next name in its chunk) -- so a test can compare game STATE by name
   // whatever the layout. Zero page: the equates of zeropage.asm and the library's zero-page labels, each running to the next one (at most 8 bytes).
   {
