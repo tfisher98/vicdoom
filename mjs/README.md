@@ -1,6 +1,7 @@
 # vicdoom128 -- built by the mjs assembler stack, no cc65
 
 ```
+git submodule update --init   # mjs/vendor/lest: lest-c64's tools (d64lib, and the layout engine to come), branch tools-compact-overlap
 node mjs/build.mjs            # -> mjs/build/doom128.d64   (needs node and exomizer; no cc65)
 node mjs/test-all.mjs         # build + test: blobs, title screen, GAME STATE in x128 (byte checks against the original too when a reference build is in the root)
 ```
@@ -16,6 +17,7 @@ image). `build.mjs` is: `link.mjs natural` (asm modules -> the cfg's memory map 
 | `mjs/asm/rt/*.asm` | the cc65 runtime library, 81 modules, disassembled from the original build (no source exists here) + `_equates.asm` (KERNAL / system symbols) |
 | `mjs/asm/levels/*.asm`, `mjs/asm/music/*.asm` | levels 2-9 and all the music, each assembled ON ITS OWN at its load address (`blobs.mjs`): the separately loadable files |
 | `mjs/assets/text/` | the text screens (help, victory, credits, order), raw |
+| `mjs/vendor/lest` | git submodule: tfisher98/lest-c64 @ tools-compact-overlap -- `src/d64lib.js` today; `compact.mjs` (layout) once it is a library |
 | `mjs/tools/asm.mjs` | the assembler (lest-c64's `asm6502.mjs`, grown to reproduce ca65: expressions, illegal opcodes, ca65's long-branch rule, `!res`, PETSCII charmap) |
 | `mjs/link.mjs` | cfg-driven linker. `natural`: the real layout. `pinned <mod>`: one module at the original's addresses, compared byte for byte |
 | `mjs/tools/ca65tr.mjs`, `ccomments.mjs`, `rtgen.mjs`, `gen-cc65.sh`, `translate-all.mjs` | the porting tools (one-time; cc65 is only needed to rerun `gen-cc65.sh`) |

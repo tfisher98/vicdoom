@@ -1,6 +1,6 @@
 // d64cmp.mjs a.d64 b.d64 -- same directory (names, types, order) and the same bytes in every file?
 import { readFileSync } from 'fs';
-await import('./d64lib.js');
+await import('../vendor/lest/src/d64lib.js');
 const [a, b] = process.argv.slice(2).map(p => new D64(new Uint8Array(readFileSync(p))));
 const dir = d => d.getDirectory();
 const da = dir(a), db = dir(b);

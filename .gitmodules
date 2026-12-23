@@ -1,0 +1,4 @@
+[submodule "mjs/vendor/lest"]
+	path = mjs/vendor/lest
+	url = https://github.com/tfisher98/lest-c64.git
+	branch = tools-compact-overlap
