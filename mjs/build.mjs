@@ -10,18 +10,20 @@ await import('./vendor/lest/src/d64lib.js');
 import { PRODUCTS, blobFile } from './blobs.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
-const out = process.argv[2] || join(HERE, 'build/doom128.d64');
+const LAYOUT = process.argv.includes('--layout');   // the layout engine on: images in build/img-layout, disk build/doom128-layout.d64
+const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, LAYOUT ? 'build/doom128-layout.d64' : 'build/doom128.d64');
+const IMGDIR = LAYOUT ? 'build/img-layout' : 'build/img';
 
 // 1. link: the asm modules -> the images the cfg describes
-const r = execFileSync(process.execPath, [join(HERE, 'link.mjs'), 'natural'], { encoding: 'utf8' });
+const r = execFileSync(process.execPath, [join(HERE, 'link.mjs'), 'natural', ...(LAYOUT ? ['layout'] : [])], { encoding: 'utf8' });
 const last = r.trim().split('\n').at(-1);
 if (!/^natural: (all |\d+ files written)/.test(last)) { console.error(r); throw new Error('link failed or differs from the original: ' + last); }
 console.log(last);
-const img = f => readFileSync(join(HERE, 'build/img', f));
+const img = f => readFileSync(join(HERE, IMGDIR, f));
 // 2. the main program, packed into a self-starting BASIC-launched executable for the C128
 mkdirSync(join(HERE, 'build'), { recursive: true });
-const packed = join(HERE, 'build/doom128.prg');
-execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, 'build/img/doom_u128.prg')], { stdio: 'pipe' });
+const packed = join(HERE, LAYOUT ? 'build/doom128-layout.prg' : 'build/doom128.prg');
+execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, IMGDIR, 'doom_u128.prg')], { stdio: 'pipe' });
 // 3. data files with a load address in front
 const withAddr = (addr, data) => Buffer.concat([Buffer.from([addr & 255, addr >> 8]), data]);
 const text = f => withAddr(0xbe00, readFileSync(join(HERE, 'assets/text', f)));

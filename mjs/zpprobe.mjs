@@ -7,7 +7,7 @@ import { writeFileSync } from 'fs';
 import { runScenario } from './tools/scenario.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
 const sc = SCENARIOS[process.argv[2] ?? 'levels'];
-const out = process.argv[3] ?? 'mjs/build/zpprobe.json';
+const out = process.argv[3] ?? 'mjs/layout/zpprobe.json';
 const hits = new Map();     // addr -> { n, pcs: Map(pc -> n), phase: Set }
 let phase = 'boot';
 const parse = (text, h) => {

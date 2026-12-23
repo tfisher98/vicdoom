@@ -1,0 +1,5 @@
+[
+ "ptr1", "ptr2", "ptr3", "ptr4", "tmp1", "tmp2", "tmp3", "tmp4", "sreg", "regsave", "regbank",
+ "condes", "condes_fetch1", "condes_fetch2", "callirq_loop", "callirq_jmpvec",
+ "_drawMenuItem_L0054"
+]

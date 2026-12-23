@@ -41,6 +41,16 @@ requires all 151 module chunks, every exported label and all 9 output files to e
 
 Whole-memory dumps of two runs are NOT compared: VICE's host-time-dependent parts make even two runs of the same disk differ in cycle counts by a few hundred thousand.
 
+## The layout engine (`node mjs/build.mjs --layout`)
+
+The unmodified build reproduces the cc65 layout byte for byte; `--layout` runs `mjs/layout/layout.mjs` on the modules first (images in `build/img-layout`, disk `build/doom128-layout.d64`).
+Pass 1 is **zero-page promotion**: BSS variables whose address nobody takes are ranked by instructions-shortened per byte and packed into the conservative pool
+(`layout/zp.json`, from `zpmap.mjs`; the KERNAL's zero-page writes were traced in x128 by `zpprobe.mjs`, `layout/zpprobe.json`). Each promoted variable's lines leave the BSS chunk, `name = $xx`
+goes to a generated ZEROPAGE chunk, and a generated `zpinit` (hooked into `zerobss`, which uses `__BSS_RUN__`/`__BSS_SIZE__` now) clears it.
+Result on the first run: 22 variables in 26 bytes, 321 instructions shortened, main image −295 bytes, and **−2,275 emulated cycles per game frame (−0.94%)** over the `level1` walk (`node mjs/cyc.mjs <d64> <imgDir>`: 242,453 → 240,178).
+`node mjs/test-all.mjs --layout` checks it by game state: every variable by name equal to the cc65 baseline except the layout-dependent ones (tables of addresses, scratch registers, self-modified startup code: `tests/layout-dependent.json`).
+`tools/classify.mjs` is the analysis it uses (FIXED / PAGE / ALIGN / MOVE per variable, what the cfg pins per segment).
+
 ## VICE rules
 
 `tools/vice.mjs` never lets more than `MAXVICE` (default 2, at most 3) emulators run at once: each launch takes a slot file in `mjs/build/tmp/vice-slots/`.

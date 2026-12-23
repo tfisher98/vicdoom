@@ -6,23 +6,26 @@
 //   4. GAME STATE: the scripted scenarios (mjs/tests/scenarios.mjs) run on the new disk and every non-volatile variable, by name, at every checkpoint equals the
 //      baseline recorded from the original build (mjs/tests/baseline/*.json). This is the check that survives re-layout.
 // One VICE at a time (tools/vice.mjs enforces the 3-instance limit).
-//   node mjs/test-all.mjs [ref.d64]
+//   node mjs/test-all.mjs [--layout] [ref.d64]      --layout: the layout engine on (build/doom128-layout.d64): no byte comparisons, game state only (relaxed for
+//                                                   layout-dependent values: see test-state.mjs)
 import { execFileSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
-const REF = process.argv[2] || join(ROOT, 'doom128.d64'), NEW = join(HERE, 'build/doom128.d64'), IMG = join(HERE, 'build/img');
-const haveRef = existsSync(REF) && existsSync(join(ROOT, 'map.txt'));
+const LAYOUT = process.argv.includes('--layout');
+const REF = process.argv.slice(2).find(a => !a.startsWith('--')) || join(ROOT, 'doom128.d64');
+const NEW = join(HERE, LAYOUT ? 'build/doom128-layout.d64' : 'build/doom128.d64'), IMG = join(HERE, LAYOUT ? 'build/img-layout' : 'build/img');
+const haveRef = !LAYOUT && existsSync(REF) && existsSync(join(ROOT, 'map.txt'));
 const node = (script, args, env = {}) => execFileSync(process.execPath, [join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, cwd: ROOT, maxBuffer: 1 << 26 });
 let fail = 0;
 const step = (name, fn) => { try { const r = fn(); console.log(`PASS  ${name}${r ? '  ' + r : ''}`); } catch (e) { fail++; console.log(`FAIL  ${name}\n      ${String(e.stdout ?? e.message).trim().split('\n').slice(-8).join('\n      ')}`); } };
 const png = join(HERE, 'build');
 
-step('build (asm -> images -> d64)', () => node('build.mjs', []).trim().split('\n').slice(-2).join(' | '));
+step(`build (asm -> images -> d64${LAYOUT ? ', layout engine on' : ''})`, () => node('build.mjs', LAYOUT ? ['--layout'] : []).trim().split('\n').slice(-2).join(' | '));
 step('levels and music assembled from source equal the original files', () => node('blobs.mjs', []).trim().split('\n').at(-1));
 if (haveRef) step('every file on the disk == the original disk', () => node('tools/d64cmp.mjs', [REF, NEW]).trim().split('\n').at(-1));
-else console.log('SKIP  byte comparison with the original (no reference build in the repo root)');
+else console.log(`SKIP  byte comparison with the original (${LAYOUT ? 'layout build' : 'no reference build in the repo root'})`);
 step('title screen after 30M cycles', () => {
   node('shot.mjs', [NEW, join(png, 'port-title.png')]);
   if (haveRef) { node('shot.mjs', [REF, join(png, 'ref-title.png')]); if (!readFileSync(join(png, 'ref-title.png')).equals(readFileSync(join(png, 'port-title.png')))) throw new Error('screenshots differ'); }

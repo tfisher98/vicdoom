@@ -1,5 +1,5 @@
 // zpmap.mjs -- the zero page, byte by byte: who owns it, and which bytes the layout engine may hand to a game variable.
-//   node mjs/zpmap.mjs        reads build/img/vars.json (named ZP variables), build/zpprobe.json (zpprobe.mjs: ROM stores), and every literal zero-page operand in mjs/asm.
+//   node mjs/zpmap.mjs        reads build/img/vars.json (named ZP variables), layout/zpprobe.json (zpprobe.mjs: ROM stores), and every literal zero-page operand in mjs/asm.
 //                             writes mjs/layout/zp.json = { reserved, pool } -- the input of the layout engine.
 //
 // POLICY (conservative, as asked): the pool is only what is provably free --
@@ -31,7 +31,7 @@ for (const [fname, path] of files) for (const raw of readFileSync(path, 'latin1'
 }
 for (const [a, mods] of lit) owner[a] ??= `literal in ${[...mods].slice(0, 3).join(', ')}`;
 // the KERNAL's writes after boot
-const probe = existsSync(join(MJS, 'build/zpprobe.json')) ? JSON.parse(readFileSync(join(MJS, 'build/zpprobe.json'), 'utf8')) : [];
+const probe = existsSync(join(MJS, 'layout/zpprobe.json')) ? JSON.parse(readFileSync(join(MJS, 'layout/zpprobe.json'), 'utf8')) : [];
 const rom = new Set(probe.filter(r => r.phases.some(p => p !== 'boot')).map(r => r.addr));
 for (const a of rom) owner[a] = `KERNAL ROM writes (${probe.find(r => r.addr === a).pcs.map(p => '$' + p).join(' ')})`;
 for (let a = 0x90; a < 256; a++) owner[a] ??= 'KERNAL area (reserved, not seen written)';
