@@ -1,0 +1,1549 @@
+{
+ "note": "procedure = not on a call-graph cycle and not reachable from an interrupt handler (tools/survey.mjs). converted = takes its arguments in static cells, not on the software stack.",
+ "procedures": [
+  {
+   "name": "_automap",
+   "kind": "C",
+   "module": "automap",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_automap_enter",
+   "kind": "C",
+   "module": "automap",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_wait_for_ctrl_release",
+   "kind": "C",
+   "module": "automap",
+   "argBytes": 0,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_automap_update",
+   "kind": "C",
+   "module": "automap",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "log2",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "exp2",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_div88",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_div128over",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_transformxy",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_transformx",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_leftShift4ThenDiv",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getObjectTexIndex",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setCameraAngle",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_scan_keyboard",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_clear_keyboard_buffer",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_get_key_count",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_get_key_pressed",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_load_bank",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_load_file",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "nmi_handler",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_install_nmi_handler",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_waitForRaster",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 7,
+   "converted": false
+  },
+  {
+   "name": "_readInput",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_getControlKeys",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_getNumKeys",
+   "kind": "asm",
+   "module": "core_system",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_load_data_file",
+   "kind": "C",
+   "module": "core_system_c",
+   "argBytes": 2,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_playMusic",
+   "kind": "C",
+   "module": "core_system_c",
+   "argBytes": 2,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_displayRenderFrame",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getWidthFromHeight",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 2,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawWall",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 5,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_recordObjectAtCenterOfView",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 2,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawObject",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 8,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_drawDoor",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 5,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawObjectsInSector",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 3,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_ffeis",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 2,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawSpans",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawTransparentObjects",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_eraseMessage",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_clearScreen",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_setupBitmap",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_clearMenuArea",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawBorders",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setTextColor",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_meltScreen",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_colorFace",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawFace",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_updateFace",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_print3DigitNumToScreen",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_print2DigitNumToScreen",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_load_full_text_screen",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": 2,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_printCentered",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": 3,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_drawHudArmor",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": 0,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_drawHudAmmo",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": 0,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_drawHudHealth",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": 0,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_clearFilled",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_testFilled",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_drawColumnTransparent",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": true
+  },
+  {
+   "name": "_clearSecondBuffer",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_copyToPrimaryBuffer",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_automap_resetEdges",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_automap_setEdges",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "drawLine",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_automap_sawEdge",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "offsetAndScaleVert0",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "offsetAndScaleVert1",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "offsetAndScaleVerts",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "automap_drawSector",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "drawPlayer",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_automap_draw",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawLine",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_getScreenX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getTransformedX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getTransformedY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "clampIntToChar",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getNumVerts",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "getSectorVertexXY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "getVertexIndex",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getVertexIndex",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_getVertexX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_getVertexY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "getEdgeIndex",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getEdgeIndex",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 7,
+   "converted": false
+  },
+  {
+   "name": "_getEdgeTexture",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_setEdgeTexture",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_getEdgeLen",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getOtherSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "getOtherSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "getNextEdge",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getNextEdge",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_getNumObjects",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getObjectSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_getObjectX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 9,
+   "converted": false
+  },
+  {
+   "name": "_setObjectX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setObjectY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getObjectY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 9,
+   "converted": false
+  },
+  {
+   "name": "_getObjectType",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 10,
+   "converted": false
+  },
+  {
+   "name": "_setObjectType",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_getNumSectors",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerSpawnX",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerSpawnY",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerSpawnAngle",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerSpawnSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "addObjectToSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_addObjectsToSectors",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getFirstObjectInSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_getNextObjectInSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_removeObjectFromSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_addObjectToSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_setObjectSector",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_getNumEnemies",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_getNumItems",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getNumSecrets",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getParTime",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_resetSectorsVisited",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setSectorVisited",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getNumVisitedSecrets",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_resetDoorClosedAmounts",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_isDoorClosed",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 7,
+   "converted": false
+  },
+  {
+   "name": "_basicOpenDoor",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_basicCloseDoor",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_isEdgeDoor",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_isEdgeSwitch",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_preTransformSectors",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_transformSectorToScreenSpace",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_playerOverlapsEdge",
+   "kind": "asm",
+   "module": "mapAsm",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_runMenu",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_keyPressed",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_ctrlKeyPressed",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_waitForEscReleased",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawMenuItem",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_drawMenu",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_enterNumberInMenuItem",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 3,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_addToEffectsVolume",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_addToMusicVolume",
+   "kind": "C",
+   "module": "menu",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_playSound",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 19,
+   "converted": false
+  },
+  {
+   "name": "_playSoundInitialize",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_resetMap",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_startframe",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_think",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_allocMobj",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_add_thinker",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_wasseenthisframe",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_damage",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 2,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_get_texture",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_getKillPercentage",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Chase",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Flinch",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Melee",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Shoot",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Missile",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Fall",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_A_Fly",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_printAction",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_goToChaseState",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_P_DamageMobj",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_p_enemy_single_think",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_CheckSight",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_P_RadiusAttack",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_CheckMeleeRange",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_CheckMissileRange",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_try_move",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 4,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_TryMove",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 4,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_P_Move",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_P_TryWalk",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_NewChaseDir",
+   "kind": "C",
+   "module": "p_enemy",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_waitASecond",
+   "kind": "C",
+   "module": "summary",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_rollInPercentage",
+   "kind": "C",
+   "module": "summary",
+   "argBytes": 3,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_rollInTime",
+   "kind": "C",
+   "module": "summary",
+   "argBytes": 4,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_summaryScreen",
+   "kind": "C",
+   "module": "summary",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_damagePlayer",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_getItemPercentage",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_updateAcid",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_openDoor",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_doEdgeSpecial",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_push_out_from_edge",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerX",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getPlayerY",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getCurSector",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_oldPlayerInFrontOfEdge",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_push_out",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_addExplodingBarrel",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_updateBarrels",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_preparePickupMessage",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_checkSectorForPickups",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_checkForPickups",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setUpScreenForBitmap",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setUpScreenForMenu",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setUpScreenForGameplay",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_handleCheatCodes",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getDamage",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_updateWeapons",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 1,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_victoryScreen",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_main",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": 0,
+   "callers": 0,
+   "converted": false
+  }
+ ]
+}

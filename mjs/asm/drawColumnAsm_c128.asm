@@ -114,10 +114,8 @@ _drawColumn:
 	sta fullheight
 	sta height
 
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
+	ldx dc_curY+1	; (was: ldy #1 / lax (sp),y / dey / lda (sp),y -- the arguments are in static cells now)
+	lda dc_curY
 ; divide by 8 for yStep
 	sta stepLo+1
 	txa
@@ -167,8 +165,7 @@ noadjust:
 
 _drawColumnSameY:
 
-	ldy #2
-	lda (sp),y
+	lda dc_curX
 	clc
 	adc #16	; HALFSCREENWIDTH
 	sta curX
@@ -186,8 +183,7 @@ _drawColumnSameY:
 	lda tmasktab,x
 	sta smask+1
 
-	iny
-	lda (sp),y
+	lda dc_texI
 	sta texI
 
 ; modify mask code
@@ -198,8 +194,7 @@ _drawColumnSameY:
 	lda tmasktab,x
 	sta tmask+1
 
-	iny
-	lda (sp),y
+	lda dc_texIndex
 	sta texIndex
 
 ;     screenAddr = buffer + SCREENHEIGHT*(curX/4) + (HALFSCREENHEIGHT - h);
@@ -333,7 +328,7 @@ scrbuf3:
 	bpl loop
 
 end:
-	jmp incsp5
+	rts	; (was jmp incsp5: nothing was pushed)
 
 
 
@@ -369,10 +364,8 @@ _drawColumnTransparent:	; .proc _drawColumnTransparent
 	ldx #$00
 	stx fullheight
 
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
+	ldx dct_curY+1
+	lda dct_curY
 ; divide by 8 for yStep
 	sta _drawColumnTransparent_stepLo+1
 	txa
@@ -417,8 +410,7 @@ _drawColumnTransparent:	; .proc _drawColumnTransparent
 
 _drawColumnTransparent_noadjust:
 
-	ldy #2
-	lda (sp),y
+	lda dct_curX
 	clc
 	adc #16
 	sta curX
@@ -430,8 +422,7 @@ _drawColumnTransparent_noadjust:
 	lda tmasktab,x
 	sta _drawColumnTransparent_smask+1
 
-	iny
-	lda (sp),y
+	lda dct_texI
 	sta texI
 
 ; modify texture mask code
@@ -441,8 +432,7 @@ _drawColumnTransparent_noadjust:
 	lda tmasktab,x
 	sta _drawColumnTransparent_tmask+1
 
-	ldy #6
-	lda (sp),y
+	lda dct_texIndex
 	sta texIndex
 
 ;     screenAddr = buffer + SCREENHEIGHT*(curX/4) + (HALFSCREENHEIGHT - h);
@@ -495,13 +485,11 @@ _drawColumnTransparent_noadjust:
 ; add texture offset
 	lda _drawColumnTransparent_texAddr+1
 	clc
-	ldy #5
-	adc (sp),y
+	adc dct_texYStart
 	sta _drawColumnTransparent_texAddr+1
 
 ; poke texture upper limit
-	ldy #4
-	lda (sp),y
+	lda dct_texYEnd
 	clc
 	adc _drawColumnTransparent_texAddr+1
 	sta _drawColumnTransparent_texLimit+1
@@ -603,8 +591,7 @@ _drawColumnTransparent_dontWrite:
 	bpl _drawColumnTransparent_loop
 
 _drawColumnTransparent_end:
-	ldy #7
-	jmp addysp
+	rts	; (was ldy #7 / jmp addysp)
 
 			; .endproc
 
@@ -656,3 +643,27 @@ _copyToPrimaryBuffer_copyLoop:
 
 			; .endproc
 
+!segment BSS
+
+; THE ARGUMENTS of drawColumn and drawColumnTransparent, in static cells instead of on the software stack (the "procedure" convention, mjs/layout/procedures.json): neither routine
+; recurses or runs from an interrupt, so one set of cells each is safe. The last argument (h) is still in A. Callers store into the cells directly.
+dc_curY:
+	!fill 2, $00
+dc_curX:
+	!fill 1, $00
+dc_texI:
+	!fill 1, $00
+dc_texIndex:
+	!fill 1, $00
+dct_curY:
+	!fill 2, $00
+dct_curX:
+	!fill 1, $00
+dct_texI:
+	!fill 1, $00
+dct_texYEnd:
+	!fill 1, $00
+dct_texYStart:
+	!fill 1, $00
+dct_texIndex:
+	!fill 1, $00

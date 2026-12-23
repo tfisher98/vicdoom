@@ -601,11 +601,11 @@ _drawWall_L0389:
 ; drawColumn(textureIndex, texI, curX, curYforh[(unsigned char)h], h);      
 _drawWall_L00C4:
 	lda _drawWall_L002D
-	jsr pusha
+	sta dc_texIndex
 	lda _drawWall_L0045
-	jsr pusha
+	sta dc_texI
 	lda _drawWall_L003F
-	jsr pusha
+	sta dc_curX
 	ldx #$00
 	lda _drawWall_L0047
 	asl a
@@ -619,7 +619,14 @@ _drawWall_L038A:
 	adc #>(_curYforh)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1	; (was jsr pushw: the word at A:X goes into the cell)
+	ldy #1
+	lda (ptr1),y
+	sta dc_curY+1
+	dey
+	lda (ptr1),y
+	sta dc_curY
 	lda _drawWall_L0047
 	jsr _drawColumn
 ; for (curX = x_L; curX != x_R; ++curX) {
@@ -1062,17 +1069,21 @@ _drawObject_L0394:
 	bcs _drawObject_L0171
 ; drawColumnTransparent(textureIndex, startY, height, u>>8, curX, vy, hc);
 	lda _drawObject_L00F9
-	jsr pusha
+	sta dct_texIndex
 	lda _drawObject_L00FA
-	jsr pusha
+	sta dct_texYStart
 	lda _drawObject_L00FB
-	jsr pusha
+	sta dct_texYEnd
 	lda _drawObject_L00FD+1
-	jsr pusha
+	sta dct_texI
 	lda _drawObject_L0102
-	jsr pusha
-	ldy #$0B
-	jsr pushwysp
+	sta dct_curX
+	ldy #3	; (was ldy #$0B / jsr pushwysp after five one-byte pushes: the word is at frame offset 11 - 3 - 5 = 3)
+	lda (sp),y
+	sta dct_curY
+	iny
+	lda (sp),y
+	sta dct_curY+1
 	lda _drawObject_L00E7
 	jsr _drawColumnTransparent
 ; for (curX = startX; curX != endX; ++curX, u+=du) {
@@ -1117,13 +1128,17 @@ _drawObject_L0395:
 	bcs _drawObject_L018C
 ; drawColumn(textureIndex, u>>8, curX, vy, hc);
 	lda _drawObject_L00F9
-	jsr pusha
+	sta dc_texIndex
 	lda _drawObject_L00FD+1
-	jsr pusha
+	sta dc_texI
 	lda _drawObject_L0102
-	jsr pusha
-	ldy #$09
-	jsr pushwysp
+	sta dc_curX
+	ldy #3	; (was ldy #$09 / jsr pushwysp after three one-byte pushes: frame offset 9 - 3 - 3 = 3)
+	lda (sp),y
+	sta dc_curY
+	iny
+	lda (sp),y
+	sta dc_curY+1
 	lda _drawObject_L00E7
 	jsr _drawColumn
 ; for (curX = startX; curX != endX; ++curX, u+=du) {

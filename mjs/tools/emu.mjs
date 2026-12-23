@@ -6,7 +6,7 @@ import { OPS_BY_CODE } from './opcodes.mjs';
 const SIZE = { imp: 1, acc: 1, imm: 2, zp: 2, zpx: 2, zpy: 2, indx: 2, indy: 2, rel: 2, abs: 3, absx: 3, absy: 3, ind: 3 };
 
 export class CPU {
-  constructor(mem) { this.m = mem; this.a = this.x = this.y = 0; this.sp = 0xff; this.pc = 0; this.c = this.z = this.n = this.v = this.d = 0; this.i = 1; }
+  constructor(mem) { this.m = mem; this.a = this.x = this.y = 0; this.sp = 0xff; this.pc = 0; this.c = this.z = this.n = this.v = this.d = 0; this.i = 1; this.cycles = 0; }
   rd(a) { return this.m[a & 0xffff]; }
   wr(a, v) { this.m[a & 0xffff] = v & 255; }
   w16(a) { return this.rd(a) | this.rd(a + 1) << 8; }
@@ -32,9 +32,13 @@ export class CPU {
     if (!o) throw new Error(`unknown opcode $${op.toString(16)} at $${pc.toString(16)}`);
     const { mn, mode } = o; let next = pc + SIZE[mode];
     const addr = (mode === 'imp' || mode === 'acc' || mode === 'imm' || mode === 'rel' || mode === 'ind') ? null : this.ea(mode, pc);
+    // cycle accounting: page crossing of the indexed read modes, branch taken / crossing
+    let taken = 0, crossed = 0;
+    if (mode === 'absx' || mode === 'absy') { const b = this.w16(pc + 1); crossed = ((b & 255) + (mode === 'absx' ? this.x : this.y)) > 255 ? 1 : 0; }
+    else if (mode === 'indy') { const z = this.rd(pc + 1); crossed = (this.rd(z) + this.y) > 255 ? 1 : 0; }
     const val = () => (mode === 'imm' ? this.rd(pc + 1) : mode === 'acc' ? this.a : this.rd(addr));
     const store = v => { if (mode === 'acc') this.a = v & 255; else this.wr(addr, v); };
-    const br = cond => { if (cond) { const off = (this.rd(pc + 1) << 24) >> 24; next = (pc + 2 + off) & 0xffff; } };
+    const br = cond => { if (cond) { taken = 1; const off = (this.rd(pc + 1) << 24) >> 24; next = (pc + 2 + off) & 0xffff; crossed = ((pc + 2) & 0xff00) !== (next & 0xff00) ? 1 : 0; } };
     switch (mn) {
       case 'lda': this.a = this.nz(val()); break; case 'ldx': this.x = this.nz(val()); break; case 'ldy': this.y = this.nz(val()); break;
       case 'sta': this.wr(addr, this.a); break; case 'stx': this.wr(addr, this.x); break; case 'sty': this.wr(addr, this.y); break;
@@ -68,7 +72,26 @@ export class CPU {
       case 'axs': case 'sbx': { const t = (this.a & this.x) - val(); this.c = t >= 0 ? 1 : 0; this.x = this.nz(t); break; }
       default: throw new Error(`unimplemented ${mn} at $${pc.toString(16)}`);
     }
+    this.cycles += cyc(mn, mode, crossed, taken);
     this.pc = next & 0xffff;
   }
   run(stops, max = 5e6, onStep) { const S = new Set(stops); for (let n = 0; n < max; n++) { if (S.has(this.pc)) return n; onStep?.(this); this.step(); } throw new Error(`no stop in ${max} steps, pc $${this.pc.toString(16)}`); }
+}
+
+// NMOS 6502 cycle counts. Reads: imm 2, zp 3, zpx/zpy 4, abs 4, absx/absy 4 (+1 on a page crossing), indx 6, indy 5 (+1). Stores never get the crossing penalty (absx/absy 5, indy 6).
+// Read-modify-write: acc 2, zp 5, zpx 6, abs 6, absx 7 (the illegal ones also absy 7, indx/indy 8).
+const STORES = new Set(['sta', 'stx', 'sty', 'sax']), RMW = new Set(['asl', 'lsr', 'rol', 'ror', 'inc', 'dec', 'dcp', 'isc', 'slo', 'sre', 'rla', 'rra']);
+function cyc(mn, mode, crossed, taken) {
+  switch (mode) {
+    case 'imp': return mn === 'rts' || mn === 'rti' ? 6 : mn === 'pha' || mn === 'php' ? 3 : mn === 'pla' || mn === 'plp' ? 4 : mn === 'brk' ? 7 : 2;
+    case 'acc': return 2;
+    case 'rel': return 2 + taken + (taken ? crossed : 0);
+    case 'imm': return 2;
+  }
+  if (mn === 'jsr') return 6;
+  if (mn === 'jmp') return mode === 'ind' ? 5 : 3;
+  const base = { zp: 3, zpx: 4, zpy: 4, abs: 4, absx: 4, absy: 4, indx: 6, indy: 5 }[mode];
+  if (RMW.has(mn)) return { zp: 5, zpx: 6, abs: 6, absx: 7, absy: 7, indx: 8, indy: 8 }[mode];
+  if (STORES.has(mn)) return mode === 'absx' || mode === 'absy' ? 5 : mode === 'indy' ? 6 : base;
+  return base + ((mode === 'absx' || mode === 'absy' || mode === 'indy') ? crossed : 0);
 }
