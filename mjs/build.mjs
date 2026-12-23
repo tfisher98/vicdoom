@@ -1,0 +1,40 @@
+// build.mjs -- the whole port: asm -> images (link.mjs natural) -> exomizer sfx -> doom128.d64, with no cc65 anywhere.
+//   node mjs/build.mjs [out.d64]
+// The disk is make128.bat's: same file names, same order. Files that make128.bat made with prepend_load_address are made here by prepending the
+// two address bytes; the levels 2-9, their music and the text screens are static assets (mjs/assets/, already carrying their load addresses).
+import { execFileSync } from 'child_process';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+await import('./tools/d64lib.js');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
+const out = process.argv[2] || join(HERE, 'build/doom128.d64');
+
+// 1. link: the asm modules -> the images the cfg describes
+const r = execFileSync(process.execPath, [join(HERE, 'link.mjs'), 'natural'], { encoding: 'utf8' });
+const last = r.trim().split('\n').at(-1);
+if (!/^natural: all /.test(last)) { console.error(r); throw new Error('link failed or differs from the original: ' + last); }
+console.log(last);
+const img = f => readFileSync(join(HERE, 'build/img', f));
+// 2. the main program, packed into a self-starting BASIC-launched executable for the C128
+mkdirSync(join(HERE, 'build'), { recursive: true });
+const packed = join(HERE, 'build/doom128.prg');
+execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, 'build/img/doom_u128.prg')], { stdio: 'pipe' });
+// 3. data files with a load address in front
+const withAddr = (addr, data) => Buffer.concat([Buffer.from([addr & 255, addr >> 8]), data]);
+const asset = f => readFileSync(join(HERE, 'assets', f));
+const files = [
+  ['doom128.prg', readFileSync(packed)], ['ptextures', withAddr(0xa000, img('textures'))],
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}`, n === 1 ? withAddr(0xae00, img('e1m1')) : asset(`pe1m${n}`)]),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : asset(`pe1m${n}mus`)]),
+  ['pintermus', asset('pintermus')], ['pvictormus', asset('pvictormus')],
+  ['psluts', withAddr(0x0f00, img('sluts'))], ['psounds', withAddr(0xba70, img('sounds'))], ['plowcode', withAddr(0x1140, img('lowcode'))],
+  ['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))],
+  ['phelp.txt', asset('phelp.txt')], ['pvictory1.txt', asset('pvictory1.txt')], ['pvictory2.txt', asset('pvictory2.txt')],
+  ['pcredits.txt', asset('pcredits.txt')], ['porder.txt', asset('porder.txt')],
+];
+const d = D64.createEmpty('doom', '2a');
+for (const [name, data] of files) d.writeFile(name, new Uint8Array(data), D64.FILE_TYPE_PRG);
+writeFileSync(out, Buffer.from(new Uint8Array(await d.toBlob().arrayBuffer())));
+console.log(`${out}: ${files.length} files, ${d.getFreeBlocks()} blocks free`);
