@@ -491,7 +491,6 @@ _keyPressed:	; .proc _keyPressed
 ; {
 	sta _keyPressed_args
 ; return ((moveKeys & keyMask) && !(oldKeys & keyMask));
-	lda _keyPressed_args
 	and _moveKeys
 	pha
 	pla
@@ -524,7 +523,6 @@ _ctrlKeyPressed:	; .proc _ctrlKeyPressed
 ; {
 	sta _ctrlKeyPressed_args
 ; return ((ctrlKeys & keyMask) && !(oldCtrlKeys & keyMask));
-	lda _ctrlKeyPressed_args
 	and _ctrlKeys
 	pha
 	pla
@@ -838,7 +836,6 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 ; {
 	sta _enterNumberInMenuItem_args
 ; if (num > 9)
-	lda _enterNumberInMenuItem_args
 	cmp #$0A
 	bcc _enterNumberInMenuItem_L00B3
 ; place[0] = '1';

@@ -402,7 +402,6 @@ _p_enemy_add_thinker_L00C4:
 ; {
 	sta _p_enemy_add_thinker_args
 ; char i = mobjForObj(o);
-	lda _p_enemy_add_thinker_args
 	jsr _mobjForObj
 	sta _p_enemy_add_thinker_L00C4
 ; setMobjIndex(i);
@@ -446,7 +445,6 @@ _p_enemy_wasseenthisframe_L00D4:
 ; {
 	sta _p_enemy_wasseenthisframe_args
 ; char i = mobjForObj(o);
-	lda _p_enemy_wasseenthisframe_args
 	jsr _mobjForObj
 	sta _p_enemy_wasseenthisframe_L00D4
 ; setMobjIndex(i);
@@ -523,7 +521,6 @@ _p_enemy_get_texture_L00E1:
 ; {
 	sta _p_enemy_get_texture_args
 ; char i = mobjForObj(o);
-	lda _p_enemy_get_texture_args
 	jsr _mobjForObj
 	sta _p_enemy_get_texture_L00DE
 ; setMobjIndex(i);
@@ -1323,7 +1320,6 @@ _p_enemy_single_think_L00FA:
 ; {
 	sta _p_enemy_single_think_args
 ; actorIndex = mobjIndex;
-	lda _p_enemy_single_think_args
 	sta _actorIndex
 ; objIndex = objForMobj(actorIndex);
 	jsr _objForMobj

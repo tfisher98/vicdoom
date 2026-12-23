@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 const MJS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C_MODULES = ['vicdoom', 'p_enemy', 'display_geometry', 'menu', 'automap', 'summary', 'display_screen_c', 'core_system_c'];
 const APPLY = process.argv[2] === 'apply';
-const ONLY = process.env.ONLY ?? 'y,tail';
+const ONLY = process.env.ONLY ?? 'y,tail,reload';
 if (APPLY && process.env.PORTING !== '1') { console.error('apply rewrites mjs/asm/*.asm: set PORTING=1'); process.exit(2); }
 const COND = /^(beq|bne|bcc|bcs|bmi|bpl|bvc|bvs|jeq|jne|jcc|jcs|jmi|jpl|jvc|jvs)$/;
 const NZ_SET = /^(lda|ldx|ldy|lax|and|ora|eor|adc|sbc|cmp|cpx|cpy|inc|dec|inx|dex|iny|dey|asl|lsr|rol|ror|tax|tay|txa|tya|tsx|pla|bit|plp)$/;
@@ -23,7 +23,7 @@ const parse = raw => {
   if (t[0] === '!') return { k: 'dir', t };
   const m = /^(\S+)\s*(.*)$/.exec(t); return { k: 'ins', op: m[1], arg: m[2].replace(/\s+/g, '') };
 };
-const totals = { y: 0, tail: 0, bytes: 0, cycles: 0 };
+const totals = { y: 0, reload: 0, tail: 0, bytes: 0, cycles: 0 };
 for (const mod of C_MODULES) {
   const path = join(MJS, 'asm', mod + '.asm');
   const L = readFileSync(path, 'latin1').split(/\r?\n/);
@@ -86,8 +86,17 @@ for (const mod of C_MODULES) {
       if (/^(incsp\d|addysp|decsp\d)$/.test(x.arg)) continue;   // handled elsewhere / modelled as pops
       repl.set(x.i, L[x.i].replace(/\bjsr\b/, 'jmp')); drop.add(nx.i); totals.tail++; totals.bytes += 1; totals.cycles += 6;
     }
+    // sta m ; lda m  ->  sta m   when nothing jumps to the lda and nobody tests the flags the lda would set (A already holds the value)
+    for (let k = 0; k + 1 < n; k++) {
+      const x = ins[k], nx = ins[k + 1];
+      if (!ONLY.includes('reload') || x.op !== 'sta' || nx.op !== 'lda' || x.arg !== nx.arg || nx.labels.length || drop.has(x.i) || drop.has(nx.i)) continue;
+      if (/[,(#$]/.test(x.arg)) continue;                         // plain symbols only: no indexing, no immediates, no I/O addresses
+      let of = false; for (const t of succ[k + 1]) of ||= inF[t];
+      if (of) continue;
+      drop.add(nx.i); totals.reload++; totals.bytes += 3; totals.cycles += 4;
+    }
     s = e + 1;
   }
   if (APPLY && (drop.size || repl.size)) writeFileSync(path, L.map((l, i) => repl.get(i) ?? l).filter((_, i) => !drop.has(i)).join('\n'), 'latin1');
 }
-console.log(`dead Y instructions: ${totals.y}; jsr+rts -> jmp: ${totals.tail}; bytes saved ${totals.bytes}; static cycles saved ${totals.cycles}`);
+console.log(`dead Y instructions: ${totals.y}; jsr+rts -> jmp: ${totals.tail}; sta+lda reloads: ${totals.reload}; bytes saved ${totals.bytes}; static cycles saved ${totals.cycles}`);

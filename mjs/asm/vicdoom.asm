@@ -528,7 +528,6 @@ _openDoor_L008E:
 ; {
 	sta _openDoor_args
 ; if (isDoorClosed(edgeGlobalIndex))
-	lda _openDoor_args
 	jsr _isDoorClosed
 	tax
 	jeq _openDoor_ret
@@ -601,7 +600,6 @@ _doEdgeSpecial_L00B3:
 ; {
 	sta _doEdgeSpecial_args
 ; char textureIndex = getEdgeTexture(edgeGlobalIndex);
-	lda _doEdgeSpecial_args
 	jsr _getEdgeTexture
 	sta _doEdgeSpecial_L00AB
 ; char type = textureIndex & EDGE_TYPE_MASK;
@@ -1049,7 +1047,6 @@ _push_out_from_edge_L0134:
 ; dgz = (dist >= 0);
 	lda _dist+3
 	sta sreg+1
-	lda sreg+1
 	jsr boolge
 	sta _dgz
 ; dle = (dist < edgeLen2);
@@ -2059,7 +2056,6 @@ _addExplodingBarrel_L02BC:
 ; {
 	sta _addExplodingBarrel_args
 ; setObjectType(o, kOT_ExplodingBarrel);
-	lda _addExplodingBarrel_args
 	sta _setObjectType_args
 	lda #$1A
 	jsr _setObjectType
@@ -2383,7 +2379,6 @@ _checkSectorForPickups_L0380:
 ; {
 	sta _checkSectorForPickups_args
 ; for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
-	lda _checkSectorForPickups_args
 	jsr _getFirstObjectInSector
 _checkSectorForPickups_L0707:
 	sta _checkSectorForPickups_L0343
