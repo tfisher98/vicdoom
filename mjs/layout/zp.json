@@ -42,7 +42,7 @@
   },
   {
    "addr": 3,
-   "owner": "var STATE_POSFALL"
+   "owner": "var sp"
   },
   {
    "addr": 4,
@@ -50,7 +50,7 @@
   },
   {
    "addr": 5,
-   "owner": "var STATE_IMPPAIN"
+   "owner": "var sreg"
   },
   {
    "addr": 6,
@@ -58,15 +58,15 @@
   },
   {
    "addr": 7,
-   "owner": "var STATE_IMPMISSILE"
+   "owner": "var regsave"
   },
   {
    "addr": 8,
-   "owner": "var bitmaprows"
+   "owner": "var regsave"
   },
   {
    "addr": 9,
-   "owner": "var STATE_DMNCHASE"
+   "owner": "var regsave"
   },
   {
    "addr": 10,
@@ -74,7 +74,7 @@
   },
   {
    "addr": 11,
-   "owner": "var STATE_DMNBITE"
+   "owner": "var ptr1"
   },
   {
    "addr": 12,
@@ -82,7 +82,7 @@
   },
   {
    "addr": 13,
-   "owner": "var yyyy"
+   "owner": "var ptr2"
   },
   {
    "addr": 14,
@@ -90,7 +90,7 @@
   },
   {
    "addr": 15,
-   "owner": "var STATE_CACBITE"
+   "owner": "var ptr3"
   },
   {
    "addr": 16,
@@ -98,7 +98,7 @@
   },
   {
    "addr": 17,
-   "owner": "var STATE_CACFALL"
+   "owner": "var ptr4"
   },
   {
    "addr": 18,

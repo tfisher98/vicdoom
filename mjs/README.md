@@ -17,7 +17,7 @@ image). `build.mjs` is: `link.mjs natural` (asm modules -> the cfg's memory map 
 | `mjs/asm/rt/*.asm` | the cc65 runtime library, 81 modules, disassembled from the original build (no source exists here) + `_equates.asm` (KERNAL / system symbols) |
 | `mjs/asm/levels/*.asm`, `mjs/asm/music/*.asm` | levels 2-9 and all the music, each assembled ON ITS OWN at its load address (`blobs.mjs`): the separately loadable files |
 | `mjs/assets/text/` | the text screens (help, victory, credits, order), raw |
-| `mjs/vendor/lest` | git submodule: tfisher98/lest-c64 @ tools-compact-overlap -- `src/d64lib.js` today; `compact.mjs` (layout) once it is a library |
+| `mjs/vendor/lest` | git submodule: tfisher98/lest-c64 @ tools-compact-overlap -- `src/d64lib.js`, and `tools/layout/` (the layout engine as a library; this program supplies its memory map `layout/merged.cfg`, zero-page pool `layout/zp.json` and module format) |
 | `mjs/tools/asm.mjs` | the assembler (lest-c64's `asm6502.mjs`, grown to reproduce ca65: expressions, illegal opcodes, ca65's long-branch rule, `!res`, PETSCII charmap) |
 | `mjs/link.mjs` | cfg-driven linker. `natural`: the real layout. `pinned <mod>`: one module at the original's addresses, compared byte for byte |
 | `mjs/tools/ca65tr.mjs`, `ccomments.mjs`, `rtgen.mjs`, `gen-cc65.sh`, `translate-all.mjs` | the porting tools (one-time; cc65 is only needed to rerun `gen-cc65.sh`) |
@@ -43,7 +43,7 @@ Whole-memory dumps of two runs are NOT compared: VICE's host-time-dependent part
 
 ## The layout engine (`node mjs/build.mjs --layout`)
 
-The unmodified build reproduces the cc65 layout byte for byte; `--layout` runs `mjs/layout/layout.mjs` on the modules first (images in `build/img-layout`, disk `build/doom128-layout.d64`).
+The unmodified build reproduces the cc65 layout byte for byte; `--layout` runs the layout library (`mjs/vendor/lest/tools/layout`, in the lest tools branch: config parser, classification, zero-page promotion, load/run copy routine; unit tests `node mjs/vendor/lest/tools/layout/test.mjs`) on the modules first (images in `build/img-layout`, disk `build/doom128-layout.d64`).
 Pass 1 is **zero-page promotion**: BSS variables whose address nobody takes are ranked by instructions-shortened per byte and packed into the conservative pool
 (`layout/zp.json`, from `zpmap.mjs`; the KERNAL's zero-page writes were traced in x128 by `zpprobe.mjs`, `layout/zpprobe.json`). Each promoted variable's lines leave the BSS chunk, `name = $xx`
 goes to a generated ZEROPAGE chunk, and a generated `zpinit` (hooked into `zerobss`, which uses `__BSS_RUN__`/`__BSS_SIZE__` now) clears it.
@@ -59,7 +59,7 @@ Result on the first run: 22 variables in 26 bytes, 321 instructions shortened, m
 - **MULTAB=static** builds the multiply tables into HILUTS at build time and turns `_generateMulTab` into an `rts`: −68 bytes of image, but +938 bytes in the packed program (the tables
   compress poorly), so the default stays run-time generation. Real HILUTS data forces the file builder to pad to its true address (`$9800`).
 - **MERGE=1** stores `stackcode`, `sluts`, `lowcode` and `hicode` in the main image (`layout/merged.cfg`: ld65-style `load = LOADIMG, run = <old address>`). They are assembled at their run
-  addresses; the file builder appends their bytes after HILUTS; a generated `copyimg` (`layout/loadcopy.mjs`, called first thing by `zerobss`) copies them to `$0100`, `$0f00`, `$1140`, `$ad00`
+  addresses; the file builder appends their bytes after HILUTS; a generated `copyimg` (`loadcopyModule` from the layout library, called first thing by `zerobss`) copies them to `$0100`, `$0f00`, `$1140`, `$ad00`
   before the BSS is cleared or the multiply tables built (the images sit where those go). The disk loses four files and the four KERNAL loads at boot (28 files, 453 blocks free; the packed
   program grows by 2,224 bytes). Levels, music, sounds and textures stay separate files. `exomizer` cannot do this itself: given several files it crunches one contiguous range, which would
   decrunch zeros over the system pages between `$0100` and `$0f00`.

@@ -12,10 +12,8 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { assemble } from './tools/asm.mjs';
 import { loadRef, BSS_SEGS } from './tools/refimage.mjs';
-import { parseCfg } from './tools/cfg.mjs';
-import { applyLayout } from './layout/layout.mjs';
+import { parseCfg, promoteZeroPage, loadcopyModule } from './vendor/lest/tools/layout/index.mjs';
 import { generate } from './generators/index.mjs';
-import { loadcopyModule } from './layout/loadcopy.mjs';
 import { execFileSync } from 'child_process';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
@@ -121,14 +119,14 @@ function report(res, todo, ref) {
 
 // ---- natural: the cfg lays everything out ----
 function natural(ref, layout) {
-  const cfg = parseCfg(BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : undefined);
+  const cfg = parseCfg(BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : CFG);
   const loadSegs = cfg.segments.filter(s => s.run && s.run !== s.load);      // stored in one area, run from another: copied at start-up
   // the link order: mjs/modules.json (written from the original's map once); the original's own map when it is there
   const order = ref ? ref.modules.map(m => modName(m.short)) : JSON.parse(readFileSync(join(HERE, 'modules.json'), 'utf8'));
   const mods = order.map(readModule);
   let lay = null;
   mods.forEach((m, i) => { if (!m) throw new Error(`no asm for module ${order[i]}`); });
-  if (layout) { lay = applyLayout(mods, layout.rows, layout.zp, layout.opts); mods.push(lay.extra); }
+  if (layout) { lay = promoteZeroPage(mods, layout.rows, layout.zp, layout.opts); mods.push(lay.extra); }
   if (loadSegs.length) mods.push(loadcopyModule(loadSegs));
   const lines = [], todo = [];
   const eqf = join(HERE, 'asm/rt/_equates.asm');
@@ -213,7 +211,7 @@ if (mode === 'pinned') {
   process.exit(bad ? 1 : 0);
 } else if (mode === 'natural') {
   // the original build's outputs (ref-build.bat) are the oracle when they are there; without them the link still runs, unchecked
-  // LAYOUT: the layout engine rewrites the modules first (layout/layout.mjs). It needs the classification of the UNMODIFIED build, so that is built and analysed
+  // LAYOUT: the layout engine rewrites the modules first (the library: vendor/lest/tools/layout). It needs the classification of the UNMODIFIED build, so that is built and analysed
   // first (a child run of this script without the flag, then classify.mjs). The result no longer equals the cc65 build byte for byte: no byte comparison then.
   const ref = !VARIANT && existsSync(join(ROOT, 'map.txt')) && existsSync(join(ROOT, 'doom_u128.prg')) && existsSync(join(ROOT, 'doom128.lbl')) ? loadRef() : null;
   if (VARIANT) console.log(`  (variant build${LAYOUT ? ': layout engine on' : ''}${BUILD_OPTS.MULTAB !== 'runtime' ? ': MULTAB=' + BUILD_OPTS.MULTAB : ''}: output is not compared with the original build)`);
