@@ -29,6 +29,20 @@ for (const mod of files) {
     funcs.set(m[1], { name: m[1], mod, kind: C_MODULES.includes(mod) ? 'C' : 'asm', sig, body: lines.slice(i + 1, j), line: i + 1 });
   }
 }
+// hand-written asm also exports plain code labels (no .proc comment): drawColumn, the multiply routines, ... Any exported label whose first line is an instruction is a function; its
+// body runs to the next exported label or .proc, or to a segment change.
+for (const mod of files) {
+  const lines = textOf.get(mod); const ex = lines.find(l => /^; exports:/.test(l)); if (!ex) continue;
+  const exported = new Set(ex.replace(/^; exports:\s*/, '').split(/\s+/).filter(Boolean));
+  const lab = l => /^([A-Za-z_][A-Za-z0-9_]*):/.exec(l)?.[1];
+  for (let i = 0; i < lines.length; i++) {
+    const n = lab(lines[i]); if (!n || !exported.has(n) || funcs.has(n)) continue;
+    let k = i + 1; while (k < lines.length && /^\s*(;.*)?$/.test(lines[k])) k++;
+    if (k >= lines.length || !/^\t[a-z]{3}\b/.test(lines[k])) continue;                      // data, not code
+    let j = i + 1; while (j < lines.length && !/^!segment/.test(lines[j]) && !(lab(lines[j]) && exported.has(lab(lines[j]))) && !/; \.proc/.test(lines[j])) j++;
+    funcs.set(n, { name: n, mod, kind: C_MODULES.includes(mod) ? 'C' : 'asm', sig: null, body: lines.slice(i + 1, j), line: i + 1 });
+  }
+}
 const names = new Set(funcs.keys());
 
 // ---- address taken ----

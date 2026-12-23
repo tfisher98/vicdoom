@@ -63,6 +63,22 @@ quarter-square multiply tables at build time (measured: -68 bytes of image, +938
 Not compared: whole-memory dumps of two runs (VICE's host-time-dependent parts make even two runs of the same disk differ in cycle counts by a few hundred thousand; the per-frame cycle counts between breakpoints, in contrast,
 repeat to a couple of cycles).
 
+## Cleaning up cc65's code (in progress)
+
+cc65 passes arguments on a software stack (`sp`, $02/$03; `pusha`, `pushax`, `ldaxysp`, `incsp`...: 24-53 cycles a push) and widens every byte to 16 bits. The measurements:
+- `tools/survey.mjs`: 274 functions (87 compiled C, 187 hand-written asm). **No function is on a call-graph cycle (no recursion) and no C function is reachable from the IRQ handler**
+  (it calls only `updateInput`, which does not use the software stack). The one indirect call (`callax`, the enemy actions) is given an edge to every function whose address is taken.
+  So every function is a PROCEDURE: its arguments may live in static cells. `layout/procedures.json` is the marking, with a `converted` flag per function.
+- `profile.mjs` + `tools/emu.mjs` (a 6502 with cycle counts): captures the whole memory at the start of game-loop iterations in x128 and replays each iteration in the emulator, attributing every cycle to
+  its routine. It reproduces VICE (216,897 emulated cycles per iteration against VICE's ~240,000; the rest is what the VIC steals and the interrupts). Before the clean-up the software-stack helpers were
+  **8.1%** of the frame (17,645 cycles) and the 16-bit promotion helpers 3.1% (6,468), concentrated in a few functions: `_drawWall` (7,256 stack cycles), `_drawSpans`, `_drawObjectsInSector`,
+  `_try_move`, `_push_out`, `_drawObject`.
+- `tools/promo-scan.mjs`: the widening idioms in the compiled code: 62 sign extensions, 123 zero extensions, 8 compares of two widened values, 46 16-bit stack-operand ops; mostly in the same functions.
+- **Pilot done:** `drawColumn` and `drawColumnTransparent` (30+ calls a frame, 4-6 stacked bytes each) take their arguments in static cells (`dc_*`, `dct_*`; callers store into them; the last argument is still in A).
+  **-5,539 cycles per iteration (-2.55%)**; the whole suite passes. The cells are ordinary BSS variables, so the layout engine can promote them to zero page.
+- **Conversion rules** (for the rest): a caller's argument pushes become stores into the callee's cells; a `pushwysp`/`pushw` becomes loads from the frame word / the pointed-to word, with its Y offset reduced by the
+  one-byte pushes already removed (`ldy #k` after n pushes names frame offset k - 3 - n); the callee's `(sp),y` reads become cell reads and its `incsp`/`addysp` exit becomes `rts`.
+
 ## The zero page
 
 The KERNAL is mostly disabled but used for file loading and the screen editor. `zpprobe.mjs` traces stores into `$02-$ff` in x128 across a scripted run and keeps those made by KERNAL ROM code (`layout/zpprobe.json`): during play and

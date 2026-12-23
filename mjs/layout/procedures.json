@@ -1544,6 +1544,638 @@
    "argBytes": 0,
    "callers": 0,
    "converted": false
+  },
+  {
+   "name": "_updateCheatCodes",
+   "kind": "asm",
+   "module": "cheatsAsm",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_get_sin",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_get_cos",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getSinOf",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getCosOf",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiplySetup8x8",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiply8x8",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiplySetup16x8",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiply16x8",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiplySetup16x8e24",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_fastMultiply16x8e24",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_sqrt24",
+   "kind": "asm",
+   "module": "core_math",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_drawLogo",
+   "kind": "asm",
+   "module": "doomlogo",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_drawColumn",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": true
+  },
+  {
+   "name": "_P_ApproxDistance",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_setMobjCurrentType",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_getMobjSpeed",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjPainChance",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjSpawnHealth",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjChaseState",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjPainState",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjMeleeState",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_getMobjShootState",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjDeathState",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMobjDeathSound",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setMobjIndex",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 9,
+   "converted": false
+  },
+  {
+   "name": "_mobjAllocated",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_setMobjAllocated",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_mobjMovedir",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setMobjMovedir",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_mobjFlags",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_setMobjFlags",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_removeMobjFlags",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_addMobjFlags",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 5,
+   "converted": false
+  },
+  {
+   "name": "_testMobjFlags",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_mobjReactiontime",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setMobjReactiontime",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_decMobjReactiontime",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_mobjMovecount",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setMobjMovecount",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_decMobjMovecount",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_incMobjMovecount",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_mobjHealth",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_setMobjHealth",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_mobjInfoType",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_setMobjInfoType",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_mobjStateIndex",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setMobjStateIndex",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_mobjTimeout",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "_setMobjTimeout",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 6,
+   "converted": false
+  },
+  {
+   "name": "_isPickup",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameTexture",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameSolid",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameWidthScale",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameStartY",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameHeight",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_texFrameStartX",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 0,
+   "converted": false
+  },
+  {
+   "name": "_texFrameWidth",
+   "kind": "asm",
+   "module": "enemy",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_P_Random",
+   "kind": "asm",
+   "module": "m_random",
+   "argBytes": null,
+   "callers": 13,
+   "converted": false
+  },
+  {
+   "name": "_startMusic",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_stopMusic",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
+  },
+  {
+   "name": "_getEffectsVolume",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setEffectsVolume",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMusicVolume",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_setMusicVolume",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getTickCount",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setTickCount",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_resetMapTime",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_getMapTime",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_pauseMapTimer",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_playMapTimer",
+   "kind": "asm",
+   "module": "playSound_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "intToAsc",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_resetKeyCard",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_addKeyCard",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_keyCardColor",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_haveKeyCard",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setObjForMobj",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_objForMobj",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_mobjForObj",
+   "kind": "asm",
+   "module": "utilAsm_c128",
+   "argBytes": null,
+   "callers": 4,
+   "converted": false
   }
  ]
 }
