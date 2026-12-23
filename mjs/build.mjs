@@ -14,7 +14,7 @@ const out = process.argv[2] || join(HERE, 'build/doom128.d64');
 // 1. link: the asm modules -> the images the cfg describes
 const r = execFileSync(process.execPath, [join(HERE, 'link.mjs'), 'natural'], { encoding: 'utf8' });
 const last = r.trim().split('\n').at(-1);
-if (!/^natural: all /.test(last)) { console.error(r); throw new Error('link failed or differs from the original: ' + last); }
+if (!/^natural: (all |\d+ files written)/.test(last)) { console.error(r); throw new Error('link failed or differs from the original: ' + last); }
 console.log(last);
 const img = f => readFileSync(join(HERE, 'build/img', f));
 // 2. the main program, packed into a self-starting BASIC-launched executable for the C128

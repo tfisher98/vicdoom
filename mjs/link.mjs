@@ -104,7 +104,8 @@ function report(res, todo, ref) {
 // ---- natural: the cfg lays everything out ----
 function natural(ref) {
   const cfg = parseCfg();
-  const order = ref.modules.map(m => modName(m.short));            // the original's link order
+  // the link order: mjs/modules.json (written from the original's map once); the original's own map when it is there
+  const order = ref ? ref.modules.map(m => modName(m.short)) : JSON.parse(readFileSync(join(HERE, 'modules.json'), 'utf8'));
   const mods = order.map(readModule);
   mods.forEach((m, i) => { if (!m) throw new Error(`no asm for module ${order[i]}`); });
   const lines = [], todo = [];
@@ -121,8 +122,8 @@ function natural(ref) {
       for (const m of mods) {
         const ls = m.chunks.get(s.name); if (!ls) continue;
         lines.push({ text: `!chunk ${m.name}:${s.name}`, src: 'link' }, ...ls);
-        const rm = ref.modules.find(x => modName(x.short) === m.name);
-        todo.push({ mod: m.name, seg: s.name, rc: rm.segs[s.name] });
+        const rm = ref?.modules.find(x => modName(x.short) === m.name);
+        todo.push({ mod: m.name, seg: s.name, rc: rm?.segs[s.name] });
       }
       // ld65 appends one zero byte to INIT for the (empty) constructor table; __CONSTRUCTOR_TABLE__ follows it
       if (s.name === 'INIT') lines.push({ text: '!chunk -', src: 'link' }, { text: '	!byte 0', src: 'link' });
@@ -140,12 +141,14 @@ if (mode === 'pinned') {
   console.log(bad ? `pinned: ${bad} chunk(s) differ, ${ok} equal` : `pinned: all ${ok} chunk(s) equal the original's`);
   process.exit(bad ? 1 : 0);
 } else if (mode === 'natural') {
-  const ref = loadRef();
+  // the original build's outputs (ref-build.bat) are the oracle when they are there; without them the link still runs, unchecked
+  const ref = existsSync(join(ROOT, 'map.txt')) && existsSync(join(ROOT, 'doom_u128.prg')) && existsSync(join(ROOT, 'doom128.lbl')) ? loadRef() : null;
+  if (!ref) console.log('  (no reference build in the repo root: output is not compared with the original)');
   const { lines, todo, cfg } = natural(ref);
   const res = assemble(lines);
-  const { bad, ok } = report(res, todo.filter(t => t.rc), ref);
+  const { bad, ok } = ref ? report(res, todo.filter(t => t.rc), ref) : { bad: 0, ok: 0 };
   // labels: every symbol the original linked must have the same address here
-  let lb = 0; for (const [n, a] of ref.labels) { if (/^__.*__$/.test(n) || !ref.exports.has(n)) continue; const g = res.labels.get(n); if (g !== a) { lb++; if (lb <= 12) console.log(`  LABEL ${n}: got ${g === undefined ? 'undefined' : hx(g)} want ${hx(a)}`); } }
+  let lb = 0; if (ref) for (const [n, a] of ref.labels) { if (/^__.*__$/.test(n) || !ref.exports.has(n)) continue; const g = res.labels.get(n); if (g !== a) { lb++; if (lb <= 12) console.log(`  LABEL ${n}: got ${g === undefined ? 'undefined' : hx(g)} want ${hx(a)}`); } }
   // files: what the cfg writes where
   mkdirSync(join(HERE, 'build/img'), { recursive: true });
   // ld65's output files are CONCATENATIONS, not memory images: each memory area with a file contributes its non-bss segments' bytes from the area start to the end
@@ -166,12 +169,12 @@ if (mode === 'pinned') {
   for (const [f, parts] of files) {
     const out = Buffer.concat(parts);
     writeFileSync(join(HERE, 'build/img', f), out);
-    const want = readFileSync(join(ROOT, f)); let nd = 0, first = -1;
+    const want = ref ? readFileSync(join(ROOT, f)) : out; let nd = 0, first = -1;
     for (let i = 0; i < Math.max(out.length, want.length); i++) if (out[i] !== want[i]) { nd++; if (first < 0) first = i; }
     console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes (want ${want.length})  ${nd ? `${nd} differ, first at +${first}` : 'identical'}`);
     if (nd) fb++;
   }
   writeFileSync(join(HERE, 'build/img/syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
-  console.log(bad || lb || fb ? `natural: ${bad} chunk(s), ${lb} label(s), ${fb} file(s) differ` : `natural: all ${ok} chunks, all labels and all ${files.size} files equal the original's`);
+  console.log(bad || lb || fb ? `natural: ${bad} chunk(s), ${lb} label(s), ${fb} file(s) differ` : ref ? `natural: all ${ok} chunks, all labels and all ${files.size} files equal the original's` : `natural: ${files.size} files written (unchecked)`);
   process.exit(bad || lb || fb ? 1 : 0);
 } else if (mode) { console.error('usage: link.mjs pinned <module...> | natural'); process.exit(2); }
