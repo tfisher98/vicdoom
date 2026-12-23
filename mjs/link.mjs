@@ -171,6 +171,7 @@ if (mode === 'pinned') {
     console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes (want ${want.length})  ${nd ? `${nd} differ, first at +${first}` : 'identical'}`);
     if (nd) fb++;
   }
+  writeFileSync(join(HERE, 'build/img/syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
   console.log(bad || lb || fb ? `natural: ${bad} chunk(s), ${lb} label(s), ${fb} file(s) differ` : `natural: all ${ok} chunks, all labels and all ${files.size} files equal the original's`);
   process.exit(bad || lb || fb ? 1 : 0);
 } else if (mode) { console.error('usage: link.mjs pinned <module...> | natural'); process.exit(2); }

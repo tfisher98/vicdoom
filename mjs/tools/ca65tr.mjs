@@ -161,7 +161,7 @@ function resolveModule(mod, items, global) {
 // ---------- everything: translate a set of modules ----------
 export function translate(modules, { inc = [], defined = [] } = {}) {
   const ctxFor = () => ({ macros: new Map(), inc, defined: new Set(defined) });
-  const mods = modules.map(({ name, file }) => ({ name, file, items: readItems(file, ctxFor()) }));
+  const mods = modules.map(({ name, file, desc }) => ({ name, file, desc, items: readItems(file, ctxFor()) }));
   // exported names and file-scope definitions, to find clashes
   const exported = new Set(), rootDefs = new Map();      // flat root name -> [module names]
   for (const m of mods) {
@@ -250,7 +250,7 @@ export function translate(modules, { inc = [], defined = [] } = {}) {
     // render
     const outl = [];
     const cm = c => (c === null || c === undefined ? '' : `\t;${c}`);
-    const hdr = [`; ${m.name}  (translated from ${basename(m.file)} by ca65tr.mjs)`];
+    const hdr = [`; ${m.name}  (${m.desc ?? `translated from ${basename(m.file)} by ca65tr.mjs`})`];
     let lastG = '', first = true, pendingSeg = null;
     // cc65 comment compaction: ";" , "; text" , ";"  ->  "; text"
     for (const it of m.items) {

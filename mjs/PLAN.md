@@ -49,3 +49,9 @@ Everything below is checked against that picture, byte for byte. **A port is not
 | 10 | clean-up: drop the pinning scaffolding, replace numeric addresses by labels in the disassembled library, keep the C comments, delete the `.c` build inputs | rebuild still byte-identical |
 
 A boot to a visible screen comes at step 2-3 (the stage-0 d64 style, with ported modules); the full game at step 9.
+
+## Status (2026-12-23)
+
+Steps 0-9 are done: `node mjs/build.mjs` builds `mjs/build/doom128.d64` with no cc65; all 151 module chunks, every exported label, all 9 output files and all 32 disk files
+equal the cc65 build; x128 boots the disk to the identical title screen and the scripted play-through matches the original checkpoint for checkpoint (`node mjs/test-all.mjs`).
+Step 10 (clean-up of the disassembled library, assembling levels 2-9 from `src/levels`) is open; see README.md.

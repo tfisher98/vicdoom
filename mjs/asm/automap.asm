@@ -1,4 +1,4 @@
-; automap  (translated from automap.s by ca65tr.mjs)
+; automap  (compiled from src/automap.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _automap _offsetX _offsetY _zoom _automap_enter _wait_for_ctrl_release _automap_update
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _readInput _getControlKeys _setupBitmap _playerx _playery _playera _clearSecondBuffer _copyToPrimaryBuffer _automap_draw
 
@@ -50,6 +50,7 @@ _automap_enter:	; .proc _automap_enter
 ; setupBitmap(1); // mono, white
 	lda #$01
 	jsr _setupBitmap
+;; reset offset
 ; offsetX = 0;
 	lda #$00
 	sta _offsetX
@@ -115,6 +116,7 @@ _automap_update_L001A:
 
 !segment CODE
 
+;; check for scrolling
 ; char keys = readInput();
 	jsr _readInput
 	sta _automap_update_L0015

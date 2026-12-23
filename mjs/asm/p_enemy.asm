@@ -1,4 +1,4 @@
-; p_enemy  (translated from p_enemy.s by ca65tr.mjs)
+; p_enemy  (compiled from src/p_enemy.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _p_enemy_resetMap _p_enemy_startframe _p_enemy_think _allocMobj _p_enemy_add_thinker _p_enemy_wasseenthisframe _p_enemy_damage _p_enemy_get_texture _p_enemy_getKillPercentage _missile_momx _missile_momy _A_Chase _A_Flinch _A_Melee _A_Shoot _A_Missile _A_Fall _A_Fly _actions _state_texture _state_actionIndex _actorIndex _objIndex _actionIndex _distanceFromPlayer _newChaseDirThisFrame _printAction _numMobj _numEnemies _numKills _cacodemonsDead _goToChaseState _thinkercap _thinkers _P_DamageMobj _p_enemy_single_think _opposite _diags _P_CheckSight _P_RadiusAttack _P_CheckMeleeRange _P_CheckMissileRange _try_move _P_TryMove _xspeed _yspeed _P_Move _P_TryWalk _P_NewChaseDir
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _gotoxy _cputs _print3DigitNumToScreen _P_ApproxDistance _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8 _fastMultiply16x8 _sqrt24 _playSound _playerx _playery _playerSector _damagePlayer _getObjectSector _getObjectX _getObjectY _getObjectType _setObjectX _setObjectY _setObjectSector _setObjectType _getNumVerts _getEdgeIndex _getOtherSector _getEdgeLen _getNextEdge _isDoorClosed _basicOpenDoor _getVertexIndex _getVertexX _getVertexY _setObjForMobj _objForMobj _mobjForObj _setMobjIndex _mobjAllocated _setMobjAllocated _mobjMovedir _setMobjMovedir _setMobjFlags _removeMobjFlags _addMobjFlags _testMobjFlags _mobjReactiontime _setMobjReactiontime _decMobjReactiontime _mobjMovecount _setMobjMovecount _decMobjMovecount _incMobjMovecount _mobjHealth _setMobjHealth _mobjInfoType _setMobjInfoType _mobjStateIndex _setMobjStateIndex _mobjTimeout _setMobjTimeout _setMobjCurrentType _getMobjSpeed _getMobjPainChance _getMobjSpawnHealth _getMobjChaseState _getMobjPainState _getMobjMeleeState _getMobjShootState _getMobjDeathState _getMobjDeathSound _P_Random
 
@@ -153,6 +153,11 @@ _p_enemy_resetMap_L005A:
 ; setMobjAllocated(0);
 	lda #$00
 	jsr _setMobjAllocated
+;; ++numAllocated;
+;; if (numAllocated > 1)
+;; {
+;; return -1;
+;; }
 ; for (i = 0; i != MAX_MOBJ; ++i)
 	inc _p_enemy_resetMap_L0059
 	jmp _p_enemy_resetMap_L005A
@@ -577,6 +582,7 @@ _A_Chase:	; .proc _A_Chase
 	tax
 	beq _A_Chase_L02EF
 	jsr _decMobjReactiontime
+;; do not attack twice in a row
 ; if (testMobjFlags(MF_JUSTATTACKED))
 _A_Chase_L02EF:
 	lda #$01
@@ -588,6 +594,7 @@ _A_Chase_L02EF:
 	jsr _removeMobjFlags
 ; P_NewChaseDir();
 	jmp _P_NewChaseDir
+;; check for melee attack
 ; if (getMobjMeleeState() != 0xff
 _A_Chase_L02F2:
 	jsr _getMobjMeleeState
@@ -603,6 +610,7 @@ _A_Chase_L02F2:
 ; P_SetMobjState(getMobjMeleeState());
 	jsr _getMobjMeleeState
 	jmp _setMobjStateIndex
+;; check for missile attack
 ; if (getMobjShootState() != 0xff
 _A_Chase_L02F8:
 	jsr _getMobjShootState
@@ -622,6 +630,7 @@ _A_Chase_L02F8:
 ; addMobjFlags(MF_JUSTATTACKED);
 	lda #$01
 	jmp _addMobjFlags
+;; chase towards player
 ; if (decMobjMovecount() < 0
 _A_Chase_L0300:
 	jsr _decMobjMovecount
@@ -634,6 +643,7 @@ _A_Chase_L0300:
 ; P_NewChaseDir();
 _A_Chase_L0309:
 	jsr _P_NewChaseDir
+;; make active sound
 ; if (P_Random() < 3)
 _A_Chase_L0308:
 	jsr _P_Random
@@ -658,6 +668,7 @@ _A_Flinch:	; .proc _A_Flinch
 
 !segment CODE
 
+;; only flinch for one frame
 ; goToChaseState();
 	jmp _goToChaseState
 
@@ -788,6 +799,7 @@ _A_Missile_L033E:
 
 !segment CODE
 
+;; launch a missile
 ; if (mobjAllocated(MAX_MOBJ-1) == 0)
 	lda #$14
 	jsr _mobjAllocated
@@ -805,6 +817,7 @@ _A_Missile_L0331:
 	lda #$1E
 _A_Missile_L0333:
 	sta _A_Missile_L032E
+;; about 256 bytes!
 ; long dx = (playerx - getObjectX(objIndex))/16;
 	lda _playerx
 	ldx _playerx+1
@@ -1007,6 +1020,7 @@ _A_Fall_L0389:
 	jsr _decMobjMovecount
 	cmp #$00
 	bne _A_Fall_L0387
+;; make the object into a static corpse
 ; char ot = mobjInfoType();
 	jsr _mobjInfoType
 	sta _A_Fall_L0389
@@ -1022,12 +1036,15 @@ _A_Fall_L0389:
 	lda _A_Fall_L0389
 	cmp #$03
 	bne _A_Fall_L0391
+;; count to 2
 ; ++cacodemonsDead;
 	inc _cacodemonsDead
+;; open door when done
 ; if (cacodemonsDead == 2)
 	lda _cacodemonsDead
 	cmp #$02
 	bne _A_Fall_L0391
+;; edge 3 is the door to the final switch
 ; basicOpenDoor(3);
 	lda #$03
 	jsr _basicOpenDoor
@@ -1095,6 +1112,7 @@ _A_Fly_L03A0:
 ; die = true;
 	lda #$01
 	sta _A_Fly_L039C
+;; explode
 ; P_RadiusAttack(4);
 	lda #$04
 	jsr _P_RadiusAttack
@@ -1249,6 +1267,7 @@ _P_DamageMobj_L015B:
 	eor #$80
 _P_DamageMobj_L0160:
 	bpl _P_DamageMobj_L015E
+;; kill actor
 ; setMobjMovecount(2);
 	lda #$02
 	jsr _setMobjMovecount
@@ -1266,6 +1285,7 @@ _P_DamageMobj_L0160:
 _P_DamageMobj_L015E:
 	lda #$01
 	jsr _addMobjFlags
+;; maybe flinch, depending on threshold
 ; if (damage > getMobjPainChance())
 	ldx #$00
 	lda (sp,x)
@@ -1429,6 +1449,8 @@ _P_CheckSight:	; .proc _P_CheckSight
 	bne _P_CheckSight_L0147
 	lda #$01
 	rts
+;; this table will be cleared at the start of render
+;; and filled in during render
 ; if (testMobjFlags(MF_WASSEENTHISFRAME)) return true;
 _P_CheckSight_L0147:
 	lda #$04
@@ -1478,6 +1500,7 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 
 ; {
 	jsr pusha
+;; attempt to damage the player
 ; if (distanceFromPlayer < radius)
 	lda _distanceFromPlayer
 	ldy #$00
@@ -1566,6 +1589,8 @@ _P_CheckMissileRange_L0181:
 _P_CheckMissileRange_L0184:
 	lda _distanceFromPlayer
 	sta _P_CheckMissileRange_L0180
+;; almost impossible to dodge projectiles
+;; (anything with a melee state also fires projectiles)
 ; if (getMobjMeleeState() != 0xff && dist < 6)
 	jsr _getMobjMeleeState
 	cmp #$FF
@@ -1667,6 +1692,8 @@ _try_move_L01B6:
 
 !segment CODE
 
+;; returns sector that would result from moving active object by move trydx,trydy
+;; result is -1 if movment would cross an impassable wall
 ; {
 	jsr pushax
 ; char curSector = getObjectSector(objIndex);
@@ -1704,6 +1731,7 @@ _try_move_L01B6:
 	txa
 	adc ptr1+1
 	sta _try_move_L01B6+1
+;; see which edge the new coordinate is behind
 ; for (i = 0; i < secNumVerts; ++i)
 	lda #$00
 	sta _try_move_L0199
@@ -1774,6 +1802,9 @@ _try_move_L01DF:
 _try_move_L01E0:
 	jsr tossubax
 	sta _try_move_L01A0
+;; check if moving towards edge
+;; dot = trydx*ey - trydy*ex;
+;; TODO : this could be faster with an angle comparison
 ; fastMultiplySetup16x8(ey);
 	jsr _fastMultiplySetup16x8
 ; dot = fastMultiply16x8(trydx);
@@ -1838,6 +1869,7 @@ _try_move_L01ED:
 	ldx #$00
 	sta _try_move_L01A5
 	stx _try_move_L01A5+1
+;; height = px * ey - py * ex;
 ; fastMultiplySetup16x8(ey);
 	lda _try_move_L01A0
 	jsr _fastMultiplySetup16x8
@@ -1879,6 +1911,7 @@ _try_move_L03C5:
 	jsr _fastMultiply8x8
 	sta _try_move_L01A6
 	stx _try_move_L01A6+1
+;; distance = px * ex + py * ey;
 ; fastMultiplySetup16x8(ex);
 	lda _try_move_L019F
 	jsr _fastMultiplySetup16x8
@@ -1901,6 +1934,7 @@ _try_move_L03C5:
 	txa
 	adc _try_move_L01A7+1
 	sta _try_move_L01A7+1
+;; check we're within the extents of the edge
 ; thatSector = getOtherSector(edgeGlobalIndex, curSector);
 	lda _try_move_L01A8
 	jsr pusha
@@ -2010,6 +2044,7 @@ _P_TryMove_L0236:
 
 ; {
 	jsr pushax
+;; check the move is valid
 ; char nextSector = try_move(trydx, trydy);
 	ldy #$05
 	jsr pushwysp
@@ -2054,6 +2089,7 @@ _P_TryMove_L0236:
 	tax
 	pla
 	jsr _setObjectY
+;; and, update the sector!
 ; if (getObjectSector(objIndex) != nextSector)
 	lda _objIndex
 	jsr _getObjectSector

@@ -1,4 +1,4 @@
-; core_system_c  (translated from core_system_c.s by ca65tr.mjs)
+; core_system_c  (compiled from src/core_system_c.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _load_data_file _playMusic
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _strlen _load_file _startMusic _stopMusic
 

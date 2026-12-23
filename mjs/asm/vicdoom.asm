@@ -1,4 +1,4 @@
-; vicdoom  (translated from vicdoom.s by ca65tr.mjs)
+; vicdoom  (compiled from src/vicdoom.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _pickupNames _weaponNames _caLevelNames _playerSector _playeroldx _playeroldy _shells _bullets _weapons _weapon _armor _combatArmor _health _endLevel _level _clev _typeAtCenterOfView _itemAtCenterOfView _openDoors _doorOpenTime _numOpenDoors _eraseMessageAfter _frame _flashBorderTime _keyCardNames _godMode _damagePlayer _numItemsGot _getItemPercentage _acidBurn _updateAcid _openDoor _doEdgeSpecial _curSector _thatSector _nextSector _ni _v1x _v1y _v2x _v2y _ex _ey _px _py _height _edgeLen _edgeLen2 _dist _distanceToPush _edgeGlobalIndex _vertGlobalIndex _vert2GlobalIndex _dgz _dle _reversedEdge _totalCheckedEdges _push_out_from_edge _getPlayerX _getPlayerY _getCurSector _oldPlayerInFrontOfEdge _sectorsToCheck _numSectorsToCheck _sectorStack _sectorStackTop _wallsToCheck_Sector _wallsToCheck_Edge _wallsToCheck_Checked _numWallsToCheck _crossablesToCheck_Sector _crossablesToCheck_Edge _numCrossablesToCheck _push_out _explodingBarrelsObject _explodingBarrelsTime _addExplodingBarrel _updateBarrels _preparePickupMessage _checkSectorForPickups _checkForPickups _turnLeftSpeed _turnRightSpeed _reloadStage _setUpScreenForBitmap _setUpScreenForMenu _setUpScreenForGameplay _handleCheatCodes _caLevel _caMusic _damageBase _damageRand _reloadTimes _damageSounds _getDamage _updateWeapons _victoryScreen _main
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _cputsxy _textcolor _bgcolor _bordercolor _generateMulTab _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8e24 _fastMultiply16x8e24 _sqrt24 _load_data_file _load_bank _install_nmi_handler _playMusic _readInput _getControlKeys _getNumKeys _load_full_text_screen _eraseMessage _meltScreen _clearScreen _setupBitmap _clearMenuArea _drawBorders _print3DigitNumToScreen _print2DigitNumToScreen _printCentered _colorFace _drawFace _updateFace _drawHudArmor _drawHudAmmo _drawHudHealth _displayRenderFrame _playSoundInitialize _playSound _stopMusic _getTickCount _setTickCount _resetMapTime _pauseMapTimer _playMapTimer _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType _setObjectSector _setObjectType _getNumVerts _getEdgeIndex _getOtherSector _getEdgeTexture _getNextEdge _resetDoorClosedAmounts _isDoorClosed _basicOpenDoor _basicCloseDoor _getVertexIndex _getVertexX _getVertexY _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _getFirstObjectInSector _getNextObjectInSector _getNumItems _resetSectorsVisited _setSectorVisited _isPickup _automap_resetEdges _automap _P_ApproxDistance _p_enemy_resetMap _p_enemy_startframe _p_enemy_think _allocMobj _p_enemy_damage _keyCardColor _resetKeyCard _addKeyCard _haveKeyCard _summaryScreen _runMenu _testFilled _setCameraAngle _P_Random _get_sin _get_cos _playerx _playery _playera _difficulty _playerOverlapsEdge
 
@@ -282,6 +282,7 @@ _damagePlayer_L003D:
 ; if (difficulty == 0)
 	lda _difficulty
 	bne _damagePlayer_L0032
+;; approximation for /3
 ; damage = damage/4 + damage/16;
 	tay
 	lda (sp),y
@@ -325,6 +326,7 @@ _damagePlayer_L0037:
 	lsr a
 ; else
 	jmp _damagePlayer_L06F8
+;; approximation for /3
 ; armorDamage = damage/4 + damage/16;
 _damagePlayer_L003F:
 	ldy #$00
@@ -379,6 +381,7 @@ _damagePlayer_L003B:
 ; drawHudHealth();
 _damagePlayer_L0054:
 	jsr _drawHudHealth
+;; flash border red
 ; flashBorderTime = 1;
 	lda #$01
 	sta _flashBorderTime
@@ -629,6 +632,7 @@ _doEdgeSpecial_L00B6:
 	lda _doEdgeSpecial_L00B3
 	cmp #$01
 	bne _doEdgeSpecial_L00BD
+;; arranged so that the door to open is the next edge in the global list
 ; openDoor(edgeGlobalIndex + 1);
 	ldy #$00
 	lda (sp),y
@@ -822,6 +826,7 @@ _push_out_from_edge_L00FE:
 	sty _py+2
 	ldy sreg+1
 	sty _py+3
+;; need to precalc 65536/edge.len
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _curSector
 	jsr pusha
@@ -829,6 +834,7 @@ _push_out_from_edge_L00FE:
 	lda (sp),y
 	jsr _getEdgeIndex
 	sta _edgeGlobalIndex
+;; get edge len^2 (16.0)
 ; fastMultiplySetup8x8(ex);
 	lda _ex
 	jsr _fastMultiplySetup8x8
@@ -853,6 +859,7 @@ _push_out_from_edge_L00FE:
 	sty ptr1
 	ldy #>(_edgeLen2)
 	jsr laddeq
+;; make it 16.8
 ; edgeLen2 <<= 8;
 	lda _edgeLen2+2
 	sta sreg
@@ -868,6 +875,7 @@ _push_out_from_edge_L00FE:
 	sty _edgeLen2+2
 	ldy sreg+1
 	sty _edgeLen2+3
+;; edgeLen is 8.4
 ; edgeLen = sqrt24(edgeLen2);
 	lda _edgeLen2+3
 	sta sreg+1
@@ -883,6 +891,7 @@ _push_out_from_edge_L00FE:
 	sty _edgeLen+2
 	ldy sreg+1
 	sty _edgeLen+3
+;; make it 8.8
 ; edgeLen <<= 4;
 	lda _edgeLen+3
 	sta sreg+1
@@ -965,6 +974,7 @@ _push_out_from_edge_L0701:
 	sty _height+2
 	ldy sreg+1
 	sty _height+3
+;; height < INNERCOLLISIONRADIUS*edgeLen
 ; if (height <= 0 || height < (edgeLen<<1))
 	lda _height+3
 	sta sreg+1
@@ -1087,6 +1097,7 @@ _push_out_from_edge_L0134:
 ; nextSector = thatSector;
 	lda _thatSector
 	sta _nextSector
+;; crossed a line, so check for special
 ; doEdgeSpecial(edgeGlobalIndex);
 	lda _edgeGlobalIndex
 	jsr _doEdgeSpecial
@@ -1095,6 +1106,9 @@ _push_out_from_edge_L0155:
 	ldx #$00
 	lda #$02
 	jmp incsp1
+;; try just pushing out
+;; distanceToPush = OUTERCOLLISIONRADIUS*edgeLen - height;
+;; distanceToPush is X.8
 ; distanceToPush = (edgeLen<<1) + (edgeLen>>4) - height;
 _push_out_from_edge_L014F:
 	lda _edgeLen+3
@@ -1127,6 +1141,8 @@ _push_out_from_edge_L014F:
 	sty _distanceToPush+2
 	ldy sreg+1
 	sty _distanceToPush+3
+;; fastMultiplySetup16x8e24(edgeLen);
+;; distanceToPush = fastMultiply16x8e24(OUTERCOLLISIONRADIUS) - height;
 ; if (reversedEdge)
 	lda _reversedEdge
 	beq _push_out_from_edge_L0162
@@ -1146,6 +1162,10 @@ _push_out_from_edge_L0166:
 _push_out_from_edge_L0169:
 	jsr negax
 	sta _ey
+;; int edgeLen2;
+;; fastMultiplySetup8x8(edgeLen);
+;; edgeLen2 = fastMultiply8x8(edgeLen);
+;; need a X.8 value on the right
 ; edgeLen2 >>= 8;
 _push_out_from_edge_L0162:
 	lda _edgeLen2+3
@@ -1219,6 +1239,8 @@ _push_out_from_edge_L016C:
 ; char checkVert = 0;
 _push_out_from_edge_L0149:
 	sta _push_out_from_edge_L0179
+;; if (!dgz && (dist > -INNERCOLLISIONRADIUS*edgeLen))
+;; if (!dgz && ((dist>>9) > -edgeLen))
 ; if (!dgz && dist > -(edgeLen<<1))
 	lda _dgz
 	bne _push_out_from_edge_L017B
@@ -1248,6 +1270,8 @@ _push_out_from_edge_L0149:
 _push_out_from_edge_L017B:
 	lda _dle
 	jne _push_out_from_edge_L0188
+;; if (dist < (256*edgeLen + INNERCOLLISIONRADIUS)*edgeLen))
+;; if (dist < (edgeLen+2)*edgeLen)
 ; long lim = edgeLen2 + (edgeLen<<1);
 	lda _edgeLen2+3
 	sta sreg+1
@@ -1270,6 +1294,9 @@ _push_out_from_edge_L017B:
 	sty _push_out_from_edge_L0185+2
 	ldy sreg+1
 	sty _push_out_from_edge_L0185+3
+;; int paddedEdgeLen = ((int)(edgeLen+2))<<8;
+;; fastMultiplySetup16x8e24(edgeLen);
+;; if (dist < fastMultiply16x8e24(paddedEdgeLen))
 ; if (dist < lim)
 	lda _dist+3
 	sta sreg+1
@@ -1289,6 +1316,7 @@ _push_out_from_edge_L017B:
 ; checkVert = 1;
 	lda #$01
 	sta _push_out_from_edge_L0179
+;; check the far end
 ; px = playerx - (((int)v2x)<<8);
 	lda _playerx
 	ldx _playerx+1
@@ -1362,6 +1390,7 @@ _push_out_from_edge_L0188:
 	sty _height+2
 	ldy sreg+1
 	sty _height+3
+;; if (height < INNERCOLLISIONRADIUS*INNERCOLLISIONRADIUS)
 ; if ((height&0xfffc0000) == 0)
 	lda _height+3
 	sta sreg+1
@@ -1651,6 +1680,7 @@ _oldPlayerInFrontOfEdge_L01D9:
 _oldPlayerInFrontOfEdge_L01DA:
 	jsr tossubax
 	sta _oldPlayerInFrontOfEdge_L01B2
+;; height = px * ey - py * ex;
 ; fastMultiplySetup8x8(ppx);
 	lda _oldPlayerInFrontOfEdge_L01B1
 	jsr _fastMultiplySetup8x8
@@ -1716,6 +1746,7 @@ _push_out_L01F4:
 	sta _push_out_L01F4
 ; totalCheckedEdges = 0;
 	sta _totalCheckedEdges
+;; collect edges
 ; sectorsToCheck[0] = playerSector;
 	lda _playerSector
 	sta _sectorsToCheck
@@ -2677,6 +2708,7 @@ _checkForPickups_L041C:
 
 !segment CODE
 
+;; just check this sector and its neighbours
 ; checkSectorForPickups(playerSector);
 	lda _playerSector
 	jsr _checkSectorForPickups
@@ -2774,6 +2806,7 @@ _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 ; drawBorders(29);
 	lda #$1D
 	jsr _drawBorders
+;; name of level
 ; textcolor(2);
 	lda #$02
 	jsr _textcolor
@@ -2805,6 +2838,7 @@ _setUpScreenForGameplay_L070B:
 ; addKeyCard(1);
 	lda #$01
 	jsr _addKeyCard
+;; face
 ; colorFace(0);
 	lda #$00
 	jsr _colorFace
@@ -2845,6 +2879,7 @@ _getDamage_L0476:
 
 !segment CODE
 
+;; take the high nybble, because it's more random
 ; char d = P_Random()>>4;
 	jsr _P_Random
 	jsr asrax4
@@ -2923,11 +2958,13 @@ _updateWeapons_L0482:
 _updateWeapons_L0486:
 	lda _reloadStage
 	jne _updateWeapons_L04DC
+;; pressed fire
 ; char damage = 0;
 	sta _updateWeapons_L0490
 ; if (weapon == 0)
 	lda _weapon
 	bne _updateWeapons_L0492
+;; fist
 ; if (testFilled(0) > 32)
 	jsr _testFilled
 	cmp #$21
@@ -2942,6 +2979,7 @@ _updateWeapons_L0492:
 	lda _weapon
 	cmp #$01
 	bne _updateWeapons_L049D
+;; chainsaw
 ; if (testFilled(0) > 32)
 	tya
 	jsr _testFilled
@@ -3004,6 +3042,7 @@ _updateWeapons_L04C0:
 ; damage = getDamage();
 	jsr _getDamage
 	sta _updateWeapons_L0490
+;; shotgun: if close, boost damage
 ; if (weapon == 3 && testFilled(0) > 32)
 	lda _weapon
 	cmp #$03
@@ -3230,8 +3269,10 @@ _main_L06A8:
 ; bgcolor(COLOR_BLACK);
 	lda #$00
 	jsr _bgcolor
+;; VIC : install NMI handler
 ; install_nmi_handler();
 	jsr _install_nmi_handler
+;; needed for clearScreen
 ; load_bank(0);
 	lda #$00
 	jsr _load_bank
@@ -3242,6 +3283,7 @@ _main_L06A8:
 ; POKE(0x01, 4); // VIC, CPU both use color bank 0, custom characters
 	lda #$04
 	sta $0001
+;; clear screen
 ; clearScreen();
 	jsr _clearScreen
 ; cputsxy(0, 1, "R_Init: Init DOOM");
@@ -3544,6 +3586,7 @@ _main_L05F7:
 	jsr _runMenu
 	cmp #$01
 	bne _main_L0716
+;; reset
 ; level = 1;
 	sta _level
 ; health = 0;
@@ -3788,6 +3831,7 @@ _main_L065D:
 ; if (dot == 0)
 	lda _main_L0665
 	bne _main_L065F
+;; try to close the door - should just get pushed out, so go ahead
 ; basicCloseDoor(openDoors[i]);
 	ldy _main_L0524
 	lda _openDoors,y
@@ -3804,6 +3848,7 @@ _main_L065E:
 	lda _main_L0522
 	and #$80
 	jeq _main_L06B1
+;; tried to open a door (pressed K)
 ; if (testFilled(0) > 32)
 	lda #$00
 	jsr _testFilled

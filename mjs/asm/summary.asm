@@ -1,4 +1,4 @@
-; summary  (translated from summary.s by ca65tr.mjs)
+; summary  (compiled from src/summary.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _waitASecond _rollInPercentage _rollInTime _summaryScreen
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _cputsxy _textcolor _waitForRaster _clear_keyboard_buffer _scan_keyboard _get_key_count _clearScreen _setTextColor _print3DigitNumToScreen _print2DigitNumToScreen _printCentered _playSound _getMapTime _getNumSecrets _getParTime _getNumVisitedSecrets _p_enemy_getKillPercentage _getItemPercentage _caLevelNames _level
 
@@ -297,6 +297,7 @@ _summaryScreen_L005E:
 	ldx #$00
 	sta _summaryScreen_L005E
 	stx _summaryScreen_L005E+1
+;; clear screen
 ; clearScreen();
 	jsr _clearScreen
 ; textcolor(1);

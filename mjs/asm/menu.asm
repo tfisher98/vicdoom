@@ -1,4 +1,4 @@
-; menu  (translated from menu.s by ca65tr.mjs)
+; menu  (compiled from src/menu.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _runMenu _textScreens _caMenus _nextMenu _menu _item _menuSize _episode _difficulty _menuStack _itemStack _stackDepth _oldKeys _oldCtrlKeys _moveKeys _ctrlKeys _keyPressed _ctrlKeyPressed _waitForEscReleased _drawMenuItem _drawMenu _enterNumberInMenuItem _addToEffectsVolume _addToMusicVolume
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _cputsxy _textcolor _waitForRaster _readInput _getControlKeys _load_full_text_screen _clearScreen _setupBitmap _printCentered _playSound _setEffectsVolume _getEffectsVolume _stopMusic _setMusicVolume _getMusicVolume _drawLogo
 
@@ -114,6 +114,7 @@ _runMenu_L015C:
 
 !segment CODE
 
+;; returns 1 if should restart
 ; {
 	jsr pusha
 ; if (canReturn)
@@ -803,6 +804,7 @@ _drawMenu_L0088:
 ; menuSize = 3;
 	lda #$03
 	sta _menuSize
+;; draw the menu
 ; for (i = 0; i < menuSize; ++i)
 _drawMenu_L00A0:
 	lda #$00

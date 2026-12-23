@@ -146,6 +146,12 @@ export const textMonitor = async (port, { connectTries = 240, replyMs = 60000 } 
     return b.slice(0, n);
   };
   const pcOf = reply => parseInt((PR.exec(reply) ?? [0, 'ffff'])[1], 16);
+  // SYNC. A connection can leave a prompt of its own in flight, and then every reply lags one command behind (a `break` answered with the
+  // previous prompt, its own "BREAK: 1" message arriving as the answer to the next command). So: let the connection settle, then ask for the
+  // registers until a reply actually contains them; from there on replies and commands pair up.
+  await new Promise(r => setTimeout(r, 200));
+  buf = ''; sock.write('r\n');
+  for (let k = 0; k < 8; k++) { const o = await until(); if (/ADDR/.test(o)) break; }
   const resume = () => { try { sock.write('x\n'); } catch {} setTimeout(() => { try { sock.destroy(); } catch {} }, 50); };
   return { cmd, mem, pcOf, resume, close: () => { try { sock.destroy(); } catch {} } };
 };

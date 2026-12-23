@@ -1,4 +1,4 @@
-; display_screen_c  (translated from display_screen_c.s by ca65tr.mjs)
+; display_screen_c  (compiled from src/display_screen_c.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _load_full_text_screen _printCentered _drawHudArmor _drawHudAmmo _drawHudHealth _weaponSymbol
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _strlen _cputsxy _waitForRaster _load_data_file _clear_keyboard_buffer _scan_keyboard _get_key_count _clearScreen _setTextColor _print3DigitNumToScreen _print2DigitNumToScreen _weapon _armor _combatArmor _shells _bullets _health
 
@@ -44,11 +44,14 @@ _load_full_text_screen_L005D:
 
 ; {
 	jsr pushax
+;; POKE(0x900f,8); //black border
 ; clear_keyboard_buffer();
 	jsr _clear_keyboard_buffer
+;; read in the text, then type it out
 ; load_data_file(fname);
 	jsr ldax0sp
 	jsr _load_data_file
+;; clear screen
 ; clearScreen();
 	jsr _clearScreen
 ; k = 0xbe00; // back buffer
@@ -122,6 +125,7 @@ _load_full_text_screen_L002C:
 	lda _load_full_text_screen_L0010
 	cmp #$5E
 	bne _load_full_text_screen_L0036
+;; toggle between red and yellow
 ; c = 9 - c;
 	lda #$09
 	sec
@@ -384,6 +388,7 @@ _drawHudAmmo_L00A9:
 
 !segment CODE
 
+;; weapon and ammo
 ; char sym = weaponSymbol[weapon];
 	ldy _weapon
 	lda _weaponSymbol,y
@@ -436,6 +441,7 @@ _drawHudHealth:	; .proc _drawHudHealth
 
 !segment CODE
 
+;; health
 ; POKE(0x0400 + 40*21 + 5, '/');
 	lda #$2F
 	sta $074D

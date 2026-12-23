@@ -1,4 +1,4 @@
-; display_geometry  (translated from display_geometry.s by ca65tr.mjs)
+; display_geometry  (compiled from src/display_geometry.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _displayRenderFrame _spanStackSec _spanStackL _spanStackR _objO _objX _objY _sorted _numSorted _numTransparent _transO _transX _transY _transSXL _transSXR _getWidthFromHeight _curYforh _drawWall _recordObjectAtCenterOfView _drawObject _drawDoor _drawObjectsInSector _ffeis _drawSpans _drawTransparentObjects
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _div88 _div128over _transformxy _transformx _leftShift4ThenDiv _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8 _fastMultiply16x8 _print2DigitNumToScreen _getScreenX _getTransformedX _getTransformedY _getObjectX _getObjectY _getObjectType _getNumVerts _getEdgeIndex _getOtherSector _getEdgeLen _getEdgeTexture _getNextEdge _isEdgeDoor _isEdgeSwitch _isDoorClosed _getFirstObjectInSector _getNextObjectInSector _texFrameTexture _texFrameSolid _texFrameWidthScale _texFrameStartY _texFrameHeight _texFrameWidth _p_enemy_add_thinker _p_enemy_wasseenthisframe _p_enemy_get_texture _automap_sawEdge _clearSecondBuffer _copyToPrimaryBuffer _getObjectTexIndex _drawColumn _drawColumnTransparent _clearFilled _testFilled _preTransformSectors _transformSectorToScreenSpace _frame _playerSector _typeAtCenterOfView _itemAtCenterOfView
 
@@ -282,6 +282,7 @@ _drawWall_L005A:
 	lda #$01
 _drawWall_L005B:
 	sta _drawWall_L0048
+;; exclude filled columns at edges
 ; for (;x_L != x_R; ++x_L) {
 _drawWall_L0055:
 	ldy #$01
@@ -954,6 +955,11 @@ _drawObject_L0138:
 	lda _drawObject_L00EF
 	jsr _texFrameHeight
 	sta _drawObject_L00FB
+;; u = TEXWIDTH*(2*(startX-leftX)+1)/(4*w) = (TEXWIDTH/4)*(2*(startX-leftX)+1)*widthScale/h
+;; = (TEXWIDTH/512)*(2*(startX-leftX)+1)*widthScale*yc
+;; du = TEXWIDTH*2/(4*w) = TEXWIDTH*widthScale/(2*h) = (TEXWIDTH/256)*widthScale*yc
+;; texI = getObjectTexIndex(w, startX - leftX);
+;; u = texI << 8;
 ; u = getObjectTexIndex(w, startX - leftX) << 8;
 _drawObject_L0149:
 	lda _drawObject_L00F2
@@ -988,6 +994,7 @@ _drawObject_L0156:
 	jsr _texFrameWidth
 	cmp #$10
 	beq _drawObject_L015B
+;; texI = texFrameStartX(objectType) + (texI >> 1);
 ; du = du >> 1;
 	lda _drawObject_L00FE
 	ldx _drawObject_L00FE+1
@@ -1005,6 +1012,7 @@ _drawObject_L0156:
 _drawObject_L015B:
 	lda _drawObject_L00F7
 	beq _drawObject_L0166
+;; texI = (TEXWIDTH - 1) ^ texI;
 ; du = -du;
 	lda _drawObject_L00FE
 	ldx _drawObject_L00FE+1
@@ -1043,6 +1051,7 @@ _drawObject_L0178:
 	bne _drawObject_L0394
 	cmp ptr1
 	jeq incsp8
+;; TODO I think there is a bug with half-width textures here
 ; if (testFilled(curX) < hc)
 _drawObject_L0394:
 	lda _drawObject_L0102
@@ -1257,6 +1266,7 @@ _drawObjectsInSector_L0226:
 ; numSorted = 0;
 	lda #$00
 	sta _numSorted
+;; loop through the objects
 ; for (o = getFirstObjectInSector(sectorIndex); o != 0xff; o = getNextObjectInSector(o))
 	ldy #$02
 	lda (sp),y
@@ -1265,6 +1275,7 @@ _drawObjectsInSector_L03A3:
 	sta _drawObjectsInSector_L01C6
 	cmp #$FF
 	jeq _drawObjectsInSector_L01CE
+;; inverse transform
 ; vy = transformxy(getObjectX(o), getObjectY(o));
 	lda _drawObjectsInSector_L01C6
 	jsr _getObjectX
@@ -1343,6 +1354,7 @@ _drawObjectsInSector_L01CF:
 _drawObjectsInSector_L01CE:
 	lda _numSorted
 	jeq incsp3
+;; sort
 ; for (i = 0; i < numSorted - 1; ++i)
 	lda #$00
 	sta _drawObjectsInSector_L01C7
@@ -1426,6 +1438,7 @@ _drawObjectsInSector_L01FE:
 _drawObjectsInSector_L01F6:
 	inc _drawObjectsInSector_L01C7
 	jmp _drawObjectsInSector_L01F4
+;; draw
 ; for (i = 0; i < numSorted; ++i)
 _drawObjectsInSector_L01F5:
 	lda #$00
@@ -1460,6 +1473,7 @@ _drawObjectsInSector_L022B:
 	jsr _texFrameSolid
 	tax
 	beq _drawObjectsInSector_L0232
+;; immediately draw solid objects
 ; drawObject(objO[index],objX[index],objY[index],x_L,x_R,0);
 	ldy _drawObjectsInSector_L0222
 	lda _objO,y
@@ -1502,6 +1516,7 @@ _drawObjectsInSector_L03A9:
 	jsr _drawObject
 ; } else {
 	jmp _drawObjectsInSector_L021C
+;; queue transparent objects to draw back-to-front at end
 ; transO[numTransparent] = objO[index];
 _drawObjectsInSector_L0232:
 	lda #<(_transO)
@@ -1642,6 +1657,7 @@ _ffeis_L026B:
 
 !segment CODE
 
+;; find first edge in sector
 ; {
 	jsr pusha
 ; char numVerts = getNumVerts(curSec);
@@ -1691,6 +1707,8 @@ _ffeis_L026E:
 	lda (sp),y
 	cmp _playerSector
 	jne _ffeis_L027E
+;; when inside the sector, adjust the edges clipping the camera plane
+;; so that they are definitely facing the player
 ; if (sx2 > x_L) {
 	ldx #$00
 	lda _ffeis_L0268
@@ -1927,6 +1945,8 @@ _drawSpans_L02D5:
 	sta _drawSpans_L02AD
 ; --stackTop;
 	dec _drawSpans_L02AA
+;; STEP 1 - draw objects belonging to this sector!
+;; fill in the table of written columns as we progress
 ; drawObjectsInSector(sectorIndex, x_L, x_R);
 	lda _drawSpans_L02AB
 	jsr pusha
@@ -1943,9 +1963,11 @@ _drawSpans_L02D5:
 	lda _drawSpans_L02AC
 	jsr _ffeis
 	sta _drawSpans_L02AE
+;; didn't find a first edge - must be behind
 ; if (firstEdge == -1) continue;
 	cmp #$FF
 	beq _drawSpans_L02C3
+;; now fill the span buffer with these edges
 ; curEdge = firstEdge;
 	lda _drawSpans_L02AE
 	sta _drawSpans_L02AF
@@ -1970,6 +1992,7 @@ _drawSpans_L02EE:
 	bne _drawSpans_L03B6
 	cmp ptr1
 	jeq _drawSpans_L02C3
+;; update the edge
 ; nextEdge = getNextEdge(sectorIndex, curEdge);
 _drawSpans_L03B6:
 	lda _drawSpans_L02AB
@@ -2061,6 +2084,7 @@ _drawSpans_L0319:
 _drawSpans_L031A:
 	jsr tosicmp
 	jpl _drawSpans_L0336
+;; come back to this
 ; if (stackTop < 10)
 	lda _drawSpans_L02AA
 	sec
@@ -2183,6 +2207,7 @@ _drawTransparentObjects_L0355:
 
 !segment CODE
 
+;; draw back to front
 ; for (i = numTransparent-1; i != -1; --i) {
 	lda _numTransparent
 	sec
