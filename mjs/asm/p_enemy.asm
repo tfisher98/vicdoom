@@ -456,9 +456,8 @@ _p_enemy_wasseenthisframe_L00D4:
 	jsr _addMobjFlags
 ; setMobjTimeout(0);
 	lda #$00
-	jsr _setMobjTimeout
+	jmp _setMobjTimeout
 ; }
-	rts
 
 			; .endproc
 
@@ -497,9 +496,8 @@ _p_enemy_damage_L00EA:
 	jsr _setMobjCurrentType
 ; P_DamageMobj(damage);
 	lda _p_enemy_damage_args
-	jsr _P_DamageMobj
+	jmp _P_DamageMobj
 ; }
-	rts
 
 _p_enemy_damage_ret:
 	rts
@@ -1298,9 +1296,8 @@ _P_DamageMobj_L015E:
 	jeq _P_DamageMobj_ret
 ; P_SetMobjState(getMobjPainState());
 	jsr _getMobjPainState
-	jsr _setMobjStateIndex
+	jmp _setMobjStateIndex
 ; }
-	rts
 
 _P_DamageMobj_ret:
 	rts
@@ -1428,9 +1425,8 @@ _p_enemy_single_think_L03C3:
 	tax
 	tya
 	jsr ldaxi
-	jsr callax
+	jmp callax
 ; }
-	rts
 
 			; .endproc
 
@@ -1507,7 +1503,6 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 ;; attempt to damage the player
 ; if (distanceFromPlayer < radius)
 	lda _distanceFromPlayer
-	ldy #$00
 	cmp _P_RadiusAttack_args
 	jcs _P_RadiusAttack_ret
 ; playSound(SOUND_OOF);
@@ -1520,9 +1515,8 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 	jsr _P_Random
 	and #$0F
 	jsr tosadda0_c
-	jsr _damagePlayer
+	jmp _damagePlayer
 ; }
-	rts
 
 _P_RadiusAttack_ret:
 	rts
@@ -1734,7 +1728,6 @@ _try_move_L01B6:
 	stx ptr1+1
 	ldx _try_move_args+1
 	lda _try_move_args
-	ldy #$00
 	clc
 	adc ptr1
 	sta _try_move_L01B6
@@ -2066,7 +2059,6 @@ _P_TryMove_L0236:
 	stx _P_TryMove_args+1
 ;; check the move is valid
 ; char nextSector = try_move(trydx, trydy);
-	ldy #$05
 	ldx _P_TryMove_args+3
 	lda _P_TryMove_args+2
 	sta _try_move_args+2

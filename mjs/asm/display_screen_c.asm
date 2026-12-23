@@ -291,9 +291,8 @@ _load_full_text_screen_L0079:
 	beq _load_full_text_screen_L0079
 ; clearScreen();
 _load_full_text_screen_L007A:
-	jsr _clearScreen
+	jmp _clearScreen
 ; }
-	rts
 
 			; .endproc
 
@@ -332,9 +331,8 @@ _printCentered_L0004:
 	jsr pusha
 	ldx _printCentered_args+2
 	lda _printCentered_args+1
-	jsr _cputsxy
+	jmp _cputsxy
 ; }
-	rts
 
 			; .endproc
 

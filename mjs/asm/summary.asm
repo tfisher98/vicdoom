@@ -94,7 +94,6 @@ _rollInPercentage_L0018:
 	dex
 _rollInPercentage_L0020:
 	sec
-	ldy #$02
 	sbc _rollInPercentage_args+2
 	sta tmp1
 	txa
@@ -193,10 +192,8 @@ _rollInTime_L003E:
 	jsr tosicmp_c
 	bmi _rollInTime_L003F
 	beq _rollInTime_L003F
-	ldy #$03
 	ldx _rollInTime_args+3
 	lda _rollInTime_args+2
-	dey
 	sta _rollInTime_L0030
 	stx _rollInTime_L0030+1
 ; ih = i / 60;
@@ -244,10 +241,8 @@ _rollInTime_L003F:
 ; while (i < t);
 _rollInTime_L004F:
 	lda _rollInTime_L0030
-	ldy #$02
 	cmp _rollInTime_args+2
 	lda _rollInTime_L0030+1
-	iny
 	sbc _rollInTime_args+3
 	bvc _rollInTime_L00AC
 	eor #$80

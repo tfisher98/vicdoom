@@ -80,7 +80,6 @@ _getWidthFromHeight:	; .proc _getWidthFromHeight
 !segment CODE
 
 ; switch (ws)
-	ldy #$01
 	lda _getWidthFromHeight_args+1
 ; }
 	cmp #$02
@@ -98,12 +97,10 @@ _getWidthFromHeight:	; .proc _getWidthFromHeight
 _getWidthFromHeight_L0013:
 	ldx #$00
 	lda _getWidthFromHeight_args
-	jsr asrax1
-	rts
+	jmp asrax1
 ; case 3: return (h + (h>>2))>>2;
 _getWidthFromHeight_L0016:
 	ldx #$00
-	dey
 	lda _getWidthFromHeight_args
 	jsr asrax2
 	clc
@@ -111,18 +108,15 @@ _getWidthFromHeight_L0016:
 	bcc _getWidthFromHeight_L037E
 	inx
 _getWidthFromHeight_L037E:
-	jsr shrax2
-	rts
+	jmp shrax2
 ; case 4: return h>>2;
 _getWidthFromHeight_L001B:
 	ldx #$00
 	lda _getWidthFromHeight_args
-	jsr asrax2
-	rts
+	jmp asrax2
 ; case 5: return (h + (h>>1))>>3;
 _getWidthFromHeight_L001E:
 	ldx #$00
-	dey
 	lda _getWidthFromHeight_args
 	jsr asrax1
 	clc
@@ -130,14 +124,12 @@ _getWidthFromHeight_L001E:
 	bcc _getWidthFromHeight_L037F
 	inx
 _getWidthFromHeight_L037F:
-	jsr shrax3
-	rts
+	jmp shrax3
 ; case 8: return h>>3;
 _getWidthFromHeight_L0023:
 	ldx #$00
 	lda _getWidthFromHeight_args
-	jsr asrax3
-	rts
+	jmp asrax3
 ; return 0; // should not occur
 _getWidthFromHeight_L0011:
 	ldx #$00
@@ -321,7 +313,6 @@ _drawWall_L006D:
 	sta ptr1
 	stx ptr1+1
 	ldx #$00
-	dey
 	lda _drawWall_args
 	bpl _drawWall_L006E
 	dex
@@ -339,7 +330,6 @@ _drawWall_L038C:
 	cmp #$00
 	beq _drawWall_L0069
 ; for (;x_L != x_R; --x_R) {
-	ldy #$00
 	lda _drawWall_args
 	sec
 	sbc #$01
@@ -378,7 +368,6 @@ _drawWall_L0083:
 	sta ptr1
 	stx ptr1+1
 	ldx #$00
-	ldy #$01
 	lda _drawWall_args+1
 	bpl _drawWall_L0084
 	dex
@@ -657,7 +646,6 @@ _recordObjectAtCenterOfView_L00D3:
 	jsr _getObjectType
 	sta _recordObjectAtCenterOfView_L00D3
 ; if (!transparent)
-	ldy #$00
 	lda _recordObjectAtCenterOfView_args
 	bne _recordObjectAtCenterOfView_L00D6
 ; itemAtCenterOfView = o;
@@ -672,7 +660,6 @@ _recordObjectAtCenterOfView_L00D6:
 	cmp #$0C
 	jne _recordObjectAtCenterOfView_ret
 ; itemAtCenterOfView = o;
-	iny
 	lda _recordObjectAtCenterOfView_args+1
 	sta _itemAtCenterOfView
 ; typeAtCenterOfView = TYPE_BARREL;
@@ -768,7 +755,6 @@ _drawObject_L00ED:
 ; return;
 	jeq _drawObject_ret
 ; sx = leftShift4ThenDiv(vx, vy); // sx = vx / (vy / HALFSCREENWIDTH);
-	ldy #$08
 	ldx _drawObject_args+6
 	lda _drawObject_args+5
 	jsr pushax
@@ -825,7 +811,6 @@ _drawObject_L010F:
 _drawObject_L0117:
 	sta _tosc
 	stx _tosc+1
-	ldy #$03
 	ldx #$00
 	lda _drawObject_args+1
 	bpl _drawObject_L0118
@@ -840,7 +825,6 @@ _drawObject_L0118:
 _drawObject_L0119:
 	sta _tosc
 	stx _tosc+1
-	ldy #$04
 	ldx #$00
 	lda _drawObject_args+2
 	bpl _drawObject_L011A
@@ -857,7 +841,6 @@ _drawObject_L011A:
 _drawObject_L011E:
 	sta _tosc
 	stx _tosc+1
-	ldy #$04
 	ldx #$00
 	lda _drawObject_args+2
 	bpl _drawObject_L011F
@@ -866,7 +849,6 @@ _drawObject_L011F:
 	jsr tosicmp_c
 	bpl _drawObject_L011C
 ; startX = x_L;
-	ldy #$02
 	lda _drawObject_args+2
 	sta _drawObject_L0100
 ; if (endX > x_R)
@@ -878,7 +860,6 @@ _drawObject_L011C:
 _drawObject_L0125:
 	sta _tosc
 	stx _tosc+1
-	ldy #$03
 	ldx #$00
 	lda _drawObject_args+1
 	bpl _drawObject_L0126
@@ -888,7 +869,6 @@ _drawObject_L0126:
 	bmi _drawObject_L0123
 	beq _drawObject_L0123
 ; endX = x_R;
-	ldy #$01
 	lda _drawObject_args+1
 	sta _drawObject_L0101
 ; if ((startX <= 0) && (endX > 0) && testFilled(0) < hc) {
@@ -949,7 +929,6 @@ _drawObject_L0138:
 	jsr _texFrameTexture
 	sta _drawObject_L00F9
 ; if (transparent)
-	ldy #$00
 	lda _drawObject_args
 	beq _drawObject_L0149
 ; startY = texFrameStartY(objectType);
@@ -997,7 +976,6 @@ _drawObject_L0156:
 	sta _drawObject_L00FE
 	stx _drawObject_L00FE+1
 ; if (transparent && (texFrameWidth(objectType) != 16))
-	ldy #$00
 	lda _drawObject_args
 	beq _drawObject_L015B
 	lda _drawObject_L00EF
@@ -1081,7 +1059,6 @@ _drawObject_L0394:
 	sta dct_texI
 	lda _drawObject_L0102
 	sta dct_curX
-	ldy #3	; (was ldy #$0B / jsr pushwysp after five one-byte pushes: the word is at frame offset 11 - 3 - 5 = 3)
 	lda _drawObject_args+3
 	sta dct_curY
 	lda _drawObject_args+4
@@ -1135,7 +1112,6 @@ _drawObject_L0395:
 	sta dc_texI
 	lda _drawObject_L0102
 	sta dc_curX
-	ldy #3	; (was ldy #$09 / jsr pushwysp after three one-byte pushes: frame offset 9 - 3 - 3 = 3)
 	lda _drawObject_args+3
 	sta dc_curY
 	lda _drawObject_args+4
@@ -1733,7 +1709,6 @@ _ffeis_L026E:
 	sta _ffeis_L026A
 	stx _ffeis_L026A+1
 ; if (curSec == playerSector)
-	ldy #$01
 	lda _ffeis_args+1
 	cmp _playerSector
 	jne _ffeis_L027E
@@ -1747,7 +1722,6 @@ _ffeis_L026E:
 _ffeis_L0282:
 	sta _tosc
 	stx _tosc+1
-	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0283
@@ -1764,7 +1738,6 @@ _ffeis_L0283:
 _ffeis_L0286:
 	sta _tosc
 	stx _tosc+1
-	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0287
@@ -1805,7 +1778,6 @@ _ffeis_L0280:
 _ffeis_L0293:
 	sta _tosc
 	stx _tosc+1
-	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L0294
@@ -1846,7 +1818,6 @@ _ffeis_L027E:
 _ffeis_L029E:
 	sta _tosc
 	stx _tosc+1
-	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L029F
@@ -1863,7 +1834,6 @@ _ffeis_L03B3:
 _ffeis_L02A1:
 	sta _tosc
 	stx _tosc+1
-	ldy #$02
 	ldx #$00
 	lda _ffeis_args
 	bpl _ffeis_L02A2

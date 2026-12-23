@@ -118,7 +118,6 @@ _runMenu_L015C:
 ; {
 	sta _runMenu_args
 ; if (canReturn)
-	ldy #$00
 	lda _runMenu_args
 	beq _runMenu_L00E1
 ; playSound(SOUND_STNMOV);
@@ -492,7 +491,6 @@ _keyPressed:	; .proc _keyPressed
 ; {
 	sta _keyPressed_args
 ; return ((moveKeys & keyMask) && !(oldKeys & keyMask));
-	ldy #$00
 	lda _keyPressed_args
 	and _moveKeys
 	pha
@@ -526,7 +524,6 @@ _ctrlKeyPressed:	; .proc _ctrlKeyPressed
 ; {
 	sta _ctrlKeyPressed_args
 ; return ((ctrlKeys & keyMask) && !(oldCtrlKeys & keyMask));
-	ldy #$00
 	lda _ctrlKeyPressed_args
 	and _ctrlKeys
 	pha
@@ -634,7 +631,6 @@ _drawMenuItem_L01B3:
 	sta _drawMenuItem_L0054
 	stx _drawMenuItem_L0054+1
 ; if (i != item)
-	ldy #$00
 	lda _drawMenuItem_args
 	cmp _item
 	beq _drawMenuItem_L0058
@@ -669,9 +665,8 @@ _drawMenuItem_L01B2:
 	sta _printCentered_args+1
 	stx _printCentered_args+2
 	lda _drawMenuItem_L0051
-	jsr _printCentered
+	jmp _printCentered
 ; }
-	rts
 
 			; .endproc
 
@@ -825,9 +820,8 @@ _drawMenu_L00A6:
 ; textcolor(HILITE_COLOR);
 _drawMenu_L00A7:
 	lda #$07
-	jsr _textcolor
+	jmp _textcolor
 ; }
-	rts
 
 			; .endproc
 
@@ -844,7 +838,6 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 ; {
 	sta _enterNumberInMenuItem_args
 ; if (num > 9)
-	ldy #$00
 	lda _enterNumberInMenuItem_args
 	cmp #$0A
 	bcc _enterNumberInMenuItem_L00B3
@@ -857,7 +850,6 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 	ldy #$00
 	sta (ptr1),y
 ; place[1] = '0' + num - 10;
-	ldy #$04
 	ldx _enterNumberInMenuItem_args+2
 	lda _enterNumberInMenuItem_args+1
 	jsr pushax
@@ -879,7 +871,6 @@ _enterNumberInMenuItem_L00B3:
 	ldy #$00
 	sta (ptr1),y
 ; place[1] = '0' + num;
-	ldy #$04
 	ldx _enterNumberInMenuItem_args+2
 	lda _enterNumberInMenuItem_args+1
 	jsr pushax
@@ -889,9 +880,8 @@ _enterNumberInMenuItem_L00B3:
 	jsr incaxy
 _enterNumberInMenuItem_L01B9:
 	ldy #$01
-	jsr staspidx
+	jmp staspidx
 ; }
-	rts
 
 			; .endproc
 
@@ -948,9 +938,8 @@ _addToEffectsVolume_L00C3:
 	jsr _setEffectsVolume
 ; playSound(SOUND_PISTOL);
 	lda #$07
-	jsr _playSound
+	jmp _playSound
 ; }
-	rts
 
 			; .endproc
 
@@ -1005,9 +994,8 @@ _addToMusicVolume_L00D3:
 	jsr _drawMenuItem
 ; setMusicVolume(musicVolume);
 	lda _addToMusicVolume_L00D3
-	jsr _setMusicVolume
+	jmp _setMusicVolume
 ; }
-	rts
 
 			; .endproc
 

@@ -387,9 +387,8 @@ _damagePlayer_L0054:
 	sta _flashBorderTime
 ; bordercolor(COLOR_RED);
 	lda #$02
-	jsr _bordercolor
+	jmp _bordercolor
 ; }
-	rts
 
 _damagePlayer_ret:
 	rts
@@ -573,9 +572,8 @@ _openDoor_L0093:
 	jsr _basicOpenDoor
 ; playSound(SOUND_DOROPN);
 	lda #$02
-	jsr _playSound
+	jmp _playSound
 ; }
-	rts
 
 _openDoor_ret:
 	rts
@@ -639,9 +637,8 @@ _doEdgeSpecial_L00B6:
 	lda _doEdgeSpecial_args
 	clc
 	adc #$01
-	jsr _openDoor
+	jmp _openDoor
 ; else if (prop == SWITCH_TYPE_OPENDOORP)
-	rts
 _doEdgeSpecial_L00BD:
 	lda _doEdgeSpecial_L00B3
 	cmp #$03
@@ -650,9 +647,8 @@ _doEdgeSpecial_L00BD:
 	lda _doEdgeSpecial_args
 	sec
 	sbc #$01
-	jsr _openDoor
+	jmp _openDoor
 ; else if (prop == SWITCH_TYPE_REMOVEDOOR)
-	rts
 _doEdgeSpecial_L00C2:
 	lda _doEdgeSpecial_L00B3
 	cmp #$02
@@ -671,9 +667,8 @@ _doEdgeSpecial_L00C2:
 	jsr _playSound
 ; basicOpenDoor(edgeGlobalIndex);
 	lda _doEdgeSpecial_args
-	jsr _basicOpenDoor
+	jmp _basicOpenDoor
 ; }
-	rts
 
 _doEdgeSpecial_ret:
 	rts
@@ -2112,9 +2107,8 @@ _addExplodingBarrel_L02C2:
 ; playSound(SOUND_SHOTGN);
 _addExplodingBarrel_L02C1:
 	lda #$0C
-	jsr _playSound
+	jmp _playSound
 ; }
-	rts
 
 			; .endproc
 
@@ -3203,9 +3197,8 @@ _updateWeapons_L0711:
 	lda _updateWeapons_L04E4
 	sta _weapon
 ; drawHudAmmo();
-	jsr _drawHudAmmo
+	jmp _drawHudAmmo
 ; }
-	rts
 
 _updateWeapons_ret:
 	rts

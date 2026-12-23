@@ -25,9 +25,8 @@ _load_data_file:	; .proc _load_data_file
 	ldx _load_data_file_args+1
 	lda _load_data_file_args
 	jsr _strlen
-	jsr _load_file
+	jmp _load_file
 ; }
-	rts
 
 			; .endproc
 
@@ -51,9 +50,8 @@ _playMusic:	; .proc _playMusic
 	lda _playMusic_args
 	jsr _load_data_file
 ; startMusic();
-	jsr _startMusic
+	jmp _startMusic
 ; }
-	rts
 
 			; .endproc
 
