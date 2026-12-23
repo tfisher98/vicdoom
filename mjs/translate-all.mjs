@@ -1,6 +1,7 @@
 // translate-all.mjs: (re)generate mjs/asm/*.asm from the original sources. Run once per port step; after a module is hand-edited, drop it from this list.
 //   hand-written .s files are translated as they are; the C modules go through cc65 once (gen-cc65.sh -> mjs/gen/<mod>.s) and then ccomments.mjs
 //   (-> mjs/gen-c/<mod>.s) puts the C file's comments back before ca65tr.mjs translates the result.
+import './tools/porting-guard.mjs';
 import { translate } from './tools/ca65tr.mjs';
 import { writeFileSync, mkdirSync } from 'fs';
 const S = 'src/', G = 'mjs/gen-c/';

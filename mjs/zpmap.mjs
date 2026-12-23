@@ -1,5 +1,5 @@
 // zpmap.mjs -- the zero page, byte by byte: who owns it, and which bytes the layout engine may hand to a game variable.
-//   node mjs/zpmap.mjs        reads build/img/vars.json (named ZP variables), layout/zpprobe.json (zpprobe.mjs: ROM stores), and every literal zero-page operand in mjs/asm.
+//   node mjs/zpmap.mjs        reads build/img-base/vars.json (named ZP variables), layout/zpprobe.json (zpprobe.mjs: ROM stores), and every literal zero-page operand in mjs/asm.
 //                             writes mjs/layout/zp.json = { reserved, pool } -- the input of the layout engine.
 //
 // POLICY (conservative, as asked): the pool is only what is provably free --
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'url';
 const MJS = dirname(fileURLToPath(import.meta.url));
 const owner = new Array(256).fill(null);
 owner[0] = owner[1] = 'cpu port (never)';
-const vars = JSON.parse(readFileSync(join(MJS, 'build/img/vars.json'), 'utf8')).filter(v => v.seg === 'ZP');
+const vars = JSON.parse(readFileSync(join(MJS, 'build/img-base/vars.json'), 'utf8')).filter(v => v.seg === 'ZP');
 for (const v of vars) for (let a = v.addr; a < v.addr + v.size && a < 256; a++) owner[a] ??= `var ${v.name}`;
 // literal zero-page operands: `lda $fb`, `sta ($fb),y`, `ldx $3a,y` ... (two hex digits, or one-byte values) in instruction operands
 const lit = new Map();

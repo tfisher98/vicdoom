@@ -1,4 +1,5 @@
 #!/bin/sh
+[ "$PORTING" = "1" ] || { echo "one-time porting tool: it regenerates mjs/gen*, which feed translate-all (the asm is the source now). PORTING=1 to run anyway."; exit 2; }
 # gen-cc65.sh: the one place cc65 is still used -- to turn the C modules into assembly ONCE (mjs/gen/*.s), with the C statements as comments
 # (--add-source), then ccomments.mjs adds the C file's own comments (mjs/gen-c/*.s). Same options as make128.bat: -t c128 -O -Cl.
 # The checked-in mjs/asm/*.asm are the result; nothing in a normal build runs this.

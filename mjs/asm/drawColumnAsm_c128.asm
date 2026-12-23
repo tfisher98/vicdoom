@@ -1,4 +1,4 @@
-; HAND-EDITED: FIXDRAW=1 adds the cache invalidation in _drawColumnTransparent; translate-all.mjs does not regenerate this file
+; HAND-EDITED: the cache invalidation in _drawColumnTransparent (a fix of the original's drawing bug); this is source now, not translator output
 ; drawColumnAsm_c128  (translated from drawColumnAsm_c128.s by ca65tr.mjs)
 ; exports: _drawColumn _drawColumnTransparent _clearSecondBuffer _copyToPrimaryBuffer _clearFilled _testFilled
 ; imports: sp _fastMultiplySetup16x8 _fastMultiply16x8 tmp texIndex texI curX texY height fullheight
@@ -361,14 +361,13 @@ end:
 _drawColumnTransparent:	; .proc _drawColumnTransparent
 
 	sta height
-!ifopt FIXDRAW=1
+
 	; FIX (found 2026-12-23 in a glitched frame dumped from x128, an old bug of the original): drawColumn's "same h as last time" shortcut (_drawColumnSameY) reuses `height` and
 	; `texY`, which THIS routine has just overwritten, and trusts `fullheight` to say they are still current. After a frame that ends in transparent objects the next frame's first
 	; wall column with h == fullheight took the shortcut with the object's height (a column drawn too tall, clamped to the full screen height when the object is large).
 	; Invalidate the cache: no wall column has h = 0 (A and X are reloaded by the lax below).
 	ldx #$00
 	stx fullheight
-!endif
 
 	ldy #1
 	lax (sp),y

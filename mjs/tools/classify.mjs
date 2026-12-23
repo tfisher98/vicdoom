@@ -1,5 +1,5 @@
 // classify.mjs -- which parts of the program may be moved, and what constrains the ones that may not. The input to declaring buffers.
-//   node mjs/tools/classify.mjs [list]        needs mjs/build/img/vars.json (link.mjs natural). Writes mjs/build/classify.json and classify-segments.json.
+//   node mjs/tools/classify.mjs [list]        needs mjs/build/img-base/vars.json (link.mjs natural). Writes mjs/build/classify.json and classify-segments.json.
 //
 // The analysis itself is the library's (mjs/vendor/lest/tools/layout/classify.mjs: refs, zero-page save sites, pointers, page assumptions -> FIXED / PAGE / ALIGN / MOVE).
 // This file reads this program's modules, runs it and prints the tables.
@@ -11,7 +11,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parseCfg, classifyVariables, summarizeVariables } from '../vendor/lest/tools/layout/index.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), MJS = join(HERE, '..');
-const vars = JSON.parse(readFileSync(join(MJS, 'build/img/vars.json'), 'utf8'));
+const vars = JSON.parse(readFileSync(join(MJS, 'build/img-base/vars.json'), 'utf8'));
 const sources = [];
 for (const d of ['', 'rt/']) for (const f of readdirSync(join(MJS, 'asm', d))) if (f.endsWith('.asm') && f !== '_equates.asm') sources.push({ name: (d + f).replace(/\.asm$/, ''), lines: readFileSync(join(MJS, 'asm', d, f), 'latin1').split(/\r?\n/) });
 const rows = classifyVariables(vars, sources);
@@ -23,7 +23,7 @@ for (const [k, v] of Object.entries(summarizeVariables(rows)).sort()) console.lo
 const cfg = parseCfg(join(MJS, '../doom_c128_cc65.cfg'));
 const FILEFIXED = new Map(cfg.memory.filter(m => m.file && m.file !== '%O').map(m => [m.name, m]));
 const seg = [];
-const link = JSON.parse(readFileSync(join(MJS, 'build/img/segments.json'), 'utf8'));
+const link = JSON.parse(readFileSync(join(MJS, 'build/img-base/segments.json'), 'utf8'));
 console.log('\nSEGMENTS   size   region        placed by');
 for (const s of cfg.segments) {
   const size = link[s.name] ?? 0; if (!size) continue;

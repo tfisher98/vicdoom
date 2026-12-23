@@ -1,6 +1,7 @@
 // translate-data.mjs: the separately loaded data files -- levels 2-9 (map data at $ae00), the music (at $b750) -- as asm modules under mjs/asm/levels and
 // mjs/asm/music, so they are built like everything else and not copied as binaries. Level 1 and its music stay in the main image (mapAsm.s includes them; its labels
 // are what the engine's code addresses). Every level's data has the same layout, so the engine finds level N's tables at the same offsets.
+import './tools/porting-guard.mjs';
 import { translate } from './tools/ca65tr.mjs';
 import { writeFileSync, mkdirSync } from 'fs';
 const mods = [];

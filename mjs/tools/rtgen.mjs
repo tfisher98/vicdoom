@@ -11,6 +11,7 @@
 //     is fine while the layout is unchanged; the natural-mode link catches any that is not)
 //   * BSS / zero-page chunks become `name: !res n` runs
 // The result is checked, like everything else, by `link.mjs pinned <module>`.
+import './porting-guard.mjs';
 import { writeFileSync, mkdirSync, readdirSync, readFileSync, existsSync } from 'fs';
 import { loadRef, BSS_SEGS } from './refimage.mjs';
 import { OPS_BY_CODE } from './opcodes.mjs';

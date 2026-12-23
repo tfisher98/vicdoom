@@ -55,3 +55,8 @@ A boot to a visible screen comes at step 2-3 (the stage-0 d64 style, with ported
 Steps 0-9 are done: `node mjs/build.mjs` builds `mjs/build/doom128.d64` with no cc65; all 151 module chunks, every exported label, all 9 output files and all 32 disk files
 equal the cc65 build; x128 boots the disk to the identical title screen and the scripted play-through matches the original checkpoint for checkpoint (`node mjs/test-all.mjs`).
 Step 10 (clean-up of the disassembled library, assembling levels 2-9 from `src/levels`) is open; see README.md.
+
+## Status update (2026-12-23, later)
+
+The byte-identity check against the cc65 build served its purpose (getting the port running) and is retired: `mjs/asm/*.asm` are the source, the build is the optimised one (layout engine, merged files,
+the drawing fix), and behaviour is checked by game-state baselines and the render check (see README.md). The porting tools refuse to run without `PORTING=1`.
