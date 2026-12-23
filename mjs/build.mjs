@@ -12,7 +12,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const LAYOUT = process.argv.includes('--layout');   // the layout engine on: images in build/img-layout, disk build/doom128-layout.d64
 const MERGE = process.env.MERGE === '1';   // stackcode, sluts, lowcode, hicode are in the main image: no disk files for them
-const VARIANT = LAYOUT || MERGE || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';   // not the cc65 layout: separate images and disk
+const VARIANT = LAYOUT || MERGE || process.env.FIXDRAW === '1' || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';   // not the cc65 layout: separate images and disk
 const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, VARIANT ? 'build/doom128-layout.d64' : 'build/doom128.d64');
 const IMGDIR = VARIANT ? 'build/img-layout' : 'build/img';
 

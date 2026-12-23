@@ -20,10 +20,10 @@ const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
 // `natural layout` (or LAYOUT=1): the layout engine is on and the images go to build/img-layout, so the byte-identical build's build/img is left alone
 // BUILD OPTIONS read by `!ifopt` in the asm: MULTAB=static builds the quarter-square multiply tables at build time (default: the program makes them at run time)
 // MERGE=1: stackcode, sluts, lowcode and hicode are stored in the main image and copied to their run addresses at start-up (layout/merged.cfg), not loaded from the disk
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '0' };
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '0', FIXDRAW: process.env.FIXDRAW ?? '0' };   // FIXDRAW=1: the same-height cache fix in drawColumnTransparent (a bug of the original)
 const LAYOUT = process.argv.includes('layout') || process.env.LAYOUT === '1';
 // a VARIANT build (the layout engine, or any non-default build option) is not the cc65 build any more: its images go to build/img-layout and are not compared with the original
-const VARIANT = LAYOUT || process.argv.includes('variant') || BUILD_OPTS.MULTAB !== 'runtime' || BUILD_OPTS.MERGE === '1';
+const VARIANT = LAYOUT || process.argv.includes('variant') || BUILD_OPTS.MULTAB !== 'runtime' || BUILD_OPTS.MERGE === '1' || BUILD_OPTS.FIXDRAW === '1';
 const IMG = join(HERE, VARIANT ? 'build/img-layout' : 'build/img');
 const CFG = join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');

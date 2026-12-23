@@ -23,3 +23,13 @@ export const SCENARIOS = {
     return { name: 'levels', hits: 400 + 7 * 200 + 200, events, holds, checkpoints };
   })(),
 };
+
+// the glitched frame a user dumped from x128 (2026-12-23): level 1, sector 7, camera $0e70,$1bf0, angle $2e. Stand there and let several frames render; the view buffer
+// (bitmap, $2200, 512 bytes) is captured. Used by test-glitch.mjs.
+SCENARIOS.glitch = {
+  name: 'glitch', hits: 470, events: [...nav, { at: 400, poke: { cameraX: [0x70, 0x0e], cameraY: [0xf0, 0x1b], angle: 0x2e, _playerSector: 7, _curSector: 6 } }],
+  holds: [], checkpoints: [440, 460], extraMem: [[0x2200, 512]],
+};
+
+// level 1 walk with a full 64K memory capture every 10 frames: for colcheck (every drawColumn call must draw the rows its h asks for)
+SCENARIOS.colwalk = { ...SCENARIOS.level1, name: 'colwalk', checkpoints: Array.from({ length: 37 }, (_, i) => 420 + 10 * i), extraMem: [[0, 0x10000]] };

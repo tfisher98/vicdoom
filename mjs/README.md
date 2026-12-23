@@ -66,6 +66,17 @@ Result on the first run: 22 variables in 26 bytes, 321 instructions shortened, m
 - Any non-default option or `--layout` is a *variant*: images in `build/img-layout`, disk `build/doom128-layout.d64`, no byte comparison with the original. They combine
   (`MERGE=1 node mjs/test-all.mjs --layout` passes). Hand-edited modules start with `; HAND-EDITED` and are skipped by `translate-all.mjs` and `rtgen.mjs`.
 
+## A bug of the original, found from a dumped frame (FIXDRAW=1)
+
+A user dumped a glitched frame from an interactive x128 (binary monitor, `mjs/tools/binmon.mjs`; `bsave` of the 64K). `tools/vicshot.mjs` rendered the screen from the dump; `tools/emu.mjs`
+(a complete 6502 built from the assembler's opcode table) replayed `displayRenderFrame` from the dump's state and reproduced the picture exactly (`replay.mjs`, `tools/colcheck.mjs`).
+Cause, in the original cc65 build: `drawColumn`'s "same h as last time" shortcut (`_drawColumnSameY`) trusts `fullheight` to say that `height` and `texY` are still the previous column's, but
+`drawColumnTransparent` overwrites both (its first instruction is `sta height`) and leaves `fullheight` alone. After a frame that ends in transparent objects, the next frame's first wall columns
+whose h equals the last wall column's take the shortcut with the OBJECT's height (clamped to 32 for a large one): columns drawn at full clipped height.
+`FIXDRAW=1` (4 bytes, 5 cycles per transparent column) invalidates the cache at the transparent routine's entry. `node mjs/test-colcheck.mjs <d64> <imgDir>` plays level 1, captures the
+whole memory every 10 frames and replays each state: the default build draws a whole frame at the wrong height in 1 of 37 sampled frames, the fixed one in none
+(`FIXDRAW=1 node mjs/test-all.mjs` runs it). The fix changes one variable on purpose (`fullheight`), so the game-state test skips it for this variant.
+
 ## VICE rules
 
 `tools/vice.mjs` never lets more than `MAXVICE` (default 2, at most 3) emulators run at once: each launch takes a slot file in `mjs/build/tmp/vice-slots/`.

@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
-const LAYOUT = process.argv.includes('--layout'), VARIANT = LAYOUT || process.env.MERGE === '1' || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';
+const LAYOUT = process.argv.includes('--layout'), VARIANT = LAYOUT || process.env.MERGE === '1' || process.env.FIXDRAW === '1' || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';
 const REF = process.argv.slice(2).find(a => !a.startsWith('--')) || join(ROOT, 'doom128.d64');
 const NEW = join(HERE, VARIANT ? 'build/doom128-layout.d64' : 'build/doom128.d64'), IMG = join(HERE, VARIANT ? 'build/img-layout' : 'build/img');
 const haveRef = !VARIANT && existsSync(REF) && existsSync(join(ROOT, 'map.txt'));
@@ -33,5 +33,7 @@ step('title screen after 30M cycles', () => {
   return `${readFileSync(join(png, 'port-title.png')).length} bytes${haveRef ? ', identical to the original' : ''}`;
 });
 for (const s of ['level1', 'levels']) step(`game state, scenario ${s}`, () => node('test-state.mjs', ['check', NEW, IMG, s]).trim().split('\n').at(-1));
+// the same-height cache bug of the original (default build: fails by design, about 1 frame in 37 of the level 1 walk); the FIXDRAW=1 variant must pass
+if (process.env.FIXDRAW === '1') step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 console.log(fail ? `\n${fail} step(s) FAILED` : '\nALL PASS');
 process.exit(fail ? 1 : 0);

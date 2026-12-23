@@ -22,7 +22,9 @@ const layoutDep = () => {
   for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.reloc) s.add(v.name);
   return s;
 };
-const skipSet = () => new Set([...volatile(), ...(relaxed ? layoutDep() : [])]);
+// FIXDRAW=1 (the same-height cache fix) changes one variable on purpose: drawColumnTransparent now zeroes `fullheight`, which the original left holding the last wall column's height
+const fixDep = () => (process.env.FIXDRAW === '1' ? ['fullheight'] : []);
+const skipSet = () => new Set([...volatile(), ...(relaxed ? layoutDep() : []), ...fixDep()]);
 const log = m => console.log(m);
 if (cmd === 'record') {
   const r = await runScenario(d64, img, sc, { log });

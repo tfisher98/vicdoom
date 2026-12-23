@@ -42,6 +42,7 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
         const mems = []; for (const [a, b] of ranges) mems.push([a, await mon.mem(a, b - a)]);
         const snap = {};
         for (const x of vars) { const [base, bytes] = mems.find(([a, m]) => x.addr >= a && x.addr + x.size <= a + m.length) ?? []; if (bytes) snap[x.name] = bytes.slice(x.addr - base, x.addr - base + x.size); }
+        for (const [a, n] of sc.extraMem ?? []) snap[`mem_${a.toString(16)}`] = await mon.mem(a, n);     // raw memory ranges (e.g. the view buffer), keyed mem_<addr>
         out[h] = snap; log(`  checkpoint ${h}: ${Object.keys(snap).length} variables`);
       }
     }
