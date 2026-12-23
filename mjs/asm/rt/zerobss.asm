@@ -6,6 +6,9 @@
 
 !segment INIT
 zerobss:
+!ifopt MERGE=1
+	jsr copyimg	; the merged files (stackcode, sluts, lowcode, hicode) ride in the main image where the BSS and the multiply tables go: copy them out before either is touched
+!endif
 	lda #<__BSS_RUN__
 	sta ptr1
 	lda #>__BSS_RUN__

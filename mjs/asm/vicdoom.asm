@@ -1,3 +1,4 @@
+; HAND-EDITED: the four load_data_file calls of the files that MERGE=1 stores in the main image are !ifopt; translate-all.mjs does not regenerate this file
 ; vicdoom  (compiled from src/vicdoom.c by cc65 2.13.3 -O -Cl --add-source, the C comments put back by ccomments.mjs, translated by ca65tr.mjs)
 ; exports: _pickupNames _weaponNames _caLevelNames _playerSector _playeroldx _playeroldy _shells _bullets _weapons _weapon _armor _combatArmor _health _endLevel _level _clev _typeAtCenterOfView _itemAtCenterOfView _openDoors _doorOpenTime _numOpenDoors _eraseMessageAfter _frame _flashBorderTime _keyCardNames _godMode _damagePlayer _numItemsGot _getItemPercentage _acidBurn _updateAcid _openDoor _doEdgeSpecial _curSector _thatSector _nextSector _ni _v1x _v1y _v2x _v2y _ex _ey _px _py _height _edgeLen _edgeLen2 _dist _distanceToPush _edgeGlobalIndex _vertGlobalIndex _vert2GlobalIndex _dgz _dle _reversedEdge _totalCheckedEdges _push_out_from_edge _getPlayerX _getPlayerY _getCurSector _oldPlayerInFrontOfEdge _sectorsToCheck _numSectorsToCheck _sectorStack _sectorStackTop _wallsToCheck_Sector _wallsToCheck_Edge _wallsToCheck_Checked _numWallsToCheck _crossablesToCheck_Sector _crossablesToCheck_Edge _numCrossablesToCheck _push_out _explodingBarrelsObject _explodingBarrelsTime _addExplodingBarrel _updateBarrels _preparePickupMessage _checkSectorForPickups _checkForPickups _turnLeftSpeed _turnRightSpeed _reloadStage _setUpScreenForBitmap _setUpScreenForMenu _setUpScreenForGameplay _handleCheatCodes _caLevel _caMusic _damageBase _damageRand _reloadTimes _damageSounds _getDamage _updateWeapons _victoryScreen _main
 ; imports: sp sreg regsave regbank tmp1 ptr1 ptr2 _cputsxy _textcolor _bgcolor _bordercolor _generateMulTab _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8e24 _fastMultiply16x8e24 _sqrt24 _load_data_file _load_bank _install_nmi_handler _playMusic _readInput _getControlKeys _getNumKeys _load_full_text_screen _eraseMessage _meltScreen _clearScreen _setupBitmap _clearMenuArea _drawBorders _print3DigitNumToScreen _print2DigitNumToScreen _printCentered _colorFace _drawFace _updateFace _drawHudArmor _drawHudAmmo _drawHudHealth _displayRenderFrame _playSoundInitialize _playSound _stopMusic _getTickCount _setTickCount _resetMapTime _pauseMapTimer _playMapTimer _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType _setObjectSector _setObjectType _getNumVerts _getEdgeIndex _getOtherSector _getEdgeTexture _getNextEdge _resetDoorClosedAmounts _isDoorClosed _basicOpenDoor _basicCloseDoor _getVertexIndex _getVertexX _getVertexY _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _getFirstObjectInSector _getNextObjectInSector _getNumItems _resetSectorsVisited _setSectorVisited _isPickup _automap_resetEdges _automap _P_ApproxDistance _p_enemy_resetMap _p_enemy_startframe _p_enemy_think _allocMobj _p_enemy_damage _keyCardColor _resetKeyCard _addKeyCard _haveKeyCard _summaryScreen _runMenu _testFilled _setCameraAngle _P_Random _get_sin _get_cos _playerx _playery _playera _difficulty _playerOverlapsEdge
@@ -3276,10 +3277,14 @@ _main_L06A8:
 ; load_bank(0);
 	lda #$00
 	jsr _load_bank
+!ifopt MERGE=1
+; load_data_file("phicode"); -- merged into the main image (see layout/merged.cfg)
+!else
 ; load_data_file("phicode");
 	lda #<(vicdoom__L0001+326)
 	ldx #>(vicdoom__L0001+326)
 	jsr _load_data_file
+!endif
 ; POKE(0x01, 4); // VIC, CPU both use color bank 0, custom characters
 	lda #$04
 	sta $0001
@@ -3306,22 +3311,34 @@ _main_L06A8:
 	lda #<(vicdoom__L0001+370)
 	ldx #>(vicdoom__L0001+370)
 	jsr _load_data_file
+!ifopt MERGE=1
+; load_data_file("plowcode"); -- merged into the main image (see layout/merged.cfg)
+!else
 ; load_data_file("plowcode");
 	lda #<(vicdoom__L0001+378)
 	ldx #>(vicdoom__L0001+378)
 	jsr _load_data_file
+!endif
+!ifopt MERGE=1
+; load_data_file("pstackcode"); -- merged into the main image (see layout/merged.cfg)
+!else
 ; load_data_file("pstackcode");
 	lda #<(vicdoom__L0001+387)
 	ldx #>(vicdoom__L0001+387)
 	jsr _load_data_file
+!endif
 ; playSoundInitialize(); // takes over IRQ so now its our IRQ not kernal
 	jsr _playSoundInitialize
 ; generateMulTab();
 	jsr _generateMulTab
+!ifopt MERGE=1
+; load_data_file("psluts"); -- merged into the main image (see layout/merged.cfg)
+!else
 ; load_data_file("psluts");
 	lda #<(vicdoom__L0001+398)
 	ldx #>(vicdoom__L0001+398)
 	jsr _load_data_file
+!endif
 ; load_data_file("ptextures");
 	lda #<(vicdoom__L0001+405)
 	ldx #>(vicdoom__L0001+405)

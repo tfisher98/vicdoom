@@ -51,6 +51,21 @@ Result on the first run: 22 variables in 26 bytes, 321 instructions shortened, m
 `node mjs/test-all.mjs --layout` checks it by game state: every variable by name equal to the cc65 baseline except the layout-dependent ones (tables of addresses, scratch registers, self-modified startup code: `tests/layout-dependent.json`).
 `tools/classify.mjs` is the analysis it uses (FIXED / PAGE / ALIGN / MOVE per variable, what the cfg pins per segment).
 
+## Generators, options and merged files
+
+- **Generated math tables.** `mjs/generators/math.mjs`: `log2tab`, `exp2tab`, `sintab` (the LUTS segment) and the four quarter-square multiply tables are formulas, found by matching the original
+  hand-pasted bytes exactly (`node mjs/generators/check.mjs`, against `golden.json`: the original's `sluts` file and HILUTS read from x128 after its own run-time generation).
+  An asm module says `!gen <name>`; the module reader (`link.mjs`) expands it. `!ifopt NAME=value` / `!else` / `!endif` select code by build option.
+- **MULTAB=static** builds the multiply tables into HILUTS at build time and turns `_generateMulTab` into an `rts`: −68 bytes of image, but +938 bytes in the packed program (the tables
+  compress poorly), so the default stays run-time generation. Real HILUTS data forces the file builder to pad to its true address (`$9800`).
+- **MERGE=1** stores `stackcode`, `sluts`, `lowcode` and `hicode` in the main image (`layout/merged.cfg`: ld65-style `load = LOADIMG, run = <old address>`). They are assembled at their run
+  addresses; the file builder appends their bytes after HILUTS; a generated `copyimg` (`layout/loadcopy.mjs`, called first thing by `zerobss`) copies them to `$0100`, `$0f00`, `$1140`, `$ad00`
+  before the BSS is cleared or the multiply tables built (the images sit where those go). The disk loses four files and the four KERNAL loads at boot (28 files, 453 blocks free; the packed
+  program grows by 2,224 bytes). Levels, music, sounds and textures stay separate files. `exomizer` cannot do this itself: given several files it crunches one contiguous range, which would
+  decrunch zeros over the system pages between `$0100` and `$0f00`.
+- Any non-default option or `--layout` is a *variant*: images in `build/img-layout`, disk `build/doom128-layout.d64`, no byte comparison with the original. They combine
+  (`MERGE=1 node mjs/test-all.mjs --layout` passes). Hand-edited modules start with `; HAND-EDITED` and are skipped by `translate-all.mjs` and `rtgen.mjs`.
+
 ## VICE rules
 
 `tools/vice.mjs` never lets more than `MAXVICE` (default 2, at most 3) emulators run at once: each launch takes a slot file in `mjs/build/tmp/vice-slots/`.

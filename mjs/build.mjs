@@ -11,7 +11,8 @@ import { PRODUCTS, blobFile } from './blobs.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const LAYOUT = process.argv.includes('--layout');   // the layout engine on: images in build/img-layout, disk build/doom128-layout.d64
-const VARIANT = LAYOUT || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';   // not the cc65 layout: separate images and disk
+const MERGE = process.env.MERGE === '1';   // stackcode, sluts, lowcode, hicode are in the main image: no disk files for them
+const VARIANT = LAYOUT || MERGE || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';   // not the cc65 layout: separate images and disk
 const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, VARIANT ? 'build/doom128-layout.d64' : 'build/doom128.d64');
 const IMGDIR = VARIANT ? 'build/img-layout' : 'build/img';
 
@@ -34,8 +35,8 @@ const files = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}`, n === 1 ? withAddr(0xae00, img('e1m1')) : blob(`pe1m${n}`)]),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
   ['pintermus', blob('pintermus')], ['pvictormus', blob('pvictormus')],
-  ['psluts', withAddr(0x0f00, img('sluts'))], ['psounds', withAddr(0xba70, img('sounds'))], ['plowcode', withAddr(0x1140, img('lowcode'))],
-  ['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))],
+  ...(MERGE ? [] : [['psluts', withAddr(0x0f00, img('sluts'))]]), ['psounds', withAddr(0xba70, img('sounds'))], ...(MERGE ? [] : [['plowcode', withAddr(0x1140, img('lowcode'))]]),
+  ...(MERGE ? [] : [['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))]]),
   ['phelp.txt', text('help.txt')], ['pvictory1.txt', text('victory1.txt')], ['pvictory2.txt', text('victory2.txt')],
   ['pcredits.txt', text('credits.txt')], ['porder.txt', text('order.txt')],
 ];

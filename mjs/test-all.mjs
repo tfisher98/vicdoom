@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
-const LAYOUT = process.argv.includes('--layout'), VARIANT = LAYOUT || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';
+const LAYOUT = process.argv.includes('--layout'), VARIANT = LAYOUT || process.env.MERGE === '1' || process.argv.includes('--variant') || (process.env.MULTAB ?? 'runtime') !== 'runtime';
 const REF = process.argv.slice(2).find(a => !a.startsWith('--')) || join(ROOT, 'doom128.d64');
 const NEW = join(HERE, VARIANT ? 'build/doom128-layout.d64' : 'build/doom128.d64'), IMG = join(HERE, VARIANT ? 'build/img-layout' : 'build/img');
 const haveRef = !VARIANT && existsSync(REF) && existsSync(join(ROOT, 'map.txt'));
