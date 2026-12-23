@@ -312,7 +312,7 @@ _allocMobj_L007C:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _allocMobj_args
 ; for (i = 0; i != MAX_MOBJ; ++i)
 	lda #$00
 	sta _allocMobj_L0070
@@ -328,7 +328,7 @@ _allocMobj_L0071:
 ; ++numEnemies;
 	inc _numEnemies
 ; setObjForMobj(o, i);
-	lda (sp,x)
+	lda _allocMobj_args
 	jsr pusha
 	lda _allocMobj_L0070
 	jsr _setObjForMobj
@@ -351,8 +351,7 @@ _allocMobj_L0071:
 	lda #$00
 	jsr _setMobjMovecount
 ; ot = getObjectType(o);
-	ldy #$00
-	lda (sp),y
+	lda _allocMobj_args
 	jsr _getObjectType
 	sta _allocMobj_L007C
 ; setMobjInfoType(ot);
@@ -371,7 +370,7 @@ _allocMobj_L0071:
 ; return i;
 	ldx #$00
 	lda _allocMobj_L0070
-	jmp incsp1
+	rts
 ; for (i = 0; i != MAX_MOBJ; ++i)
 _allocMobj_L0073:
 	inc _allocMobj_L0070
@@ -381,7 +380,7 @@ _allocMobj_L0072:
 	ldx #$00
 	lda #$FF
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -401,10 +400,9 @@ _p_enemy_add_thinker_L00C4:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _p_enemy_add_thinker_args
 ; char i = mobjForObj(o);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_add_thinker_args
 	jsr _mobjForObj
 	sta _p_enemy_add_thinker_L00C4
 ; setMobjIndex(i);
@@ -413,7 +411,7 @@ _p_enemy_add_thinker_L00C4:
 	lda #$02
 	jsr _testMobjFlags
 	tax
-	jne incsp1
+	jne _p_enemy_add_thinker_ret
 ; addMobjFlags(MF_THOUGHTTHISFRAME);
 	lda #$02
 	jsr _addMobjFlags
@@ -424,8 +422,10 @@ _p_enemy_add_thinker_L00C4:
 ; ++thinkercap;    
 	inc _thinkercap
 ; }
-	jmp incsp1
+	rts
 
+_p_enemy_add_thinker_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -444,10 +444,9 @@ _p_enemy_wasseenthisframe_L00D4:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _p_enemy_wasseenthisframe_args
 ; char i = mobjForObj(o);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_wasseenthisframe_args
 	jsr _mobjForObj
 	sta _p_enemy_wasseenthisframe_L00D4
 ; setMobjIndex(i);
@@ -459,7 +458,7 @@ _p_enemy_wasseenthisframe_L00D4:
 	lda #$00
 	jsr _setMobjTimeout
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -479,18 +478,16 @@ _p_enemy_damage_L00EA:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _p_enemy_damage_args
 ; char ot = getObjectType(o);
-	ldy #$01
-	lda (sp),y
+	lda _p_enemy_damage_args+1
 	jsr _getObjectType
 	sta _p_enemy_damage_L00EA
 ; if (ot < 5)
 	cmp #$05
-	jcs incsp2
+	jcs _p_enemy_damage_ret
 ; actorIndex = mobjForObj(o);
-	ldy #$01
-	lda (sp),y
+	lda _p_enemy_damage_args+1
 	jsr _mobjForObj
 	sta _actorIndex
 ; setMobjIndex(actorIndex);
@@ -499,12 +496,13 @@ _p_enemy_damage_L00EA:
 	lda _p_enemy_damage_L00EA
 	jsr _setMobjCurrentType
 ; P_DamageMobj(damage);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_damage_args
 	jsr _P_DamageMobj
 ; }
-	jmp incsp2
+	rts
 
+_p_enemy_damage_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -525,10 +523,9 @@ _p_enemy_get_texture_L00E1:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _p_enemy_get_texture_args
 ; char i = mobjForObj(o);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_get_texture_args
 	jsr _mobjForObj
 	sta _p_enemy_get_texture_L00DE
 ; setMobjIndex(i);
@@ -541,7 +538,7 @@ _p_enemy_get_texture_L00E1:
 	ldx #$00
 	lda _state_texture,y
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -1103,7 +1100,8 @@ _A_Fly_L039C:
 _A_Fly_L03A0:
 	lda _missile_momx
 	ldx _missile_momx+1
-	jsr pushax
+	sta _P_TryMove_args+2
+	stx _P_TryMove_args+3
 	lda _missile_momy
 	ldx _missile_momy+1
 	jsr _P_TryMove
@@ -1240,7 +1238,7 @@ _P_DamageMobj:	; .proc _P_DamageMobj
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _P_DamageMobj_args
 ; if (mobjHealth() > 0)
 	jsr _mobjHealth
 	sec
@@ -1248,12 +1246,11 @@ _P_DamageMobj:	; .proc _P_DamageMobj
 	bvs _P_DamageMobj_L015B
 	eor #$80
 _P_DamageMobj_L015B:
-	jpl incsp1
+	jpl _P_DamageMobj_ret
 ; setMobjHealth(mobjHealth() - damage);
 	jsr _mobjHealth
 	sec
-	ldy #$00
-	sbc (sp),y
+	sbc _P_DamageMobj_args
 	pha
 	txa
 	sbc #$00
@@ -1280,7 +1277,7 @@ _P_DamageMobj_L0160:
 ; ++numKills;
 	inc _numKills
 ; else
-	jmp incsp1
+	rts
 ; addMobjFlags(MF_JUSTATTACKED);
 _P_DamageMobj_L015E:
 	lda #$01
@@ -1288,18 +1285,20 @@ _P_DamageMobj_L015E:
 ;; maybe flinch, depending on threshold
 ; if (damage > getMobjPainChance())
 	ldx #$00
-	lda (sp,x)
+	lda _P_DamageMobj_args
 	jsr pusha0
 	jsr _getMobjPainChance
 	jsr tosicmp
-	jcc incsp1
-	jeq incsp1
+	jcc _P_DamageMobj_ret
+	jeq _P_DamageMobj_ret
 ; P_SetMobjState(getMobjPainState());
 	jsr _getMobjPainState
 	jsr _setMobjStateIndex
 ; }
-	jmp incsp1
+	rts
 
+_P_DamageMobj_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1320,17 +1319,15 @@ _p_enemy_single_think_L00FA:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _p_enemy_single_think_args
 ; actorIndex = mobjIndex;
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_single_think_args
 	sta _actorIndex
 ; objIndex = objForMobj(actorIndex);
 	jsr _objForMobj
 	sta _objIndex
 ; setMobjIndex(mobjIndex);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_single_think_args
 	jsr _setMobjIndex
 ; ot = mobjInfoType();
 	jsr _mobjInfoType
@@ -1378,8 +1375,7 @@ _p_enemy_single_think_L0112:
 	lda #$7D
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(mobjIndex, 0x0400 + 40*4 +5);
-	ldy #$00
-	lda (sp),y
+	lda _p_enemy_single_think_args
 	jsr pusha
 	ldx #$04
 	lda #$A5
@@ -1426,7 +1422,7 @@ _p_enemy_single_think_L03C3:
 	jsr ldaxi
 	jsr callax
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -1499,13 +1495,13 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _P_RadiusAttack_args
 ;; attempt to damage the player
 ; if (distanceFromPlayer < radius)
 	lda _distanceFromPlayer
 	ldy #$00
-	cmp (sp),y
-	jcs incsp1
+	cmp _P_RadiusAttack_args
+	jcs _P_RadiusAttack_ret
 ; playSound(SOUND_OOF);
 	lda #$05
 	jsr _playSound
@@ -1517,8 +1513,10 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 	jsr tosadda0
 	jsr _damagePlayer
 ; }
-	jmp incsp1
+	rts
 
+_P_RadiusAttack_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1695,7 +1693,8 @@ _try_move_L01B6:
 ;; returns sector that would result from moving active object by move trydx,trydy
 ;; result is -1 if movment would cross an impassable wall
 ; {
-	jsr pushax
+	sta _try_move_args
+	stx _try_move_args+1
 ; char curSector = getObjectSector(objIndex);
 	lda _objIndex
 	jsr _getObjectSector
@@ -1711,8 +1710,8 @@ _try_move_L01B6:
 	jsr _getObjectX
 	sta ptr1
 	stx ptr1+1
-	ldy #$03
-	jsr ldaxysp
+	ldx _try_move_args+3
+	lda _try_move_args+2
 	clc
 	adc ptr1
 	sta _try_move_L01B3
@@ -1724,7 +1723,9 @@ _try_move_L01B6:
 	jsr _getObjectY
 	sta ptr1
 	stx ptr1+1
-	jsr ldax0sp
+	ldx _try_move_args+1
+	lda _try_move_args
+	ldy #$00
 	clc
 	adc ptr1
 	sta _try_move_L01B6
@@ -1808,8 +1809,8 @@ _try_move_L01E0:
 ; fastMultiplySetup16x8(ey);
 	jsr _fastMultiplySetup16x8
 ; dot = fastMultiply16x8(trydx);
-	ldy #$03
-	jsr ldaxysp
+	ldx _try_move_args+3
+	lda _try_move_args+2
 	jsr _fastMultiply16x8
 	sta _try_move_L01A3
 	stx _try_move_L01A3+1
@@ -1817,7 +1818,8 @@ _try_move_L01E0:
 	lda _try_move_L019F
 	jsr _fastMultiplySetup16x8
 ; dot -= fastMultiply16x8(trydy);
-	jsr ldax0sp
+	ldx _try_move_args+1
+	lda _try_move_args
 	jsr _fastMultiply16x8
 	eor #$FF
 	sec
@@ -1982,12 +1984,12 @@ _try_move_L022B:
 ; return thatSector;
 	ldx #$00
 	lda _try_move_L0198
-	jmp incsp4
+	rts
 ; return curSector;
 _try_move_L0229:
 	ldx #$00
 	lda _try_move_L01AB
-	jmp incsp4
+	rts
 ; if (distance > -edgeLen && distance < edgeLen2 + edgeLen)
 _try_move_L0225:
 	lda _try_move_L01A7
@@ -2023,7 +2025,7 @@ _try_move_L01BB:
 _try_move_L01BA:
 	lda _try_move_L01AE
 ; }
-	jmp incsp4
+	rts
 
 			; .endproc
 
@@ -2043,13 +2045,17 @@ _P_TryMove_L0236:
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _P_TryMove_args
+	stx _P_TryMove_args+1
 ;; check the move is valid
 ; char nextSector = try_move(trydx, trydy);
 	ldy #$05
-	jsr pushwysp
-	ldy #$03
-	jsr ldaxysp
+	ldx _P_TryMove_args+3
+	lda _P_TryMove_args+2
+	sta _try_move_args+2
+	stx _try_move_args+3
+	ldx _P_TryMove_args+1
+	lda _P_TryMove_args
 	jsr _try_move
 	sta _P_TryMove_L0236
 ; if (nextSector != 0xff)
@@ -2062,8 +2068,8 @@ _P_TryMove_L0236:
 	jsr _getObjectX
 	sta ptr1
 	stx ptr1+1
-	ldy #$04
-	jsr ldaxysp
+	ldx _P_TryMove_args+3
+	lda _P_TryMove_args+2
 	clc
 	adc ptr1
 	pha
@@ -2079,8 +2085,8 @@ _P_TryMove_L0236:
 	jsr _getObjectY
 	sta ptr1
 	stx ptr1+1
-	ldy #$02
-	jsr ldaxysp
+	ldx _P_TryMove_args+1
+	lda _P_TryMove_args
 	clc
 	adc ptr1
 	pha
@@ -2107,13 +2113,13 @@ _P_TryMove_L03C7:
 _P_TryMove_L0244:
 	ldx #$00
 	lda #$01
-	jmp incsp4
+	rts
 ; return false;
 _P_TryMove_L023A:
 	ldx #$00
 	txa
 ; }
-	jmp incsp4
+	rts
 
 			; .endproc
 
@@ -2194,7 +2200,8 @@ _P_Move_L0276:
 ; return P_TryMove(trydx, trydy);
 	lda _P_Move_L025F
 	ldx _P_Move_L025F+1
-	jsr pushax
+	sta _P_TryMove_args+2
+	stx _P_TryMove_args+3
 	lda _P_Move_L0260
 	ldx _P_Move_L0260+1
 	jmp _P_TryMove
@@ -2447,3 +2454,54 @@ _P_NewChaseDir_L02E8:
 			; .endproc
 
 
+
+
+!segment BSS
+; _allocMobj: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_allocMobj_args:
+	!fill 1, $00
+
+!segment BSS
+; _p_enemy_add_thinker: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_p_enemy_add_thinker_args:
+	!fill 1, $00
+
+!segment BSS
+; _p_enemy_wasseenthisframe: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_p_enemy_wasseenthisframe_args:
+	!fill 1, $00
+
+!segment BSS
+; _p_enemy_damage: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_p_enemy_damage_args:
+	!fill 2, $00
+
+!segment BSS
+; _p_enemy_get_texture: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_p_enemy_get_texture_args:
+	!fill 1, $00
+
+!segment BSS
+; _P_DamageMobj: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_P_DamageMobj_args:
+	!fill 1, $00
+
+!segment BSS
+; _p_enemy_single_think: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_p_enemy_single_think_args:
+	!fill 1, $00
+
+!segment BSS
+; _P_RadiusAttack: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_P_RadiusAttack_args:
+	!fill 1, $00
+
+!segment BSS
+; _try_move: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_try_move_args:
+	!fill 4, $00
+
+!segment BSS
+; _P_TryMove: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_P_TryMove_args:
+	!fill 4, $00

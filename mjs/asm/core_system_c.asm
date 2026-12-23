@@ -15,15 +15,18 @@ _load_data_file:	; .proc _load_data_file
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _load_data_file_args
+	stx _load_data_file_args+1
 ; load_file(fname, strlen(fname));
-	jsr pushw0sp
-	ldy #$03
-	jsr ldaxysp
+	ldx _load_data_file_args+1
+	lda _load_data_file_args
+	jsr pushax
+	ldx _load_data_file_args+1
+	lda _load_data_file_args
 	jsr _strlen
 	jsr _load_file
 ; }
-	jmp incsp2
+	rts
 
 			; .endproc
 
@@ -38,17 +41,30 @@ _playMusic:	; .proc _playMusic
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _playMusic_args
+	stx _playMusic_args+1
 ; stopMusic();
 	jsr _stopMusic
 ; load_data_file(name);
-	jsr ldax0sp
+	ldx _playMusic_args+1
+	lda _playMusic_args
 	jsr _load_data_file
 ; startMusic();
 	jsr _startMusic
 ; }
-	jmp incsp2
+	rts
 
 			; .endproc
 
 
+
+
+!segment BSS
+; _load_data_file: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_load_data_file_args:
+	!fill 2, $00
+
+!segment BSS
+; _playMusic: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_playMusic_args:
+	!fill 2, $00

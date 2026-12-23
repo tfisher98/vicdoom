@@ -142,7 +142,7 @@ function buildFiles(res, cfg, todo) {
 // first: a child run of this script with LINK_BASE=1, then classify.mjs.
 let layout = null;
 if (LAYOUT) {
-  const env = { ...process.env, LINK_BASE: '1' };
+  const env = { ...process.env, LINK_BASE: '1', ASM_ALLOW_OVERLAP: '1' };
   execFileSync(process.execPath, [join(HERE, 'link.mjs')], { env, stdio: 'pipe' });
   execFileSync(process.execPath, [join(HERE, 'tools/classify.mjs')], { env, stdio: 'pipe' });
   layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp: JSON.parse(readFileSync(join(HERE, 'layout/zp.json'), 'utf8')), opts: {} };

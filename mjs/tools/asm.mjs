@@ -201,7 +201,8 @@ export function assemble(input, opts = {}) {
   let lo = 0x10000, hi = 0, passes = 0, chunks = [];
   const put = (a, v, src) => {
     if (a < 0 || a > 0xffff) throw new Error(`${src}: address $${a.toString(16)} outside 64K`);
-    if (wrote[a]) throw new Error(`${src}: OVERLAPPING OUTPUT at $${a.toString(16)}`);
+    if (wrote[a]) { if (process.env.ASM_ALLOW_OVERLAP === "1") return;   // the layout engine's analysis link (LINK_BASE) may overflow: only its labels are used
+      throw new Error(`${src}: OVERLAPPING OUTPUT at $${a.toString(16)}`); }
     mem[a] = v & 255; wrote[a] = 1; if (a < lo) lo = a; if (a >= hi) hi = a + 1;
   };
 

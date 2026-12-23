@@ -276,21 +276,21 @@ _damagePlayer_L003D:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _damagePlayer_args
 ; if (!godMode)
 	lda _godMode
-	jne incsp1
+	jne _damagePlayer_ret
 ; if (difficulty == 0)
 	lda _difficulty
 	bne _damagePlayer_L0032
 ;; approximation for /3
 ; damage = damage/4 + damage/16;
 	tay
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 	lsr a
 	sta ptr1
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 	lsr a
 	lsr a
@@ -306,10 +306,10 @@ _damagePlayer_L0032:
 	bne _damagePlayer_L0037
 ; damage = damage/2;
 	ldy #$00
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 _damagePlayer_L06F9:
-	sta (sp),y
+	sta _damagePlayer_args,y
 ; if (armor > 0)
 _damagePlayer_L0037:
 	lda _armor
@@ -322,8 +322,7 @@ _damagePlayer_L0037:
 	cmp #$01
 	bne _damagePlayer_L003F
 ; armorDamage = damage/2;
-	ldy #$00
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 ; else
 	jmp _damagePlayer_L06F8
@@ -331,11 +330,11 @@ _damagePlayer_L0037:
 ; armorDamage = damage/4 + damage/16;
 _damagePlayer_L003F:
 	ldy #$00
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 	lsr a
 	sta ptr1
-	lda (sp),y
+	lda _damagePlayer_args
 	lsr a
 	lsr a
 	lsr a
@@ -345,10 +344,10 @@ _damagePlayer_L003F:
 _damagePlayer_L06F8:
 	sta _damagePlayer_L003D
 ; damage = damage - armorDamage;
-	lda (sp),y
+	lda _damagePlayer_args,y
 	sec
 	sbc _damagePlayer_L003D
-	sta (sp),y
+	sta _damagePlayer_args,y
 ; armor -= armorDamage;
 	lda _damagePlayer_L003D
 	eor #$FF
@@ -369,7 +368,7 @@ _damagePlayer_L004A:
 ; health -= damage;
 _damagePlayer_L003B:
 	ldy #$00
-	lda (sp),y
+	lda _damagePlayer_args
 	eor #$FF
 	sec
 	adc _health
@@ -390,8 +389,10 @@ _damagePlayer_L0054:
 	lda #$02
 	jsr _bordercolor
 ; }
-	jmp incsp1
+	rts
 
+_damagePlayer_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -525,13 +526,12 @@ _openDoor_L008E:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _openDoor_args
 ; if (isDoorClosed(edgeGlobalIndex))
-	ldy #$00
-	lda (sp),y
+	lda _openDoor_args
 	jsr _isDoorClosed
 	tax
-	jeq incsp1
+	jeq _openDoor_ret
 ; for (i = 0; i != 4; ++i)
 	lda #$00
 	sta _openDoor_L008E
@@ -554,7 +554,7 @@ _openDoor_L00A0:
 	sta ptr1
 	stx ptr1+1
 	ldy #$00
-	lda (sp),y
+	lda _openDoor_args
 	sta (ptr1),y
 ; doorOpenTime[i] = 30;
 	ldy _openDoor_L008E
@@ -568,15 +568,16 @@ _openDoor_L0094:
 	jmp _openDoor_L0092
 ; basicOpenDoor(edgeGlobalIndex);
 _openDoor_L0093:
-	ldy #$00
-	lda (sp),y
+	lda _openDoor_args
 	jsr _basicOpenDoor
 ; playSound(SOUND_DOROPN);
 	lda #$02
 	jsr _playSound
 ; }
-	jmp incsp1
+	rts
 
+_openDoor_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -599,10 +600,9 @@ _doEdgeSpecial_L00B3:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _doEdgeSpecial_args
 ; char textureIndex = getEdgeTexture(edgeGlobalIndex);
-	ldy #$00
-	lda (sp),y
+	lda _doEdgeSpecial_args
 	jsr _getEdgeTexture
 	sta _doEdgeSpecial_L00AB
 ; char type = textureIndex & EDGE_TYPE_MASK;
@@ -610,7 +610,7 @@ _doEdgeSpecial_L00B3:
 	sta _doEdgeSpecial_L00AE
 ; if (type == EDGE_TYPE_SWITCH)
 	cmp #$C0
-	jne incsp1
+	jne _doEdgeSpecial_ret
 ; char prop = (textureIndex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
 	lda _doEdgeSpecial_L00AB
 	and #$38
@@ -628,56 +628,54 @@ _doEdgeSpecial_L00B3:
 	lda #$01
 	sta _endLevel
 ; else if (prop == SWITCH_TYPE_OPENDOOR)
-	jmp incsp1
+	rts
 _doEdgeSpecial_L00B6:
 	lda _doEdgeSpecial_L00B3
 	cmp #$01
 	bne _doEdgeSpecial_L00BD
 ;; arranged so that the door to open is the next edge in the global list
 ; openDoor(edgeGlobalIndex + 1);
-	ldy #$00
-	lda (sp),y
+	lda _doEdgeSpecial_args
 	clc
 	adc #$01
 	jsr _openDoor
 ; else if (prop == SWITCH_TYPE_OPENDOORP)
-	jmp incsp1
+	rts
 _doEdgeSpecial_L00BD:
 	lda _doEdgeSpecial_L00B3
 	cmp #$03
 	bne _doEdgeSpecial_L00C2
 ; openDoor(edgeGlobalIndex - 1);
-	ldy #$00
-	lda (sp),y
+	lda _doEdgeSpecial_args
 	sec
 	sbc #$01
 	jsr _openDoor
 ; else if (prop == SWITCH_TYPE_REMOVEDOOR)
-	jmp incsp1
+	rts
 _doEdgeSpecial_L00C2:
 	lda _doEdgeSpecial_L00B3
 	cmp #$02
-	jne incsp1
+	jne _doEdgeSpecial_ret
 ; ++edgeGlobalIndex;
-	ldy #$00
 	clc
 	lda #$01
-	adc (sp),y
-	sta (sp),y
+	adc _doEdgeSpecial_args
+	sta _doEdgeSpecial_args
 ; if (isDoorClosed(edgeGlobalIndex))
 	jsr _isDoorClosed
 	tax
-	jeq incsp1
+	jeq _doEdgeSpecial_ret
 ; playSound(SOUND_DOROPN);
 	lda #$02
 	jsr _playSound
 ; basicOpenDoor(edgeGlobalIndex);
-	ldy #$00
-	lda (sp),y
+	lda _doEdgeSpecial_args
 	jsr _basicOpenDoor
 ; }
-	jmp incsp1
+	rts
 
+_doEdgeSpecial_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -706,21 +704,19 @@ _push_out_from_edge_L0185:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _push_out_from_edge_args
 ; ++totalCheckedEdges;
 	inc _totalCheckedEdges
 ; ni = getNextEdge(curSector, i);
 	lda _curSector
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _push_out_from_edge_args
 	jsr _getNextEdge
 	sta _ni
 ; vertGlobalIndex = getVertexIndex(curSector, i);
 	lda _curSector
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _push_out_from_edge_args
 	jsr _getVertexIndex
 	sta _vertGlobalIndex
 ; vert2GlobalIndex = getVertexIndex(curSector, ni);
@@ -831,8 +827,7 @@ _push_out_from_edge_L00FE:
 ; edgeGlobalIndex = getEdgeIndex(curSector, i);
 	lda _curSector
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _push_out_from_edge_args
 	jsr _getEdgeIndex
 	sta _edgeGlobalIndex
 ;; get edge len^2 (16.0)
@@ -1106,7 +1101,7 @@ _push_out_from_edge_L0134:
 _push_out_from_edge_L0155:
 	ldx #$00
 	lda #$02
-	jmp incsp1
+	rts
 ;; try just pushing out
 ;; distanceToPush = OUTERCOLLISIONRADIUS*edgeLen - height;
 ;; distanceToPush is X.8
@@ -1236,7 +1231,7 @@ _push_out_from_edge_L016C:
 ; return kPOR_Wall;
 	ldx #$00
 	lda #$01
-	jmp incsp1
+	rts
 ; char checkVert = 0;
 _push_out_from_edge_L0149:
 	sta _push_out_from_edge_L0179
@@ -1508,13 +1503,13 @@ _push_out_from_edge_L0188:
 ; return kPOR_Wall;
 	ldx #$00
 	lda #$01
-	jmp incsp1
+	rts
 ; return kPOR_Nada;
 _push_out_from_edge_L019C:
 	ldx #$00
 	txa
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -1596,15 +1591,13 @@ _oldPlayerInFrontOfEdge_L01B4:
 ; ni = getNextEdge(curSector, i);
 	lda _curSector
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _oldPlayerInFrontOfEdge_args
 	jsr _getNextEdge
 	sta _ni
 ; vertGlobalIndex = getVertexIndex(curSector, i);
 	lda _curSector
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _oldPlayerInFrontOfEdge_args
 	jsr _getVertexIndex
 	sta _vertGlobalIndex
 ; vert2GlobalIndex = getVertexIndex(curSector, ni);
@@ -1711,7 +1704,7 @@ _oldPlayerInFrontOfEdge_L0702:
 	tax
 	rol a
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -1891,7 +1884,7 @@ _push_out_L0225:
 	beq _push_out_L0217
 ; if (oldPlayerInFrontOfEdge(i))
 	lda _push_out_L01EF
-	jsr pusha
+	sta _oldPlayerInFrontOfEdge_args
 	jsr _oldPlayerInFrontOfEdge
 	tax
 	beq _push_out_L0217
@@ -2058,10 +2051,9 @@ _addExplodingBarrel_L02BC:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _addExplodingBarrel_args
 ; setObjectType(o, kOT_ExplodingBarrel);
-	ldy #$00
-	lda (sp),y
+	lda _addExplodingBarrel_args
 	jsr pusha
 	lda #$1A
 	jsr _setObjectType
@@ -2094,7 +2086,7 @@ _addExplodingBarrel_L02CB:
 _addExplodingBarrel_L02CE:
 	sta ptr1
 	stx ptr1+1
-	lda (sp),y
+	lda _addExplodingBarrel_args
 	sta (ptr1),y
 ; explodingBarrelsTime[i] = 3;
 	ldy _addExplodingBarrel_L02BC
@@ -2111,7 +2103,7 @@ _addExplodingBarrel_L02C1:
 	lda #$0C
 	jsr _playSound
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -2255,7 +2247,7 @@ _updateBarrels_L0306:
 ; p_enemy_damage(k, 30);
 _updateBarrels_L0316:
 	lda _updateBarrels_L02DA
-	jsr pusha
+	sta _p_enemy_damage_args+1
 	lda #$1E
 	jsr _p_enemy_damage
 ; for (k = 0; k < getNumObjects(); ++k)
@@ -2378,15 +2370,14 @@ _checkSectorForPickups_L0380:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _checkSectorForPickups_args
 ; for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
-	ldy #$00
-	lda (sp),y
+	lda _checkSectorForPickups_args
 	jsr _getFirstObjectInSector
 _checkSectorForPickups_L0707:
 	sta _checkSectorForPickups_L0343
 	cmp #$FF
-	jeq incsp1
+	jeq _checkSectorForPickups_ret
 ; objectType = getObjectType(o);
 	lda _checkSectorForPickups_L0343
 	jsr _getObjectType
@@ -2650,7 +2641,8 @@ _checkSectorForPickups_L0384:
 ; printCentered("you got the", 14);
 	lda #<(vicdoom__L0001+303)
 	ldx #>(vicdoom__L0001+303)
-	jsr pushax
+	sta _printCentered_args+1
+	stx _printCentered_args+2
 	lda #$0E
 	jsr _printCentered
 ; printCentered(pickupNames[pickupType - kOT_GreenArmor], 15);
@@ -2665,12 +2657,20 @@ _checkSectorForPickups_L0384:
 	adc #>(_pickupNames)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _printCentered_args+2
+	tax
+	dey
+	lda (ptr1),y
+	sta _printCentered_args+1
 	lda #$0F
 	jsr _printCentered
 ; if (remove)
 	lda _checkSectorForPickups_L0367
-	jeq incsp1
+	jeq _checkSectorForPickups_ret
 ; setObjectSector(o, -1);
 	lda _checkSectorForPickups_L0343
 	jsr pusha
@@ -2679,13 +2679,15 @@ _checkSectorForPickups_L0384:
 ; ++numItemsGot;
 	inc _numItemsGot
 ; break;
-	jmp incsp1
+	rts
 ; for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
 _checkSectorForPickups_L034A:
 	lda _checkSectorForPickups_L0343
 	jsr _getNextObjectInSector
 	jmp _checkSectorForPickups_L0707
 
+_checkSectorForPickups_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -2825,7 +2827,15 @@ _setUpScreenForGameplay_L070B:
 	adc #>(_caLevelNames)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _printCentered_args+2
+	tax
+	dey
+	lda (ptr1),y
+	sta _printCentered_args+1
 	lda #$12
 	jsr _printCentered
 ; playMapTimer();
@@ -2928,7 +2938,7 @@ _updateWeapons_L04E4:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _updateWeapons_args
 ; if (reloadStage != 0)
 	lda _reloadStage
 	beq _updateWeapons_L0482
@@ -2944,7 +2954,7 @@ _updateWeapons_L04E4:
 ; if (!(keys & KEY_FIRE))
 _updateWeapons_L0482:
 	ldy #$00
-	lda (sp),y
+	lda _updateWeapons_args
 	and #$40
 	bne _updateWeapons_L0486
 ; if (weapon == 1)
@@ -3060,7 +3070,7 @@ _updateWeapons_L04C0:
 ; p_enemy_damage(itemAtCenterOfView, damage);
 _updateWeapons_L04C9:
 	lda _itemAtCenterOfView
-	jsr pusha
+	sta _p_enemy_damage_args+1
 	lda _updateWeapons_L0490
 	jsr _p_enemy_damage
 ; else if (typeAtCenterOfView == TYPE_DOOR)
@@ -3091,7 +3101,7 @@ _updateWeapons_L04DC:
 	sta _updateWeapons_L04E0
 ; if (numkeys)
 	lda _updateWeapons_L04E0
-	jeq incsp1
+	jeq _updateWeapons_ret
 ; char w = weapon;
 	lda _weapon
 	sta _updateWeapons_L04E4
@@ -3132,10 +3142,10 @@ _updateWeapons_L0710:
 _updateWeapons_L04F6:
 	lda _weapon
 	cmp _updateWeapons_L04E4
-	jeq incsp1
+	jeq _updateWeapons_ret
 	ldy _updateWeapons_L04E4
 	lda _weapons,y
-	jeq incsp1
+	jeq _updateWeapons_ret
 ; preparePickupMessage();
 	jsr _preparePickupMessage
 ; if (w == 3)
@@ -3160,7 +3170,15 @@ _updateWeapons_L0711:
 	adc #>(_weaponNames)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _printCentered_args+2
+	tax
+	dey
+	lda (ptr1),y
+	sta _printCentered_args+1
 	lda #$0E
 	jsr _printCentered
 ; weapon = w;
@@ -3169,8 +3187,10 @@ _updateWeapons_L0711:
 ; drawHudAmmo();
 	jsr _drawHudAmmo
 ; }
-	jmp incsp1
+	rts
 
+_updateWeapons_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -3405,7 +3425,8 @@ _main_L0573:
 ; printCentered("entering", 8);
 	lda #<(vicdoom__L0001+424)
 	ldx #>(vicdoom__L0001+424)
-	jsr pushax
+	sta _printCentered_args+1
+	stx _printCentered_args+2
 	lda #$08
 	jsr _printCentered
 ; textcolor(1);
@@ -3425,7 +3446,15 @@ _main_L0718:
 	adc #>(_caLevelNames)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _printCentered_args+2
+	tax
+	dey
+	lda (ptr1),y
+	sta _printCentered_args+1
 	lda #$0A
 	jsr _printCentered
 ; load_data_file(caLevel);
@@ -4109,3 +4138,44 @@ _main_L06D3:
 			; .endproc
 
 
+
+
+!segment BSS
+; _damagePlayer: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_damagePlayer_args:
+	!fill 1, $00
+
+!segment BSS
+; _openDoor: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_openDoor_args:
+	!fill 1, $00
+
+!segment BSS
+; _doEdgeSpecial: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_doEdgeSpecial_args:
+	!fill 1, $00
+
+!segment BSS
+; _push_out_from_edge: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_push_out_from_edge_args:
+	!fill 1, $00
+
+!segment BSS
+; _oldPlayerInFrontOfEdge: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_oldPlayerInFrontOfEdge_args:
+	!fill 1, $00
+
+!segment BSS
+; _addExplodingBarrel: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_addExplodingBarrel_args:
+	!fill 1, $00
+
+!segment BSS
+; _checkSectorForPickups: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_checkSectorForPickups_args:
+	!fill 1, $00
+
+!segment BSS
+; _updateWeapons: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_updateWeapons_args:
+	!fill 1, $00

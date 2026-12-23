@@ -43,13 +43,15 @@ _load_full_text_screen_L005D:
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _load_full_text_screen_args
+	stx _load_full_text_screen_args+1
 ;; POKE(0x900f,8); //black border
 ; clear_keyboard_buffer();
 	jsr _clear_keyboard_buffer
 ;; read in the text, then type it out
 ; load_data_file(fname);
-	jsr ldax0sp
+	ldx _load_full_text_screen_args+1
+	lda _load_full_text_screen_args
 	jsr _load_data_file
 ;; clear screen
 ; clearScreen();
@@ -291,7 +293,7 @@ _load_full_text_screen_L0079:
 _load_full_text_screen_L007A:
 	jsr _clearScreen
 ; }
-	jmp incsp2
+	rts
 
 			; .endproc
 
@@ -311,10 +313,10 @@ _printCentered_L0004:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _printCentered_args
 ; char len = strlen(str);
-	ldy #$02
-	jsr ldaxysp
+	ldx _printCentered_args+2
+	lda _printCentered_args+1
 	jsr _strlen
 	sta _printCentered_L0004
 ; cputsxy(20 - len/2, y, str);
@@ -324,14 +326,13 @@ _printCentered_L0004:
 	lsr a
 	jsr tossuba0
 	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _printCentered_args
 	jsr pusha
-	ldy #$04
-	jsr ldaxysp
+	ldx _printCentered_args+2
+	lda _printCentered_args+1
 	jsr _cputsxy
 ; }
-	jmp incsp3
+	rts
 
 			; .endproc
 
@@ -460,3 +461,14 @@ _drawHudHealth:	; .proc _drawHudHealth
 			; .endproc
 
 
+
+
+!segment BSS
+; _load_full_text_screen: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_load_full_text_screen_args:
+	!fill 2, $00
+
+!segment BSS
+; _printCentered: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_printCentered_args:
+	!fill 3, $00

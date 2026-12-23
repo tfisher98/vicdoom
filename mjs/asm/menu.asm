@@ -116,10 +116,10 @@ _runMenu_L015C:
 
 ;; returns 1 if should restart
 ; {
-	jsr pusha
+	sta _runMenu_args
 ; if (canReturn)
 	ldy #$00
-	lda (sp),y
+	lda _runMenu_args
 	beq _runMenu_L00E1
 ; playSound(SOUND_STNMOV);
 	lda #$0D
@@ -134,7 +134,8 @@ _runMenu_L00E1:
 	ldx _caMenus+16+1
 	ldy #$0F
 	jsr incaxy
-	jsr pushax
+	sta _enterNumberInMenuItem_args+1
+	stx _enterNumberInMenuItem_args+2
 	jsr _getEffectsVolume
 	jsr _enterNumberInMenuItem
 ; enterNumberInMenuItem(caMenus[2][1] + 13, getMusicVolume());
@@ -142,7 +143,8 @@ _runMenu_L00E1:
 	ldx _caMenus+18+1
 	ldy #$0D
 	jsr incaxy
-	jsr pushax
+	sta _enterNumberInMenuItem_args+1
+	stx _enterNumberInMenuItem_args+2
 	jsr _getMusicVolume
 	jsr _enterNumberInMenuItem
 ; menu = 0;
@@ -154,15 +156,14 @@ _runMenu_L00E1:
 	sta _stackDepth
 ; drawMenu(canReturn);
 _runMenu_L01AE:
-	ldy #$00
-	lda (sp),y
+	lda _runMenu_args
 	jsr _drawMenu
 ; while (menu != 255)
 _runMenu_L00F9:
 	ldx #$00
 	lda _menu
 	cmp #$FF
-	jeq incsp1
+	jeq _runMenu_ret
 ; oldKeys = moveKeys;
 	lda _moveKeys
 	sta _oldKeys
@@ -291,7 +292,7 @@ _runMenu_L013C:
 	bne _runMenu_L0143
 ; if (canReturn)
 	tay
-	lda (sp),y
+	lda _runMenu_args
 	beq _runMenu_L014B
 ; playSound(SOUND_OOF);
 	lda #$05
@@ -301,7 +302,7 @@ _runMenu_L013C:
 ; return 0;
 	ldx #$00
 	txa
-	jmp incsp1
+	rts
 ; playSound(SOUND_OOF);
 _runMenu_L0143:
 	lda #$05
@@ -317,8 +318,7 @@ _runMenu_L0143:
 	lda _itemStack,y
 	sta _item
 ; drawMenu(canReturn);
-	ldy #$00
-	lda (sp),y
+	lda _runMenu_args
 	jsr _drawMenu
 ; if (ctrlKeyPressed(KEY_RETURN))
 _runMenu_L014B:
@@ -361,7 +361,7 @@ _runMenu_L01A9:
 ; return 0;
 	ldx #$00
 	txa
-	jmp incsp1
+	rts
 ; else if (next != -10)
 _runMenu_L0165:
 	lda _runMenu_L015C
@@ -473,8 +473,10 @@ _runMenu_L016C:
 ; return 1;
 	ldx #$00
 	lda #$01
-	jmp incsp1
+	rts
 
+_runMenu_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -488,26 +490,26 @@ _keyPressed:	; .proc _keyPressed
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _keyPressed_args
 ; return ((moveKeys & keyMask) && !(oldKeys & keyMask));
 	ldy #$00
-	lda (sp),y
+	lda _keyPressed_args
 	and _moveKeys
 	pha
 	pla
 	beq _keyPressed_L0039
-	lda (sp),y
+	lda _keyPressed_args
 	and _oldKeys
 	tax
 	beq _keyPressed_L0037
 _keyPressed_L0039:
 	ldx #$00
 	txa
-	jmp incsp1
+	rts
 _keyPressed_L0037:
 	lda #$01
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -522,26 +524,26 @@ _ctrlKeyPressed:	; .proc _ctrlKeyPressed
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _ctrlKeyPressed_args
 ; return ((ctrlKeys & keyMask) && !(oldCtrlKeys & keyMask));
 	ldy #$00
-	lda (sp),y
+	lda _ctrlKeyPressed_args
 	and _ctrlKeys
 	pha
 	pla
 	beq _ctrlKeyPressed_L0040
-	lda (sp),y
+	lda _ctrlKeyPressed_args
 	and _oldCtrlKeys
 	tax
 	beq _ctrlKeyPressed_L003E
 _ctrlKeyPressed_L0040:
 	ldx #$00
 	txa
-	jmp incsp1
+	rts
 _ctrlKeyPressed_L003E:
 	lda #$01
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -594,10 +596,10 @@ _drawMenuItem_L0054:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawMenuItem_args
 ; char y = MENU_Y + (i<<1);
 	ldx #$00
-	lda (sp,x)
+	lda _drawMenuItem_args
 	asl a
 	bcc _drawMenuItem_L01AF
 	inx
@@ -616,7 +618,7 @@ _drawMenuItem_L01AF:
 	adc #>(_caMenus)
 	sta ptr1+1
 	ldx #$00
-	lda (sp,x)
+	lda _drawMenuItem_args
 	asl a
 	bcc _drawMenuItem_L01B3
 	inx
@@ -633,7 +635,7 @@ _drawMenuItem_L01B3:
 	stx _drawMenuItem_L0054+1
 ; if (i != item)
 	ldy #$00
-	lda (sp),y
+	lda _drawMenuItem_args
 	cmp _item
 	beq _drawMenuItem_L0058
 ; textcolor(TEXT_COLOR);
@@ -664,11 +666,12 @@ _drawMenuItem_L01B2:
 ; printCentered(itemStr, y);
 	lda _drawMenuItem_L0054
 	ldx _drawMenuItem_L0054+1
-	jsr pushax
+	sta _printCentered_args+1
+	stx _printCentered_args+2
 	lda _drawMenuItem_L0051
 	jsr _printCentered
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -688,7 +691,7 @@ _drawMenu_L006B:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawMenu_args
 ; for (i = 0; i < 160; ++i)
 	lda #$00
 	sta _drawMenu_L006B
@@ -751,7 +754,7 @@ _drawMenu_L01B7:
 ; if (!canReturn)
 _drawMenu_L006D:
 	ldy #$00
-	lda (sp),y
+	lda _drawMenu_args
 	bne _drawMenu_L0088
 ; textcolor(TEXT_COLOR);
 	lda #$02
@@ -799,7 +802,7 @@ _drawMenu_L0088:
 	lda _stackDepth
 	bne _drawMenu_L00A0
 	tay
-	lda (sp),y
+	lda _drawMenu_args
 	bne _drawMenu_L00A0
 ; menuSize = 3;
 	lda #$03
@@ -824,7 +827,7 @@ _drawMenu_L00A7:
 	lda #$07
 	jsr _textcolor
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -839,15 +842,15 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _enterNumberInMenuItem_args
 ; if (num > 9)
 	ldy #$00
-	lda (sp),y
+	lda _enterNumberInMenuItem_args
 	cmp #$0A
 	bcc _enterNumberInMenuItem_L00B3
 ; place[0] = '1';
-	ldy #$02
-	jsr ldaxysp
+	ldx _enterNumberInMenuItem_args+2
+	lda _enterNumberInMenuItem_args+1
 	sta ptr1
 	stx ptr1+1
 	lda #$31
@@ -855,10 +858,11 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 	sta (ptr1),y
 ; place[1] = '0' + num - 10;
 	ldy #$04
-	jsr pushwysp
-	ldy #$02
+	ldx _enterNumberInMenuItem_args+2
+	lda _enterNumberInMenuItem_args+1
+	jsr pushax
 	ldx #$00
-	lda (sp),y
+	lda _enterNumberInMenuItem_args
 	ldy #$30
 	jsr incaxy
 	ldy #$0A
@@ -867,8 +871,8 @@ _enterNumberInMenuItem:	; .proc _enterNumberInMenuItem
 	jmp _enterNumberInMenuItem_L01B9
 ; place[0] = ' ';
 _enterNumberInMenuItem_L00B3:
-	ldy #$02
-	jsr ldaxysp
+	ldx _enterNumberInMenuItem_args+2
+	lda _enterNumberInMenuItem_args+1
 	sta ptr1
 	stx ptr1+1
 	lda #$20
@@ -876,17 +880,18 @@ _enterNumberInMenuItem_L00B3:
 	sta (ptr1),y
 ; place[1] = '0' + num;
 	ldy #$04
-	jsr pushwysp
-	ldy #$02
+	ldx _enterNumberInMenuItem_args+2
+	lda _enterNumberInMenuItem_args+1
+	jsr pushax
 	ldx #$00
-	lda (sp),y
+	lda _enterNumberInMenuItem_args
 	ldy #$30
 	jsr incaxy
 _enterNumberInMenuItem_L01B9:
 	ldy #$01
 	jsr staspidx
 ; }
-	jmp incsp3
+	rts
 
 			; .endproc
 
@@ -906,12 +911,11 @@ _addToEffectsVolume_L00C3:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _addToEffectsVolume_args
 ; char effectsVolume = getEffectsVolume() + add;
 	jsr _getEffectsVolume
 	sta ptr1
-	ldy #$00
-	lda (sp),y
+	lda _addToEffectsVolume_args
 	clc
 	adc ptr1
 	sta _addToEffectsVolume_L00C3
@@ -932,7 +936,8 @@ _addToEffectsVolume_L00C3:
 	jsr ldaxi
 	ldy #$0F
 	jsr incaxy
-	jsr pushax
+	sta _enterNumberInMenuItem_args+1
+	stx _enterNumberInMenuItem_args+2
 	lda _addToEffectsVolume_L00C3
 	jsr _enterNumberInMenuItem
 ; drawMenuItem(item);
@@ -945,7 +950,7 @@ _addToEffectsVolume_L00C3:
 	lda #$07
 	jsr _playSound
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
@@ -965,12 +970,11 @@ _addToMusicVolume_L00D3:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _addToMusicVolume_args
 ; char musicVolume = getMusicVolume() + add;
 	jsr _getMusicVolume
 	sta ptr1
-	ldy #$00
-	lda (sp),y
+	lda _addToMusicVolume_args
 	clc
 	adc ptr1
 	sta _addToMusicVolume_L00D3
@@ -992,7 +996,8 @@ _addToMusicVolume_L00D3:
 	jsr ldaxidx
 	ldy #$0D
 	jsr incaxy
-	jsr pushax
+	sta _enterNumberInMenuItem_args+1
+	stx _enterNumberInMenuItem_args+2
 	lda _addToMusicVolume_L00D3
 	jsr _enterNumberInMenuItem
 ; drawMenuItem(item);
@@ -1002,8 +1007,49 @@ _addToMusicVolume_L00D3:
 	lda _addToMusicVolume_L00D3
 	jsr _setMusicVolume
 ; }
-	jmp incsp1
+	rts
 
 			; .endproc
 
 
+
+
+!segment BSS
+; _runMenu: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_runMenu_args:
+	!fill 1, $00
+
+!segment BSS
+; _keyPressed: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_keyPressed_args:
+	!fill 1, $00
+
+!segment BSS
+; _ctrlKeyPressed: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_ctrlKeyPressed_args:
+	!fill 1, $00
+
+!segment BSS
+; _drawMenuItem: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawMenuItem_args:
+	!fill 1, $00
+
+!segment BSS
+; _drawMenu: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawMenu_args:
+	!fill 1, $00
+
+!segment BSS
+; _enterNumberInMenuItem: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_enterNumberInMenuItem_args:
+	!fill 3, $00
+
+!segment BSS
+; _addToEffectsVolume: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_addToEffectsVolume_args:
+	!fill 1, $00
+
+!segment BSS
+; _addToMusicVolume: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_addToMusicVolume_args:
+	!fill 1, $00

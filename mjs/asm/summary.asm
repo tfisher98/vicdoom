@@ -67,12 +67,14 @@ _rollInPercentage_L0011:
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _rollInPercentage_args
+	stx _rollInPercentage_args+1
 ; signed char i = -4;
 	lda #$FC
 	sta _rollInPercentage_L0011
 ; POKE(scr + 3,'%');
-	jsr ldax0sp
+	ldx _rollInPercentage_args+1
+	lda _rollInPercentage_args
 	jsr incax3
 	sta ptr1
 	stx ptr1+1
@@ -93,21 +95,21 @@ _rollInPercentage_L0018:
 _rollInPercentage_L0020:
 	sec
 	ldy #$02
-	sbc (sp),y
+	sbc _rollInPercentage_args+2
 	sta tmp1
 	txa
 	sbc #$00
 	ora tmp1
 	bcc _rollInPercentage_L001E
 	beq _rollInPercentage_L001E
-	lda (sp),y
+	lda _rollInPercentage_args+2
 	sta _rollInPercentage_L0011
 ; print3DigitNumToScreen(i, scr);
 _rollInPercentage_L001E:
 	lda _rollInPercentage_L0011
 	jsr pusha
-	ldy #$02
-	jsr ldaxysp
+	ldx _rollInPercentage_args+1
+	lda _rollInPercentage_args
 	jsr _print3DigitNumToScreen
 ; playSound(SOUND_PISTOL);
 	lda #$07
@@ -127,12 +129,12 @@ _rollInPercentage_L0029:
 	dex
 _rollInPercentage_L002E:
 	ldy #$02
-	cmp (sp),y
+	cmp _rollInPercentage_args+2
 	txa
 	sbc #$00
 	bcc _rollInPercentage_L0018
 ; }
-	jmp incsp3
+	rts
 
 			; .endproc
 
@@ -156,14 +158,16 @@ _rollInTime_L0033:
 !segment CODE
 
 ; {
-	jsr pushax
+	sta _rollInTime_args
+	stx _rollInTime_args+1
 ; int i = -5;
 	ldx #$FF
 	lda #$FB
 	sta _rollInTime_L0030
 	stx _rollInTime_L0030+1
 ; POKE(scr + 2,':');
-	jsr ldax0sp
+	ldx _rollInTime_args+1
+	lda _rollInTime_args
 	jsr incax2
 	sta ptr1
 	stx ptr1+1
@@ -183,13 +187,15 @@ _rollInTime_L003E:
 	lda _rollInTime_L0030
 	ldx _rollInTime_L0030+1
 	jsr pushax
-	ldy #$05
-	jsr ldaxysp
+	ldx _rollInTime_args+3
+	lda _rollInTime_args+2
 	jsr tosicmp
 	bmi _rollInTime_L003F
 	beq _rollInTime_L003F
 	ldy #$03
-	jsr ldaxysp
+	ldx _rollInTime_args+3
+	lda _rollInTime_args+2
+	dey
 	sta _rollInTime_L0030
 	stx _rollInTime_L0030+1
 ; ih = i / 60;
@@ -213,14 +219,14 @@ _rollInTime_L003F:
 ; print2DigitNumToScreen(ih, scr);
 	lda _rollInTime_L0032
 	jsr pusha
-	ldy #$02
-	jsr ldaxysp
+	ldx _rollInTime_args+1
+	lda _rollInTime_args
 	jsr _print2DigitNumToScreen
 ; print2DigitNumToScreen(il, scr + 3);
 	lda _rollInTime_L0033
 	jsr pusha
-	ldy #$02
-	jsr ldaxysp
+	ldx _rollInTime_args+1
+	lda _rollInTime_args
 	jsr incax3
 	jsr _print2DigitNumToScreen
 ; playSound(SOUND_PISTOL);
@@ -237,16 +243,16 @@ _rollInTime_L003F:
 _rollInTime_L004F:
 	lda _rollInTime_L0030
 	ldy #$02
-	cmp (sp),y
+	cmp _rollInTime_args+2
 	lda _rollInTime_L0030+1
 	iny
-	sbc (sp),y
+	sbc _rollInTime_args+3
 	bvc _rollInTime_L00AC
 	eor #$80
 _rollInTime_L00AC:
 	jmi _rollInTime_L0039
 ; }
-	jmp incsp4
+	rts
 
 			; .endproc
 
@@ -315,7 +321,15 @@ _summaryScreen_L005E:
 	adc #>(_caLevelNames)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _printCentered_args+2
+	tax
+	dey
+	lda (ptr1),y
+	sta _printCentered_args+1
 	lda #$01
 	jsr _printCentered
 ; textcolor(2);
@@ -324,7 +338,8 @@ _summaryScreen_L005E:
 ; printCentered("finished", 2);
 	lda #<(summary__L0001)
 	ldx #>(summary__L0001)
-	jsr pushax
+	sta _printCentered_args+1
+	stx _printCentered_args+2
 	lda #$02
 	jsr _printCentered
 ; cputsxy(4, 5, "kills");
@@ -374,7 +389,7 @@ _summaryScreen_L005E:
 	jsr _clear_keyboard_buffer
 ; rollInPercentage(kills, 0x0400+40*5+14);
 	lda _summaryScreen_L0055
-	jsr pusha
+	sta _rollInPercentage_args+2
 	ldx #$04
 	lda #$D6
 	jsr _rollInPercentage
@@ -382,7 +397,7 @@ _summaryScreen_L005E:
 	jsr _waitASecond
 ; rollInPercentage(items, 0x0400+40*7+14);
 	lda _summaryScreen_L0057
-	jsr pusha
+	sta _rollInPercentage_args+2
 	ldx #$05
 	lda #$26
 	jsr _rollInPercentage
@@ -390,7 +405,7 @@ _summaryScreen_L005E:
 	jsr _waitASecond
 ; rollInPercentage(secret, 0x0400+40*9+14);
 	lda _summaryScreen_L0059
-	jsr pusha
+	sta _rollInPercentage_args+2
 	ldx #$05
 	lda #$76
 	jsr _rollInPercentage
@@ -422,7 +437,8 @@ _summaryScreen_L0091:
 _summaryScreen_L008F:
 	lda _summaryScreen_L005C
 	ldx _summaryScreen_L005C+1
-	jsr pushax
+	sta _rollInTime_args+2
+	stx _rollInTime_args+3
 	ldx #$05
 	lda #$ED
 	jsr _rollInTime
@@ -432,7 +448,8 @@ _summaryScreen_L0098:
 ; rollInTime(par, 0x0400+40*14+13);
 	lda _summaryScreen_L005E
 	ldx _summaryScreen_L005E+1
-	jsr pushax
+	sta _rollInTime_args+2
+	stx _rollInTime_args+3
 	ldx #$06
 	lda #$3D
 	jsr _rollInTime
@@ -441,7 +458,8 @@ _summaryScreen_L0098:
 ; printCentered("press a key", 20);
 	lda #<(summary__L0001+43)
 	ldx #>(summary__L0001+43)
-	jsr pushax
+	sta _printCentered_args+1
+	stx _printCentered_args+2
 	lda #$14
 	jsr _printCentered
 ; clear_keyboard_buffer();
@@ -462,3 +480,14 @@ _summaryScreen_L00A5:
 			; .endproc
 
 
+
+
+!segment BSS
+; _rollInPercentage: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_rollInPercentage_args:
+	!fill 3, $00
+
+!segment BSS
+; _rollInTime: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_rollInTime_args:
+	!fill 4, $00

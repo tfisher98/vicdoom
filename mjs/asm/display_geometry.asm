@@ -81,7 +81,7 @@ _getWidthFromHeight:	; .proc _getWidthFromHeight
 
 ; switch (ws)
 	ldy #$01
-	lda (sp),y
+	lda _getWidthFromHeight_args+1
 ; }
 	cmp #$02
 	beq _getWidthFromHeight_L0013
@@ -97,53 +97,53 @@ _getWidthFromHeight:	; .proc _getWidthFromHeight
 ; case 2: return h>>1;
 _getWidthFromHeight_L0013:
 	ldx #$00
-	lda (sp,x)
+	lda _getWidthFromHeight_args
 	jsr asrax1
-	jmp incsp2
+	rts
 ; case 3: return (h + (h>>2))>>2;
 _getWidthFromHeight_L0016:
 	ldx #$00
 	dey
-	lda (sp),y
+	lda _getWidthFromHeight_args
 	jsr asrax2
 	clc
-	adc (sp),y
+	adc _getWidthFromHeight_args
 	bcc _getWidthFromHeight_L037E
 	inx
 _getWidthFromHeight_L037E:
 	jsr shrax2
-	jmp incsp2
+	rts
 ; case 4: return h>>2;
 _getWidthFromHeight_L001B:
 	ldx #$00
-	lda (sp,x)
+	lda _getWidthFromHeight_args
 	jsr asrax2
-	jmp incsp2
+	rts
 ; case 5: return (h + (h>>1))>>3;
 _getWidthFromHeight_L001E:
 	ldx #$00
 	dey
-	lda (sp),y
+	lda _getWidthFromHeight_args
 	jsr asrax1
 	clc
-	adc (sp),y
+	adc _getWidthFromHeight_args
 	bcc _getWidthFromHeight_L037F
 	inx
 _getWidthFromHeight_L037F:
 	jsr shrax3
-	jmp incsp2
+	rts
 ; case 8: return h>>3;
 _getWidthFromHeight_L0023:
 	ldx #$00
-	lda (sp,x)
+	lda _getWidthFromHeight_args
 	jsr asrax3
-	jmp incsp2
+	rts
 ; return 0; // should not occur
 _getWidthFromHeight_L0011:
 	ldx #$00
 	txa
 ; }
-	jmp incsp2
+	rts
 
 			; .endproc
 
@@ -195,13 +195,11 @@ _drawWall_L0048:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawWall_args
 ; char edgeGlobalIndex = getEdgeIndex(sectorIndex, curEdgeIndex);
-	ldy #$04
-	lda (sp),y
+	lda _drawWall_args+4
 	jsr pusha
-	ldy #$04
-	lda (sp),y
+	lda _drawWall_args+3
 	jsr _getEdgeIndex
 	sta _drawWall_L0029
 ; char textureIndex = getEdgeTexture(edgeGlobalIndex);
@@ -212,19 +210,16 @@ _drawWall_L0048:
 	jsr _getEdgeLen
 	sta _drawWall_L0030
 ; int x1 = getTransformedX(curEdgeIndex),       y1 = getTransformedY(curEdgeIndex);
-	ldy #$03
-	lda (sp),y
+	lda _drawWall_args+3
 	jsr _getTransformedX
 	sta _drawWall_L0033
 	stx _drawWall_L0033+1
-	ldy #$03
-	lda (sp),y
+	lda _drawWall_args+3
 	jsr _getTransformedY
 	sta _drawWall_L0036
 	stx _drawWall_L0036+1
 ; int dx = getTransformedX(nextEdgeIndex) - x1, dy = getTransformedY(nextEdgeIndex) - y1;
-	ldy #$02
-	lda (sp),y
+	lda _drawWall_args+2
 	jsr _getTransformedX
 	sec
 	sbc _drawWall_L0033
@@ -232,8 +227,7 @@ _drawWall_L0048:
 	txa
 	sbc _drawWall_L0033+1
 	sta _drawWall_L0039+1
-	ldy #$02
-	lda (sp),y
+	lda _drawWall_args+2
 	jsr _getTransformedY
 	sec
 	sbc _drawWall_L0036
@@ -287,14 +281,14 @@ _drawWall_L005B:
 _drawWall_L0055:
 	ldy #$01
 	ldx #$00
-	lda (sp),y
+	lda _drawWall_args+1
 	bpl _drawWall_L0061
 	dex
 _drawWall_L0061:
 	sta ptr1
 	stx ptr1+1
 	ldx #$00
-	lda (sp,x)
+	lda _drawWall_args
 	bpl _drawWall_L0062
 	dex
 _drawWall_L0062:
@@ -304,8 +298,7 @@ _drawWall_L0062:
 	beq _drawWall_L005D
 ; if (testFilled(x_L) == 0) break; 
 _drawWall_L038B:
-	ldy #$01
-	lda (sp),y
+	lda _drawWall_args+1
 	jsr _testFilled
 	cmp #$00
 	beq _drawWall_L005D
@@ -313,15 +306,15 @@ _drawWall_L038B:
 	ldy #$01
 	clc
 	tya
-	adc (sp),y
-	sta (sp),y
+	adc _drawWall_args+1
+	sta _drawWall_args+1
 	bpl _drawWall_L0055
 	jmp _drawWall_L0055
 ; for (;x_L != x_R; --x_R) {
 _drawWall_L005D:
 	ldy #$01
 	ldx #$00
-	lda (sp),y
+	lda _drawWall_args+1
 	bpl _drawWall_L006D
 	dex
 _drawWall_L006D:
@@ -329,7 +322,7 @@ _drawWall_L006D:
 	stx ptr1+1
 	ldx #$00
 	dey
-	lda (sp),y
+	lda _drawWall_args
 	bpl _drawWall_L006E
 	dex
 _drawWall_L006E:
@@ -339,7 +332,7 @@ _drawWall_L006E:
 	beq _drawWall_L0069
 ; if (testFilled(x_R-1) == 0) break; 
 _drawWall_L038C:
-	lda (sp),y
+	lda _drawWall_args
 	sec
 	sbc #$01
 	jsr _testFilled
@@ -347,16 +340,16 @@ _drawWall_L038C:
 	beq _drawWall_L0069
 ; for (;x_L != x_R; --x_R) {
 	ldy #$00
-	lda (sp),y
+	lda _drawWall_args
 	sec
 	sbc #$01
-	sta (sp),y
+	sta _drawWall_args
 	bpl _drawWall_L005D
 	jmp _drawWall_L005D
 ; for (curX = x_L; curX != x_R; ++curX) {
 _drawWall_L0069:
 	ldy #$01
-	lda (sp),y
+	lda _drawWall_args+1
 	sta _drawWall_L003F
 _drawWall_L0075:
 	ldx #$00
@@ -367,14 +360,14 @@ _drawWall_L007D:
 	sta ptr1
 	stx ptr1+1
 	ldx #$00
-	lda (sp,x)
+	lda _drawWall_args
 	bpl _drawWall_L007E
 	dex
 _drawWall_L007E:
 	cpx ptr1+1
 	bne _drawWall_L038D
 	cmp ptr1
-	jeq incsp5
+	jeq _drawWall_ret
 ; if (curX == x_L) {
 _drawWall_L038D:
 	ldx #$00
@@ -386,7 +379,7 @@ _drawWall_L0083:
 	stx ptr1+1
 	ldx #$00
 	ldy #$01
-	lda (sp),y
+	lda _drawWall_args+1
 	bpl _drawWall_L0084
 	dex
 _drawWall_L0084:
@@ -396,7 +389,7 @@ _drawWall_L0084:
 	bne _drawWall_L0081
 ; fastMultiplySetup16x8((x_L<<1)+3);
 	ldx #$00
-	lda (sp),y
+	lda _drawWall_args+1
 	bpl _drawWall_L0088
 	dex
 _drawWall_L0088:
@@ -422,7 +415,7 @@ _drawWall_L0088:
 	bvc _drawWall_L008F
 	eor #$80
 _drawWall_L008F:
-	jmi incsp5
+	jmi _drawWall_ret
 ; numer = (fastMultiply16x8(y1)<<3) - x1;
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
@@ -467,7 +460,7 @@ _drawWall_L0081:
 	bvc _drawWall_L009D
 	eor #$80
 _drawWall_L009D:
-	jmi incsp5
+	jmi _drawWall_ret
 ; numer = numer + numer_step;
 	lda _drawWall_L0040
 	clc
@@ -636,6 +629,8 @@ _drawWall_L0077:
 	jpl _drawWall_L0075
 	jmp _drawWall_L0075
 
+_drawWall_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -654,19 +649,17 @@ _recordObjectAtCenterOfView_L00D3:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _recordObjectAtCenterOfView_args
 ; char objectType = getObjectType(o);
-	ldy #$01
-	lda (sp),y
+	lda _recordObjectAtCenterOfView_args+1
 	jsr _getObjectType
 	sta _recordObjectAtCenterOfView_L00D3
 ; if (!transparent)
 	ldy #$00
-	lda (sp),y
+	lda _recordObjectAtCenterOfView_args
 	bne _recordObjectAtCenterOfView_L00D6
 ; itemAtCenterOfView = o;
-	iny
-	lda (sp),y
+	lda _recordObjectAtCenterOfView_args+1
 	sta _itemAtCenterOfView
 ; typeAtCenterOfView = TYPE_OBJECT;
 	lda #$02
@@ -675,18 +668,20 @@ _recordObjectAtCenterOfView_L00D3:
 _recordObjectAtCenterOfView_L00D6:
 	lda _recordObjectAtCenterOfView_L00D3
 	cmp #$0C
-	jne incsp2
+	jne _recordObjectAtCenterOfView_ret
 ; itemAtCenterOfView = o;
 	iny
-	lda (sp),y
+	lda _recordObjectAtCenterOfView_args+1
 	sta _itemAtCenterOfView
 ; typeAtCenterOfView = TYPE_BARREL;
 	lda #$04
 _recordObjectAtCenterOfView_L0390:
 	sta _typeAtCenterOfView
 ; }
-	jmp incsp2
+	rts
 
+_recordObjectAtCenterOfView_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -733,10 +728,10 @@ _drawObject_L0102:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawObject_args
 ; unsigned int h = div128over(vy); // h = (SCREENHEIGHT/16) * 512 / (vy/16);
-	ldy #$04
-	jsr ldaxysp
+	ldx _drawObject_args+4
+	lda _drawObject_args+3
 	jsr _div128over
 	sta _drawObject_L00E4
 	stx _drawObject_L00E4+1
@@ -753,15 +748,14 @@ _drawObject_L00EB:
 _drawObject_L00ED:
 	sta _drawObject_L00E7
 ; char objectType = getObjectType(o);
-	ldy #$07
-	lda (sp),y
+	lda _drawObject_args+7
 	jsr _getObjectType
 	sta _drawObject_L00EF
 ; unsigned char w = getWidthFromHeight(texFrameWidthScale(objectType), hc);
 	jsr _texFrameWidthScale
-	jsr pusha
+	sta _getWidthFromHeight_args+1
 	lda _drawObject_L00E7
-	jsr pusha
+	sta _getWidthFromHeight_args
 	jsr _getWidthFromHeight
 	sta _drawObject_L00F2
 ; char fliptexture = 0;
@@ -770,12 +764,14 @@ _drawObject_L00ED:
 ; if (w == 0)
 	lda _drawObject_L00F2
 ; return;
-	jeq incsp8
+	jeq _drawObject_ret
 ; sx = leftShift4ThenDiv(vx, vy); // sx = vx / (vy / HALFSCREENWIDTH);
 	ldy #$08
-	jsr pushwysp
-	ldy #$06
-	jsr ldaxysp
+	ldx _drawObject_args+6
+	lda _drawObject_args+5
+	jsr pushax
+	ldx _drawObject_args+4
+	lda _drawObject_args+3
 	jsr _leftShift4ThenDiv
 	sta _drawObject_L00FC
 	stx _drawObject_L00FC+1
@@ -803,7 +799,7 @@ _drawObject_L010B:
 _drawObject_L010F:
 	jsr bnega
 ; return;
-	jne incsp8
+	jne _drawObject_ret
 ; leftX = startX = sx - w;
 	lda _drawObject_L00FC
 	sec
@@ -828,12 +824,12 @@ _drawObject_L0117:
 	jsr pushax
 	ldy #$03
 	ldx #$00
-	lda (sp),y
+	lda _drawObject_args+1
 	bpl _drawObject_L0118
 	dex
 _drawObject_L0118:
 	jsr tosicmp
-	jpl incsp8
+	jpl _drawObject_ret
 	ldx #$00
 	lda _drawObject_L0101
 	bpl _drawObject_L0119
@@ -842,13 +838,13 @@ _drawObject_L0119:
 	jsr pushax
 	ldy #$04
 	ldx #$00
-	lda (sp),y
+	lda _drawObject_args+2
 	bpl _drawObject_L011A
 	dex
 _drawObject_L011A:
 	jsr tosicmp
-	jmi incsp8
-	jeq incsp8
+	jmi _drawObject_ret
+	jeq _drawObject_ret
 ; if (startX < x_L)
 	ldx #$00
 	lda _drawObject_L0100
@@ -858,7 +854,7 @@ _drawObject_L011E:
 	jsr pushax
 	ldy #$04
 	ldx #$00
-	lda (sp),y
+	lda _drawObject_args+2
 	bpl _drawObject_L011F
 	dex
 _drawObject_L011F:
@@ -866,7 +862,7 @@ _drawObject_L011F:
 	bpl _drawObject_L011C
 ; startX = x_L;
 	ldy #$02
-	lda (sp),y
+	lda _drawObject_args+2
 	sta _drawObject_L0100
 ; if (endX > x_R)
 _drawObject_L011C:
@@ -878,7 +874,7 @@ _drawObject_L0125:
 	jsr pushax
 	ldy #$03
 	ldx #$00
-	lda (sp),y
+	lda _drawObject_args+1
 	bpl _drawObject_L0126
 	dex
 _drawObject_L0126:
@@ -887,7 +883,7 @@ _drawObject_L0126:
 	beq _drawObject_L0123
 ; endX = x_R;
 	ldy #$01
-	lda (sp),y
+	lda _drawObject_args+1
 	sta _drawObject_L0101
 ; if ((startX <= 0) && (endX > 0) && testFilled(0) < hc) {
 _drawObject_L0123:
@@ -912,11 +908,9 @@ _drawObject_L0132:
 	sbc #$00
 	bcs _drawObject_L012A
 ; recordObjectAtCenterOfView(o, transparent);
-	ldy #$07
-	lda (sp),y
-	jsr pusha
-	ldy #$01
-	lda (sp),y
+	lda _drawObject_args+7
+	sta _recordObjectAtCenterOfView_args+1
+	lda _drawObject_args
 	jsr _recordObjectAtCenterOfView
 ; if (objectType < 5)
 _drawObject_L012A:
@@ -924,12 +918,10 @@ _drawObject_L012A:
 	cmp #$05
 	bcs _drawObject_L0138
 ; p_enemy_wasseenthisframe(o);
-	ldy #$07
-	lda (sp),y
+	lda _drawObject_args+7
 	jsr _p_enemy_wasseenthisframe
 ; textureIndex = p_enemy_get_texture(o);
-	ldy #$07
-	lda (sp),y
+	lda _drawObject_args+7
 	jsr _p_enemy_get_texture
 	sta _drawObject_L00F9
 ; if (textureIndex & TEX_ANIMATE)
@@ -952,7 +944,7 @@ _drawObject_L0138:
 	sta _drawObject_L00F9
 ; if (transparent)
 	ldy #$00
-	lda (sp),y
+	lda _drawObject_args
 	beq _drawObject_L0149
 ; startY = texFrameStartY(objectType);
 	lda _drawObject_L00EF
@@ -995,7 +987,7 @@ _drawObject_L0156:
 	stx _drawObject_L00FE+1
 ; if (transparent && (texFrameWidth(objectType) != 16))
 	ldy #$00
-	lda (sp),y
+	lda _drawObject_args
 	beq _drawObject_L015B
 	lda _drawObject_L00EF
 	jsr _texFrameWidth
@@ -1036,7 +1028,7 @@ _drawObject_L015B:
 ; if (transparent) {
 _drawObject_L0166:
 	ldy #$00
-	lda (sp),y
+	lda _drawObject_args
 	beq _drawObject_L016D
 ; for (curX = startX; curX != endX; ++curX, u+=du) {
 	lda _drawObject_L0100
@@ -1057,7 +1049,7 @@ _drawObject_L0178:
 	cpx ptr1+1
 	bne _drawObject_L0394
 	cmp ptr1
-	jeq incsp8
+	jeq _drawObject_ret
 ;; TODO I think there is a bug with half-width textures here
 ; if (testFilled(curX) < hc)
 _drawObject_L0394:
@@ -1079,10 +1071,9 @@ _drawObject_L0394:
 	lda _drawObject_L0102
 	sta dct_curX
 	ldy #3	; (was ldy #$0B / jsr pushwysp after five one-byte pushes: the word is at frame offset 11 - 3 - 5 = 3)
-	lda (sp),y
+	lda _drawObject_args+3
 	sta dct_curY
-	iny
-	lda (sp),y
+	lda _drawObject_args+4
 	sta dct_curY+1
 	lda _drawObject_L00E7
 	jsr _drawColumnTransparent
@@ -1117,7 +1108,7 @@ _drawObject_L0193:
 	cpx ptr1+1
 	bne _drawObject_L0395
 	cmp ptr1
-	jeq incsp8
+	jeq _drawObject_ret
 ; if (testFilled(curX) < hc) 
 _drawObject_L0395:
 	lda _drawObject_L0102
@@ -1134,10 +1125,9 @@ _drawObject_L0395:
 	lda _drawObject_L0102
 	sta dc_curX
 	ldy #3	; (was ldy #$09 / jsr pushwysp after three one-byte pushes: frame offset 9 - 3 - 3 = 3)
-	lda (sp),y
+	lda _drawObject_args+3
 	sta dc_curY
-	iny
-	lda (sp),y
+	lda _drawObject_args+4
 	sta dc_curY+1
 	lda _drawObject_L00E7
 	jsr _drawColumn
@@ -1153,6 +1143,8 @@ _drawObject_L018C:
 	sta _drawObject_L00FD+1
 	jmp _drawObject_L018A
 
+_drawObject_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1171,13 +1163,11 @@ _drawDoor_L01A3:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawDoor_args
 ; char edgeGlobalIndex = getEdgeIndex(sectorIndex, curEdgeIndex);
-	ldy #$04
-	lda (sp),y
+	lda _drawDoor_args+4
 	jsr pusha
-	ldy #$04
-	lda (sp),y
+	lda _drawDoor_args+3
 	jsr _getEdgeIndex
 	sta _drawDoor_L01A3
 ; if (isDoorClosed(edgeGlobalIndex)) {
@@ -1186,7 +1176,7 @@ _drawDoor_L01A3:
 	beq _drawDoor_L01A7
 ; if ((x_L <= 0) && (x_R > 0) && testFilled(0) == 0) {
 	ldy #$01
-	lda (sp),y
+	lda _drawDoor_args+1
 	sec
 	sbc #$01
 	bvc _drawDoor_L01AE
@@ -1194,7 +1184,7 @@ _drawDoor_L01A3:
 _drawDoor_L01AE:
 	bpl _drawDoor_L01AA
 	dey
-	lda (sp),y
+	lda _drawDoor_args
 	sec
 	sbc #$01
 	bvs _drawDoor_L01B2
@@ -1213,20 +1203,15 @@ _drawDoor_L01B2:
 	sta _itemAtCenterOfView
 ; drawWall(sectorIndex, curEdgeIndex, nextEdgeIndex, x_L, x_R);    
 _drawDoor_L01AA:
-	ldy #$04
-	lda (sp),y
-	jsr pusha
-	ldy #$04
-	lda (sp),y
-	jsr pusha
-	ldy #$04
-	lda (sp),y
-	jsr pusha
-	ldy #$04
-	lda (sp),y
-	jsr pusha
-	ldy #$04
-	lda (sp),y
+	lda _drawDoor_args+4
+	sta _drawWall_args+4
+	lda _drawDoor_args+3
+	sta _drawWall_args+3
+	lda _drawDoor_args+2
+	sta _drawWall_args+2
+	lda _drawDoor_args+1
+	sta _drawWall_args+1
+	lda _drawDoor_args
 	jsr _drawWall
 ; return x_R;
 	ldy #$00
@@ -1236,12 +1221,14 @@ _drawDoor_L01AA:
 _drawDoor_L01A7:
 	ldy #$01
 _drawDoor_L0398:
-	lda (sp),y
-	jpl incsp5
+	lda _drawDoor_args,y
+	jpl _drawDoor_ret
 	dex
 ; }
-	jmp incsp5
+	rts
 
+_drawDoor_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1274,7 +1261,7 @@ _drawObjectsInSector_L0226:
 !segment CODE
 
 ; {
-	jsr pusha
+	sta _drawObjectsInSector_args
 ; char column = 3;
 	lda #$03
 	sta _drawObjectsInSector_L01C9
@@ -1283,8 +1270,7 @@ _drawObjectsInSector_L0226:
 	sta _numSorted
 ;; loop through the objects
 ; for (o = getFirstObjectInSector(sectorIndex); o != 0xff; o = getNextObjectInSector(o))
-	ldy #$02
-	lda (sp),y
+	lda _drawObjectsInSector_args+2
 	jsr _getFirstObjectInSector
 _drawObjectsInSector_L03A3:
 	sta _drawObjectsInSector_L01C6
@@ -1368,7 +1354,7 @@ _drawObjectsInSector_L01CF:
 ; if (numSorted > 0)
 _drawObjectsInSector_L01CE:
 	lda _numSorted
-	jeq incsp3
+	jeq _drawObjectsInSector_ret
 ;; sort
 ; for (i = 0; i < numSorted - 1; ++i)
 	lda #$00
@@ -1461,7 +1447,7 @@ _drawObjectsInSector_L01F5:
 _drawObjectsInSector_L021A:
 	lda _drawObjectsInSector_L01C7
 	cmp _numSorted
-	jcs incsp3
+	jcs _drawObjectsInSector_ret
 ; char index = sorted[i];
 	ldy _drawObjectsInSector_L01C7
 	lda _sorted,y
@@ -1492,7 +1478,7 @@ _drawObjectsInSector_L022B:
 ; drawObject(objO[index],objX[index],objY[index],x_L,x_R,0);
 	ldy _drawObjectsInSector_L0222
 	lda _objO,y
-	jsr pusha
+	sta _drawObject_args+7
 	ldx #$00
 	lda _drawObjectsInSector_L0222
 	asl a
@@ -1506,7 +1492,15 @@ _drawObjectsInSector_L03A8:
 	adc #>(_objX)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _drawObject_args+6
+	tax
+	dey
+	lda (ptr1),y
+	sta _drawObject_args+5
 	ldx #$00
 	lda _drawObjectsInSector_L0222
 	asl a
@@ -1520,13 +1514,19 @@ _drawObjectsInSector_L03A9:
 	adc #>(_objY)
 	tax
 	tya
-	jsr pushw
-	ldy #$06
-	lda (sp),y
-	jsr pusha
-	ldy #$06
-	lda (sp),y
-	jsr pusha
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _drawObject_args+4
+	tax
+	dey
+	lda (ptr1),y
+	sta _drawObject_args+3
+	lda _drawObjectsInSector_args+1
+	sta _drawObject_args+2
+	lda _drawObjectsInSector_args
+	sta _drawObject_args+1
 	lda #$00
 	jsr _drawObject
 ; } else {
@@ -1621,7 +1621,7 @@ _drawObjectsInSector_L03AD:
 _drawObjectsInSector_L0251:
 	sta ptr1
 	stx ptr1+1
-	lda (sp),y
+	lda _drawObjectsInSector_args+1
 	dey
 	sta (ptr1),y
 ; transSXR[numTransparent] = x_R;
@@ -1634,7 +1634,7 @@ _drawObjectsInSector_L0251:
 _drawObjectsInSector_L0256:
 	sta ptr1
 	stx ptr1+1
-	lda (sp),y
+	lda _drawObjectsInSector_args
 	sta (ptr1),y
 ; ++numTransparent;
 	inc _numTransparent
@@ -1643,6 +1643,8 @@ _drawObjectsInSector_L021C:
 	inc _drawObjectsInSector_L01C7
 	jmp _drawObjectsInSector_L021A
 
+_drawObjectsInSector_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1674,10 +1676,9 @@ _ffeis_L026B:
 
 ;; find first edge in sector
 ; {
-	jsr pusha
+	sta _ffeis_args
 ; char numVerts = getNumVerts(curSec);
-	ldy #$01
-	lda (sp),y
+	lda _ffeis_args+1
 	jsr _getNumVerts
 	sta _ffeis_L025C
 ; for (i = 0; i != numVerts; ++i)
@@ -1719,7 +1720,7 @@ _ffeis_L026E:
 	stx _ffeis_L026A+1
 ; if (curSec == playerSector)
 	ldy #$01
-	lda (sp),y
+	lda _ffeis_args+1
 	cmp _playerSector
 	jne _ffeis_L027E
 ;; when inside the sector, adjust the edges clipping the camera plane
@@ -1733,7 +1734,7 @@ _ffeis_L0282:
 	jsr pushax
 	ldy #$02
 	ldx #$00
-	lda (sp),y
+	lda _ffeis_args
 	bpl _ffeis_L0283
 	dex
 _ffeis_L0283:
@@ -1749,7 +1750,7 @@ _ffeis_L0286:
 	jsr pushax
 	ldy #$02
 	ldx #$00
-	lda (sp),y
+	lda _ffeis_args
 	bpl _ffeis_L0287
 	dex
 _ffeis_L0287:
@@ -1776,9 +1777,9 @@ _ffeis_L028B:
 _ffeis_L0285:
 	ldx #$00
 	lda _ffeis_L025B
-	jpl incsp2
+	jpl _ffeis_ret
 	dex
-	jmp incsp2
+	rts
 ; if (sx1 <= x_L && ty1 > 0 && ty2 <= 0)
 _ffeis_L0280:
 	ldx #$00
@@ -1789,7 +1790,7 @@ _ffeis_L0293:
 	jsr pushax
 	ldy #$02
 	ldx #$00
-	lda (sp),y
+	lda _ffeis_args
 	bpl _ffeis_L0294
 	dex
 _ffeis_L0294:
@@ -1816,9 +1817,9 @@ _ffeis_L0297:
 ; return i;
 	ldx #$00
 	lda _ffeis_L025B
-	jpl incsp2
+	jpl _ffeis_ret
 	dex
-	jmp incsp2
+	rts
 ; if (sx1 <= x_L && sx2 > x_L && (ty1 >= 0 || ty2 >= 0))
 _ffeis_L027E:
 	ldx #$00
@@ -1829,7 +1830,7 @@ _ffeis_L029E:
 	jsr pushax
 	ldy #$02
 	ldx #$00
-	lda (sp),y
+	lda _ffeis_args
 	bpl _ffeis_L029F
 	dex
 _ffeis_L029F:
@@ -1845,7 +1846,7 @@ _ffeis_L02A1:
 	jsr pushax
 	ldy #$02
 	ldx #$00
-	lda (sp),y
+	lda _ffeis_args
 	bpl _ffeis_L02A2
 	dex
 _ffeis_L02A2:
@@ -1860,9 +1861,9 @@ _ffeis_L02A2:
 _ffeis_L029D:
 	ldx #$00
 	lda _ffeis_L025B
-	jpl incsp2
+	jpl _ffeis_ret
 	dex
-	jmp incsp2
+	rts
 ; for (i = 0; i != numVerts; ++i)
 _ffeis_L0261:
 	inc _ffeis_L025B
@@ -1872,8 +1873,10 @@ _ffeis_L0260:
 	ldx #$FF
 	txa
 ; }
-	jmp incsp2
+	rts
 
+_ffeis_ret:
+	rts
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -1964,9 +1967,9 @@ _drawSpans_L02D5:
 ;; fill in the table of written columns as we progress
 ; drawObjectsInSector(sectorIndex, x_L, x_R);
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _drawObjectsInSector_args+2
 	lda _drawSpans_L02AC
-	jsr pusha
+	sta _drawObjectsInSector_args+1
 	lda _drawSpans_L02AD
 	jsr _drawObjectsInSector
 ; transformSectorToScreenSpace(sectorIndex);
@@ -1974,7 +1977,7 @@ _drawSpans_L02D5:
 	jsr _transformSectorToScreenSpace
 ; firstEdge = ffeis(sectorIndex, x_L);
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _ffeis_args+1
 	lda _drawSpans_L02AC
 	jsr _ffeis
 	sta _drawSpans_L02AE
@@ -2074,13 +2077,13 @@ _drawSpans_L02F6:
 	jsr _automap_sawEdge
 ; curX = drawDoor(sectorIndex, curEdge, nextEdge, curX, nextX);
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _drawDoor_args+4
 	lda _drawSpans_L02AF
-	jsr pusha
+	sta _drawDoor_args+3
 	lda _drawSpans_L02B2
-	jsr pusha
+	sta _drawDoor_args+2
 	lda _drawSpans_L02B1
-	jsr pusha
+	sta _drawDoor_args+1
 	lda _drawSpans_L02B3
 	jsr _drawDoor
 	sta _drawSpans_L02B1
@@ -2186,13 +2189,13 @@ _drawSpans_L0337:
 	jsr _automap_sawEdge
 ; drawWall(sectorIndex, curEdge, nextEdge, curX, nextX);
 	lda _drawSpans_L02AB
-	jsr pusha
+	sta _drawWall_args+4
 	lda _drawSpans_L02AF
-	jsr pusha
+	sta _drawWall_args+3
 	lda _drawSpans_L02B2
-	jsr pusha
+	sta _drawWall_args+2
 	lda _drawSpans_L02B1
-	jsr pusha
+	sta _drawWall_args+1
 	lda _drawSpans_L02B3
 	jsr _drawWall
 ; curX = nextX;
@@ -2231,11 +2234,11 @@ _drawTransparentObjects_L0355:
 _drawTransparentObjects_L0356:
 	lda _drawTransparentObjects_L0355
 	cmp #$FF
-	beq _drawTransparentObjects_L0357
+	jeq _drawTransparentObjects_L0357
 ; drawObject(transO[i],transX[i],transY[i],transSXL[i],transSXR[i],1);
 	ldy _drawTransparentObjects_L0355
 	lda _transO,y
-	jsr pusha
+	sta _drawObject_args+7
 	ldx #$00
 	lda _drawTransparentObjects_L0355
 	bpl _drawTransparentObjects_L0367
@@ -2249,7 +2252,15 @@ _drawTransparentObjects_L0367:
 	adc #>(_transX)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _drawObject_args+6
+	tax
+	dey
+	lda (ptr1),y
+	sta _drawObject_args+5
 	ldx #$00
 	lda _drawTransparentObjects_L0355
 	bpl _drawTransparentObjects_L036A
@@ -2263,7 +2274,15 @@ _drawTransparentObjects_L036A:
 	adc #>(_transY)
 	tax
 	tya
-	jsr pushw
+	sta ptr1
+	stx ptr1+1
+	ldy #$01
+	lda (ptr1),y
+	sta _drawObject_args+4
+	tax
+	dey
+	lda (ptr1),y
+	sta _drawObject_args+3
 	lda #<(_transSXL)
 	ldx #>(_transSXL)
 	clc
@@ -2273,7 +2292,7 @@ _drawTransparentObjects_L036A:
 _drawTransparentObjects_L036E:
 	ldy #$00
 	jsr ldaidx
-	jsr pusha
+	sta _drawObject_args+2
 	lda #<(_transSXR)
 	ldx #>(_transSXR)
 	clc
@@ -2283,13 +2302,13 @@ _drawTransparentObjects_L036E:
 _drawTransparentObjects_L0372:
 	ldy #$00
 	jsr ldaidx
-	jsr pusha
+	sta _drawObject_args+1
 	lda #$01
 	jsr _drawObject
 ; for (i = numTransparent-1; i != -1; --i) {
 	dec _drawTransparentObjects_L0355
 	lda _drawTransparentObjects_L0355
-	bpl _drawTransparentObjects_L0356
+	jpl _drawTransparentObjects_L0356
 	jmp _drawTransparentObjects_L0356
 ; }
 _drawTransparentObjects_L0357:
@@ -2298,3 +2317,39 @@ _drawTransparentObjects_L0357:
 			; .endproc
 
 
+
+
+!segment BSS
+; _getWidthFromHeight: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_getWidthFromHeight_args:
+	!fill 2, $00
+
+!segment BSS
+; _drawWall: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawWall_args:
+	!fill 5, $00
+
+!segment BSS
+; _recordObjectAtCenterOfView: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_recordObjectAtCenterOfView_args:
+	!fill 2, $00
+
+!segment BSS
+; _drawObject: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawObject_args:
+	!fill 8, $00
+
+!segment BSS
+; _drawDoor: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawDoor_args:
+	!fill 5, $00
+
+!segment BSS
+; _drawObjectsInSector: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_drawObjectsInSector_args:
+	!fill 3, $00
+
+!segment BSS
+; _ffeis: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
+_ffeis_args:
+	!fill 2, $00
