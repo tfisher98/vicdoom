@@ -1,0 +1,952 @@
+{
+ "pool": [
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40,
+  41,
+  42,
+  43,
+  44,
+  45,
+  46,
+  47,
+  62,
+  63,
+  138,
+  139,
+  140,
+  141,
+  142,
+  143
+ ],
+ "reserved": [
+  {
+   "addr": 0,
+   "owner": "cpu port (never)"
+  },
+  {
+   "addr": 1,
+   "owner": "cpu port (never)"
+  },
+  {
+   "addr": 2,
+   "owner": "var sp"
+  },
+  {
+   "addr": 3,
+   "owner": "var STATE_POSFALL"
+  },
+  {
+   "addr": 4,
+   "owner": "var sreg"
+  },
+  {
+   "addr": 5,
+   "owner": "var STATE_IMPPAIN"
+  },
+  {
+   "addr": 6,
+   "owner": "var regsave"
+  },
+  {
+   "addr": 7,
+   "owner": "var STATE_IMPMISSILE"
+  },
+  {
+   "addr": 8,
+   "owner": "var bitmaprows"
+  },
+  {
+   "addr": 9,
+   "owner": "var STATE_DMNCHASE"
+  },
+  {
+   "addr": 10,
+   "owner": "var ptr1"
+  },
+  {
+   "addr": 11,
+   "owner": "var STATE_DMNBITE"
+  },
+  {
+   "addr": 12,
+   "owner": "var ptr2"
+  },
+  {
+   "addr": 13,
+   "owner": "var yyyy"
+  },
+  {
+   "addr": 14,
+   "owner": "var ptr3"
+  },
+  {
+   "addr": 15,
+   "owner": "var STATE_CACBITE"
+  },
+  {
+   "addr": 16,
+   "owner": "var ptr4"
+  },
+  {
+   "addr": 17,
+   "owner": "var STATE_CACFALL"
+  },
+  {
+   "addr": 18,
+   "owner": "var tmp1"
+  },
+  {
+   "addr": 19,
+   "owner": "var tmp2"
+  },
+  {
+   "addr": 20,
+   "owner": "var tmp3"
+  },
+  {
+   "addr": 21,
+   "owner": "var tmp4"
+  },
+  {
+   "addr": 22,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 23,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 24,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 25,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 26,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 27,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 28,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 29,
+   "owner": "var regbank"
+  },
+  {
+   "addr": 48,
+   "owner": "var soundPointer"
+  },
+  {
+   "addr": 49,
+   "owner": "var soundPointer_hi"
+  },
+  {
+   "addr": 50,
+   "owner": "var songindex"
+  },
+  {
+   "addr": 51,
+   "owner": "var songindex_hy"
+  },
+  {
+   "addr": 52,
+   "owner": "var keys"
+  },
+  {
+   "addr": 53,
+   "owner": "var ctrlKeys"
+  },
+  {
+   "addr": 54,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 55,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 56,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 57,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 58,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 59,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 60,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 61,
+   "owner": "var numkeys"
+  },
+  {
+   "addr": 64,
+   "owner": "var tmple"
+  },
+  {
+   "addr": 65,
+   "owner": "var tmps"
+  },
+  {
+   "addr": 66,
+   "owner": "var tmp"
+  },
+  {
+   "addr": 67,
+   "owner": "var tmp_hi"
+  },
+  {
+   "addr": 68,
+   "owner": "var texIndex"
+  },
+  {
+   "addr": 69,
+   "owner": "var texI"
+  },
+  {
+   "addr": 70,
+   "owner": "var curX"
+  },
+  {
+   "addr": 71,
+   "owner": "var texY"
+  },
+  {
+   "addr": 72,
+   "owner": "var texY_hi"
+  },
+  {
+   "addr": 73,
+   "owner": "var height"
+  },
+  {
+   "addr": 74,
+   "owner": "var fullheight"
+  },
+  {
+   "addr": 75,
+   "owner": "var fullheight"
+  },
+  {
+   "addr": 76,
+   "owner": "var savex"
+  },
+  {
+   "addr": 77,
+   "owner": "var savex_hi"
+  },
+  {
+   "addr": 78,
+   "owner": "var savex_hi"
+  },
+  {
+   "addr": 79,
+   "owner": "var savex_hi"
+  },
+  {
+   "addr": 80,
+   "owner": "var angle"
+  },
+  {
+   "addr": 81,
+   "owner": "var cosa"
+  },
+  {
+   "addr": 82,
+   "owner": "var sina"
+  },
+  {
+   "addr": 83,
+   "owner": "var sina"
+  },
+  {
+   "addr": 84,
+   "owner": "var sina"
+  },
+  {
+   "addr": 85,
+   "owner": "var sina"
+  },
+  {
+   "addr": 86,
+   "owner": "var sina"
+  },
+  {
+   "addr": 87,
+   "owner": "var cameraX"
+  },
+  {
+   "addr": 88,
+   "owner": "var cameraX_hi"
+  },
+  {
+   "addr": 89,
+   "owner": "var cameraY"
+  },
+  {
+   "addr": 90,
+   "owner": "var cameraY_hi"
+  },
+  {
+   "addr": 91,
+   "owner": "var T1"
+  },
+  {
+   "addr": 92,
+   "owner": "var T2"
+  },
+  {
+   "addr": 93,
+   "owner": "var T2_hi"
+  },
+  {
+   "addr": 94,
+   "owner": "var PRODUCT"
+  },
+  {
+   "addr": 95,
+   "owner": "var PRODUCT_hi"
+  },
+  {
+   "addr": 96,
+   "owner": "var vertexCount"
+  },
+  {
+   "addr": 97,
+   "owner": "var vertexCounter"
+  },
+  {
+   "addr": 98,
+   "owner": "var vertexCounterPP"
+  },
+  {
+   "addr": 99,
+   "owner": "var x_L"
+  },
+  {
+   "addr": 100,
+   "owner": "var x_L"
+  },
+  {
+   "addr": 101,
+   "owner": "var x_R"
+  },
+  {
+   "addr": 102,
+   "owner": "var x_R"
+  },
+  {
+   "addr": 103,
+   "owner": "var outsideSector"
+  },
+  {
+   "addr": 104,
+   "owner": "var xToTransform"
+  },
+  {
+   "addr": 105,
+   "owner": "var xToTransform_hi"
+  },
+  {
+   "addr": 106,
+   "owner": "var yToTransform"
+  },
+  {
+   "addr": 107,
+   "owner": "var yToTransform_hi"
+  },
+  {
+   "addr": 108,
+   "owner": "var x0"
+  },
+  {
+   "addr": 109,
+   "owner": "var x0"
+  },
+  {
+   "addr": 110,
+   "owner": "var y0"
+  },
+  {
+   "addr": 111,
+   "owner": "var y0"
+  },
+  {
+   "addr": 112,
+   "owner": "var x1"
+  },
+  {
+   "addr": 113,
+   "owner": "var x1"
+  },
+  {
+   "addr": 114,
+   "owner": "var y1"
+  },
+  {
+   "addr": 115,
+   "owner": "var y1"
+  },
+  {
+   "addr": 116,
+   "owner": "var dx"
+  },
+  {
+   "addr": 117,
+   "owner": "var dy"
+  },
+  {
+   "addr": 118,
+   "owner": "var sx"
+  },
+  {
+   "addr": 119,
+   "owner": "var sx"
+  },
+  {
+   "addr": 120,
+   "owner": "var sy"
+  },
+  {
+   "addr": 121,
+   "owner": "var sy"
+  },
+  {
+   "addr": 122,
+   "owner": "var ndxp1"
+  },
+  {
+   "addr": 123,
+   "owner": "var err"
+  },
+  {
+   "addr": 124,
+   "owner": "var addr"
+  },
+  {
+   "addr": 125,
+   "owner": "var addr"
+  },
+  {
+   "addr": 126,
+   "owner": "var chk"
+  },
+  {
+   "addr": 127,
+   "owner": "var drewAPixel"
+  },
+  {
+   "addr": 128,
+   "owner": "var edgeIndex"
+  },
+  {
+   "addr": 129,
+   "owner": "var sectorIndex"
+  },
+  {
+   "addr": 130,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 131,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 132,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 133,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 134,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 135,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 136,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 137,
+   "owner": "var numberOfVerts"
+  },
+  {
+   "addr": 144,
+   "owner": "KERNAL ROM writes ($e43e $f2d3 $e38c)"
+  },
+  {
+   "addr": 145,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 146,
+   "owner": "KERNAL ROM writes ($f188 $e096)"
+  },
+  {
+   "addr": 147,
+   "owner": "KERNAL ROM writes ($f26c $e096)"
+  },
+  {
+   "addr": 148,
+   "owner": "KERNAL ROM writes ($e508 $e34e $e096)"
+  },
+  {
+   "addr": 149,
+   "owner": "KERNAL ROM writes ($e511 $e353 $e4d2)"
+  },
+  {
+   "addr": 150,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 151,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 152,
+   "owner": "KERNAL ROM writes ($efca $f1e6 $f224)"
+  },
+  {
+   "addr": 153,
+   "owner": "KERNAL ROM writes ($f23a $e096 $f123)"
+  },
+  {
+   "addr": 154,
+   "owner": "KERNAL ROM writes ($f236 $f169 $e096)"
+  },
+  {
+   "addr": 155,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 156,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 157,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 158,
+   "owner": "KERNAL ROM writes ($f285 $e096)"
+  },
+  {
+   "addr": 159,
+   "owner": "KERNAL ROM writes ($f28e $e096 $f89a)"
+  },
+  {
+   "addr": 160,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 161,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 162,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 163,
+   "owner": "KERNAL ROM writes ($e349 $e350 $e096)"
+  },
+  {
+   "addr": 164,
+   "owner": "KERNAL ROM writes ($e43e $e096)"
+  },
+  {
+   "addr": 165,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 166,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 167,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 168,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 169,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 170,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 171,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 172,
+   "owner": "KERNAL ROM writes ($fc4e $e096 $f8f2)"
+  },
+  {
+   "addr": 173,
+   "owner": "KERNAL ROM writes ($fc50 $e096 $f8f4)"
+  },
+  {
+   "addr": 174,
+   "owner": "KERNAL ROM writes ($f2fe $f2b3 $e096)"
+  },
+  {
+   "addr": 175,
+   "owner": "KERNAL ROM writes ($f302 $f2b8 $e096)"
+  },
+  {
+   "addr": 176,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 177,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 178,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 179,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 180,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 181,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 182,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 183,
+   "owner": "KERNAL ROM writes ($f731 $f3b3 $f29d)"
+  },
+  {
+   "addr": 184,
+   "owner": "KERNAL ROM writes ($f215 $f738 $e096)"
+  },
+  {
+   "addr": 185,
+   "owner": "KERNAL ROM writes ($f21a $f73c $efd5)"
+  },
+  {
+   "addr": 186,
+   "owner": "KERNAL ROM writes ($f21f $f73a $e096)"
+  },
+  {
+   "addr": 187,
+   "owner": "KERNAL ROM writes ($f733 $e096)"
+  },
+  {
+   "addr": 188,
+   "owner": "KERNAL ROM writes ($f735 $e096)"
+  },
+  {
+   "addr": 189,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 190,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 191,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 192,
+   "owner": "literal in drawColumnAsm_c128"
+  },
+  {
+   "addr": 193,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 194,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 195,
+   "owner": "KERNAL ROM writes ($f265 $e096 $e05b)"
+  },
+  {
+   "addr": 196,
+   "owner": "KERNAL ROM writes ($f267 $e096 $e05d)"
+  },
+  {
+   "addr": 197,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 198,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 199,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 200,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 201,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 202,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 203,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 204,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 205,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 206,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 207,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 208,
+   "owner": "var KEY_COUNT"
+  },
+  {
+   "addr": 209,
+   "owner": "var KEY_COUNT"
+  },
+  {
+   "addr": 210,
+   "owner": "var KEY_COUNT"
+  },
+  {
+   "addr": 211,
+   "owner": "var SHFLG"
+  },
+  {
+   "addr": 212,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 213,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 214,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 215,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 216,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 217,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 218,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 219,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 220,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 221,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 222,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 223,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 224,
+   "owner": "KERNAL ROM writes ($c166 $cd39 $e096)"
+  },
+  {
+   "addr": 225,
+   "owner": "KERNAL ROM writes ($c17a $cd39 $e096)"
+  },
+  {
+   "addr": 226,
+   "owner": "KERNAL ROM writes ($c17e $cd39 $e096)"
+  },
+  {
+   "addr": 227,
+   "owner": "KERNAL ROM writes ($c191 $cd39 $e096)"
+  },
+  {
+   "addr": 228,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 229,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 230,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 231,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 232,
+   "owner": "KERNAL ROM writes ($cc8d $ef10 $c154)"
+  },
+  {
+   "addr": 233,
+   "owner": "KERNAL ROM writes ($cc88 $ef0c $c15a)"
+  },
+  {
+   "addr": 234,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 235,
+   "owner": "KERNAL ROM writes ($cc8b $cbc3 $cbca)"
+  },
+  {
+   "addr": 236,
+   "owner": "KERNAL ROM writes ($cbfc $cc86 $cc18)"
+  },
+  {
+   "addr": 237,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 238,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 239,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 240,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 241,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 242,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 243,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 244,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 245,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 246,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 247,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 248,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 249,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 250,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 251,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 252,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 253,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 254,
+   "owner": "KERNAL area (reserved, not seen written)"
+  },
+  {
+   "addr": 255,
+   "owner": "KERNAL area (reserved, not seen written)"
+  }
+ ]
+}

@@ -13,7 +13,8 @@ import { freePort, launch, textMonitor, LAUNCH_FLAGS } from './vice.mjs';
 
 const hex = n => n.toString(16);
 
-export async function runScenario(d64, imgDir, sc, { log = () => {} } = {}) {
+// opts: log(msg); setup(mon) after the _readInput breakpoint is set (e.g. a tracepoint); onReply(hit, text) with everything the monitor printed up to that hit
+export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply } = {}) {
   const syms = JSON.parse(readFileSync(join(imgDir, 'syms.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(imgDir, 'vars.json'), 'utf8'));
   const addr = n => { if (syms[n] === undefined) throw new Error(`scenario ${sc.name}: no symbol ${n}`); return syms[n]; };
@@ -27,12 +28,14 @@ export async function runScenario(d64, imgDir, sc, { log = () => {} } = {}) {
     const mon = await textMonitor(port, { replyMs: 300000 });
     const RI = addr('_readInput');
     await mon.cmd(`break ${hex(RI)}`);
+    if (setup) await setup(mon, addr);
     const poke = async obj => { for (const [n, val] of Object.entries(obj)) await mon.cmd(`> ${hex(addr(n))} ${[].concat(val).map(b => b.toString(16)).join(' ')}`); };
     const out = {};
     for (let h = 1; h <= sc.hits; h++) {
       let o = await mon.cmd('x');
-      for (let k = 0; k < 40 && mon.pcOf(o) !== RI; k++) o = await mon.cmd('x');   // autostart can enter the monitor early on: resume
+      for (let k = 0; k < 40 && mon.pcOf(o) !== RI; k++) { onReply?.(0, o); o = await mon.cmd("x"); }   // autostart can enter the monitor early on (or the boot loads files before the first frame): resume
       if (mon.pcOf(o) !== RI) throw new Error(`scenario ${sc.name}, hit ${h}: stopped at $${hex(mon.pcOf(o))}, not _readInput`);
+      onReply?.(h, o);
       for (const e of sc.events) if (e.at === h) await poke(e.poke);
       for (const hd of sc.holds ?? []) if (h >= hd.from && h < hd.to) await poke(hd.poke);
       if (sc.checkpoints.includes(h)) {
