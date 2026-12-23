@@ -15,3 +15,6 @@ map.txt
 *.lastbuildstate
 .suo
 *.lst
+mjs/build/
+mjs/gen/
+*.log
