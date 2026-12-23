@@ -6,7 +6,7 @@ tosumul0ax:
 	ldy #$00
 	sty sreg
 	sty sreg+1
-mul32:
+lmul_mul32:
 tosmuleax:
 tosumuleax:
 	sta ptr1
@@ -29,7 +29,7 @@ tosumuleax:
 	sta tmp3
 	sta tmp2
 	ldy #$20
-lmul_L8a69:
+lmul_L0:
 	lsr tmp4
 	ror tmp3
 	ror tmp2
@@ -38,7 +38,7 @@ lmul_L8a69:
 	ror sreg
 	ror ptr1+1
 	ror ptr1
-	bcc lmul_L8a91
+	bcc lmul_L1
 	clc
 	adc ptr3
 	pha
@@ -52,9 +52,9 @@ lmul_L8a69:
 	adc tmp4
 	sta tmp4
 	pla
-lmul_L8a91:
+lmul_L1:
 	dey
-	bpl lmul_L8a69
+	bpl lmul_L0
 	lda ptr1
 	ldx ptr1+1
 	rts

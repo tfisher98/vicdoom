@@ -37,7 +37,7 @@ udiv32:
 	sta tmp3
 	sta tmp4
 	ldy #$20
-ludiv_L8b8d:
+ludiv_L0:
 	asl ptr1
 	rol ptr1+1
 	rol sreg
@@ -54,7 +54,7 @@ ludiv_L8b8d:
 	sbc ptr4
 	lda tmp4
 	sbc ptr4+1
-	bcc ludiv_L8bc1
+	bcc ludiv_L1
 	sta tmp4
 	pla
 	sbc ptr3
@@ -66,9 +66,9 @@ ludiv_L8b8d:
 	sbc ptr4
 	sta tmp3
 	inc ptr1
-ludiv_L8bc1:
+ludiv_L1:
 	pla
 	dey
-	bne ludiv_L8b8d
+	bne ludiv_L0
 	sta ptr2
 	rts

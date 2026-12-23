@@ -101,6 +101,36 @@ function report(res, todo, ref) {
   return { bad, ok };
 }
 
+// ---- natural: the cfg lays everything out ----
+function natural(ref) {
+  const cfg = parseCfg();
+  const order = ref.modules.map(m => modName(m.short));            // the original's link order
+  const mods = order.map(readModule);
+  mods.forEach((m, i) => { if (!m) throw new Error(`no asm for module ${order[i]}`); });
+  const lines = [], todo = [];
+  const eqf = join(HERE, 'asm/rt/_equates.asm');
+  if (existsSync(eqf)) readFileSync(eqf, 'latin1').split(/\r?\n/).forEach((text, i) => lines.push({ text, src: `_equates:${i + 1}` }));
+  const known = new Set(cfg.segments.map(s => s.name));
+  for (const m of mods) for (const [seg, ls] of m.chunks) if (!known.has(seg) && ls.some(x => x.text.replace(/;.*$/, '').trim() !== '')) throw new Error(`${m.name}: content in segment ${seg}, which the cfg does not define`);
+  for (const mem of cfg.memory) {
+    const segs = cfg.segments.filter(s => s.load === mem.name);
+    if (!segs.length) continue;
+    lines.push({ text: '!chunk -', src: 'link' }, { text: `* = ${hx(mem.start)}`, src: `cfg:${mem.name}` });
+    for (const s of segs) {
+      if (s.align) lines.push({ text: '!chunk -', src: 'link' }, { text: `!align ${s.align}`, src: `cfg:${s.name}` });
+      for (const m of mods) {
+        const ls = m.chunks.get(s.name); if (!ls) continue;
+        lines.push({ text: `!chunk ${m.name}:${s.name}`, src: 'link' }, ...ls);
+        const rm = ref.modules.find(x => modName(x.short) === m.name);
+        todo.push({ mod: m.name, seg: s.name, rc: rm.segs[s.name] });
+      }
+      // ld65 appends one zero byte to INIT for the (empty) constructor table; __CONSTRUCTOR_TABLE__ follows it
+      if (s.name === 'INIT') lines.push({ text: '!chunk -', src: 'link' }, { text: '	!byte 0', src: 'link' });
+    }
+  }
+  return { lines, todo, cfg };
+}
+
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === 'pinned') {
   const ref = loadRef();
@@ -109,4 +139,38 @@ if (mode === 'pinned') {
   const { bad, ok } = report(res, todo, ref);
   console.log(bad ? `pinned: ${bad} chunk(s) differ, ${ok} equal` : `pinned: all ${ok} chunk(s) equal the original's`);
   process.exit(bad ? 1 : 0);
+} else if (mode === 'natural') {
+  const ref = loadRef();
+  const { lines, todo, cfg } = natural(ref);
+  const res = assemble(lines);
+  const { bad, ok } = report(res, todo.filter(t => t.rc), ref);
+  // labels: every symbol the original linked must have the same address here
+  let lb = 0; for (const [n, a] of ref.labels) { if (/^__.*__$/.test(n) || !ref.exports.has(n)) continue; const g = res.labels.get(n); if (g !== a) { lb++; if (lb <= 12) console.log(`  LABEL ${n}: got ${g === undefined ? 'undefined' : hx(g)} want ${hx(a)}`); } }
+  // files: what the cfg writes where
+  mkdirSync(join(HERE, 'build/img'), { recursive: true });
+  // ld65's output files are CONCATENATIONS, not memory images: each memory area with a file contributes its non-bss segments' bytes from the area start to the end
+  // of the last of them (zero-filled where nothing was emitted), padded to the area's size when it says fill=yes. The areas of one file follow each other with
+  // no regard for their addresses -- the main program's HILUTS table (all .res zeros, $9800) lands at the file offset where DATA ended ($946e), and exomizer then
+  // loads those zeros there.
+  const files = new Map();      // file -> Buffer[]
+  for (const mem of cfg.memory) {
+    if (!mem.file) continue; const f = mem.file === '%O' ? 'doom_u128.prg' : mem.file;
+    let hi = mem.start;
+    for (const s of cfg.segments.filter(s => s.load === mem.name && !['bss', 'zp'].includes(s.type))) for (const t of todo.filter(t => t.seg === s.name)) { const c = res.chunks.find(c => c.id === `${t.mod}:${t.seg}`); if (c.end > c.start) hi = Math.max(hi, c.end); }
+    if (mem.fill) hi = mem.start + mem.size;
+    if (hi === mem.start) continue;
+    const buf = Buffer.alloc(hi - mem.start); for (let a = mem.start; a < hi; a++) buf[a - mem.start] = res.mem[a];
+    (files.get(f) ?? files.set(f, []).get(f)).push(buf);
+  }
+  let fb = 0;
+  for (const [f, parts] of files) {
+    const out = Buffer.concat(parts);
+    writeFileSync(join(HERE, 'build/img', f), out);
+    const want = readFileSync(join(ROOT, f)); let nd = 0, first = -1;
+    for (let i = 0; i < Math.max(out.length, want.length); i++) if (out[i] !== want[i]) { nd++; if (first < 0) first = i; }
+    console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes (want ${want.length})  ${nd ? `${nd} differ, first at +${first}` : 'identical'}`);
+    if (nd) fb++;
+  }
+  console.log(bad || lb || fb ? `natural: ${bad} chunk(s), ${lb} label(s), ${fb} file(s) differ` : `natural: all ${ok} chunks, all labels and all ${files.size} files equal the original's`);
+  process.exit(bad || lb || fb ? 1 : 0);
 } else if (mode) { console.error('usage: link.mjs pinned <module...> | natural'); process.exit(2); }

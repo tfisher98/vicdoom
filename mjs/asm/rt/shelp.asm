@@ -4,17 +4,17 @@
 popsargs:
 	stx tmp2
 	cpx #$00
-	bpl shelp_L8d0a
+	bpl shelp_L1
 	jsr negax
-shelp_L8d0a:
+shelp_L1:
 	sta ptr4
 	stx ptr4+1
 	jsr popax
 	stx tmp1
 	cpx #$00
-	bpl L2
+	bpl shelp_L2
 	jsr negax
-L2:
+shelp_L2:
 	sta sreg
 	stx sreg+1
 	rts

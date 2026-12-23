@@ -6,21 +6,21 @@ _cputsxy:
 	stx ptr1+1
 	jsr popa
 	jsr _gotoxy
-	jmp L0
+	jmp cputs_L0
 _cputs:
 	sta ptr1
 	stx ptr1+1
-L0:
+cputs_L0:
 	ldy #$00
-L1:
+cputs_L1:
 	lda (ptr1),y
-	beq L9
+	beq cputs_L9
 	iny
 	sty tmp1
 	jsr _cputc
 	ldy tmp1
-	bne L1
+	bne cputs_L1
 	inc ptr1+1
-	bne L1
-L9:
+	bne cputs_L1
+cputs_L9:
 	rts

@@ -12,7 +12,7 @@ ptr1:
 ptr2:
 	!res 2
 ptr3:
-MMU_CFG_CC65:
+rt_zeropage_MMU_CFG_CC65:
 	!res 2
 ptr4:
 	!res 2

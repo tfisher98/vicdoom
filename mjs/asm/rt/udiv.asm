@@ -16,8 +16,8 @@ udiv16:
 	sta ptr1+1
 	ldy #$10
 	ldx ptr4+1
-	beq @L0
-udiv_L8dcf:
+	beq udiv_udiv16by8a
+udiv_L0:
 	asl sreg
 	rol sreg+1
 	rol
@@ -26,31 +26,30 @@ udiv_L8dcf:
 	cmp ptr4
 	lda ptr1+1
 	sbc ptr4+1
-	bcc udiv_L8de7
+	bcc udiv_L1
 	sta ptr1+1
 	pla
 	sbc ptr4
 	pha
 	inc sreg
-udiv_L8de7:
+udiv_L1:
 	pla
 	dey
-	bne udiv_L8dcf
+	bne udiv_L0
 	sta ptr1
 	rts
-@L0:
-udiv16by8a:
+udiv_udiv16by8a:
 	asl sreg
 	rol sreg+1
 	rol
-	bcs @L1
+	bcs udiv_L8df9
 	cmp ptr4
-	bcc @L2
-@L1:
+	bcc udiv_L8dfd
+udiv_L8df9:
 	sbc ptr4
 	inc sreg
-@L2:
+udiv_L8dfd:
 	dey
-	bne @L0
+	bne udiv_udiv16by8a
 	sta ptr1
 	rts

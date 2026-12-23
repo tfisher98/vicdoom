@@ -5,12 +5,12 @@ tosmulax:
 tosumulax:
 	sta ptr4
 	txa
-	beq @L3
+	beq mul_L8c2c
 	stx ptr4+1
 	jsr popsreg
 	lda #$00
 	ldx sreg+1
-	beq @L4
+	beq mul_L8c2f
 	sta tmp1
 	ldy #$10
 	lsr ptr4+1
@@ -34,9 +34,9 @@ mul_L8c1d:
 	lda ptr4
 	ldx ptr4+1
 	rts
-@L3:
+mul_L8c2c:
 	jmp mul8x16
-@L4:
+mul_L8c2f:
 	ldy sreg
 	ldx ptr4
 	stx sreg

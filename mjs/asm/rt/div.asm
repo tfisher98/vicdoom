@@ -9,9 +9,9 @@ tosdivax:
 	ldx sreg+1
 	lda tmp1
 	eor tmp2
-	bpl div_L88c3
+	bpl div_Pos
 	lda sreg
 	jmp negax
-div_L88c3:
+div_Pos:
 	lda sreg
 	rts

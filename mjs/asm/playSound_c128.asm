@@ -80,7 +80,7 @@ soundPriorities:
 ; shotgn, stnmov, sawidl, sawful, sawhit, punch
 	!byte 2, 0, 0, 1, 2, 2
 
-soundPointer = $30
+playSound_c128__soundPointer = $30
 soundIndex:
 	!byte $ff
 soundPriority:
@@ -155,7 +155,7 @@ playSound_c128_u2:
 	ldy soundCount
 	cpy soundMax
 	beq playSoundIrq_stopPlaying
-	lda (soundPointer),y
+	lda (playSound_c128__soundPointer),y
 ; scale the sample back from 0..15
 	asl
 	asl
@@ -318,12 +318,12 @@ _playSound:	; .proc _playSound
 	sta soundIndex
 ; then set up the pointer to the data
 	lda soundTable,y
-	sta soundPointer
+	sta playSound_c128__soundPointer
 	lda soundTable+1,y
-	sta soundPointer+1
+	sta playSound_c128__soundPointer+1
 ; then the counters
 	ldy #0
-	lda (soundPointer),y
+	lda (playSound_c128__soundPointer),y
 	tay
 	iny
 	sty soundMax

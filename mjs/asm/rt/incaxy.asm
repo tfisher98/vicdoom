@@ -7,7 +7,7 @@ incaxy:
 	sty tmp1
 	clc
 	adc tmp1
-	bcc @L9
+	bcc incaxy_L890a
 	inx
-@L9:
+incaxy_L890a:
 	rts

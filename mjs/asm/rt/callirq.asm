@@ -5,19 +5,19 @@ callirq:
 	ldy #$00
 callirq_y:
 	clc
-callirq_L942e:
+callirq_loop:
 	dey
 	lda _weaponSymbol,y
-	sta callirq_L943f+2
+	sta callirq_jmpvec+2
 	dey
 	lda _weaponSymbol,y
-	sta callirq_L943f+1
-	sty callirq_L9444+1
-callirq_L943f:
+	sta callirq_jmpvec+1
+	sty callirq_index+1
+callirq_jmpvec:
 	jsr IOBASE+12
-	bcs done
-callirq_L9444:
+	bcs callirq_done
+callirq_index:
 	ldy #$ff
-	bne callirq_L942e
-done:
+	bne callirq_loop
+callirq_done:
 	rts

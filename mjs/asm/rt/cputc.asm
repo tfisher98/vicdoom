@@ -8,20 +8,20 @@ _cputcxy:
 	pla
 _cputc:
 	cmp #$0a
-	beq cr
+	beq cputc_cr
 	cmp #$0d
-	bne cputc_L8717
+	bne cputc_L2
 	jmp newline
-cputc_L8717:
+cputc_L2:
 	cmp #$20
 	bcc cputdirect
 	tay
-	bmi cputc_L8738
+	bmi cputc_L5
 	cmp #$60
-	bcc cputc_L8726
+	bcc cputc_L3
 	and #$df
 	bne cputdirect
-cputc_L8726:
+cputc_L3:
 	and #$3f
 cputdirect:
 	tax
@@ -34,16 +34,16 @@ cputdirect:
 	pla
 	sta SCROLL
 	rts
-cputc_L8738:
+cputc_L5:
 	and #$7f
 	cmp #$7e
-	bne L6
+	bne cputc_L6
 	lda #$5e
 	bne cputdirect
-L6:
+cputc_L6:
 	ora #$40
 	bne cputdirect
-cr:
+cputc_cr:
 	lda #$00
 	sta CURS_X
 plot:

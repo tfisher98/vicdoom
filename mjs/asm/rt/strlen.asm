@@ -6,14 +6,14 @@ _strlen:
 	stx ptr1+1
 	ldx #$00
 	ldy #$00
-strlen_L8764:
+strlen_L1:
 	lda (ptr1),y
-	beq strlen_L8770
+	beq strlen_L9
 	iny
-	bne strlen_L8764
+	bne strlen_L1
 	inc ptr1+1
 	inx
-	bne strlen_L8764
-strlen_L8770:
+	bne strlen_L1
+strlen_L9:
 	tya
 	rts

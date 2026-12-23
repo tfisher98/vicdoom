@@ -8,20 +8,21 @@ zerobss:
 	sta ptr1+1
 	lda #$00
 	tay
+zerobss_L1:
 	ldx #$02
-	beq zerobss_L3719
-zerobss_L370f:
+	beq zerobss_L3
+zerobss_L2:
 	sta (ptr1),y
 	iny
-	bne zerobss_L370f
+	bne zerobss_L2
 	inc ptr1+1
 	dex
-	bne zerobss_L370f
-zerobss_L3719:
+	bne zerobss_L2
+zerobss_L3:
 	cpy #$b0
-	beq zerobss_L3722
+	beq zerobss_L4
 	sta (ptr1),y
 	iny
-	bne zerobss_L3719
-zerobss_L3722:
+	bne zerobss_L3
+zerobss_L4:
 	rts

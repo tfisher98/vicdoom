@@ -165,8 +165,10 @@ export function translate(modules, { inc = [], defined = [] } = {}) {
   // exported names and file-scope definitions, to find clashes
   const exported = new Set(), rootDefs = new Map();      // flat root name -> [module names]
   for (const m of mods) {
-    for (const it of m.items) if (it.k === 'sym' && /export|global/.test(it.dir)) it.names.forEach(n => exported.add(n.replace(/\s*:?=.*$/, '')));
-    for (const it of m.items) if (it.k === 'equ' && it.exported) exported.add(it.name);
+    m.exp = new Set();      // this module's own exports: a name another module also defines is prefixed only in the modules that do NOT export it
+    for (const it of m.items) if (it.k === 'sym' && /export|global/.test(it.dir)) it.names.forEach(n => m.exp.add(n.replace(/\s*:?=.*$/, '')));
+    for (const it of m.items) if (it.k === 'equ' && it.exported) m.exp.add(it.name);
+    for (const n of m.exp) exported.add(n);
   }
   for (const m of mods) {
     m.res = resolveModule(m.name, m.items, null);
@@ -179,11 +181,11 @@ export function translate(modules, { inc = [], defined = [] } = {}) {
       if (rootLevel && !cur.has(n)) { cur.add(n); (rootDefs.get(n) ?? rootDefs.set(n, []).get(n)).push(m.name); }
     }
   }
-  const clash = new Set([...rootDefs].filter(([n, ms]) => ms.length > 1 && !exported.has(n)).map(([n]) => n));
+  const clash = new Set([...rootDefs].filter(([n, ms]) => ms.length > 1).map(([n]) => n));
   const outputs = [];
   for (const m of mods) {
     const { defs, flatOfScope } = m.res;
-    const prefixed = n => clash.has(n) && !exported.has(n);
+    const prefixed = n => clash.has(n) && !m.exp.has(n);
     // apply the clash prefix to root-level flat names (and so, since inner names build on the scope's flat name, to everything inside a prefixed proc)
     for (const [sk, mp] of defs) for (const [n, fl] of mp) if (sk === '' && prefixed(n)) mp.set(n, `${m.name}__${n}`);
     for (const [sk, fl] of flatOfScope) if (sk !== '') { const top = sk.split('/')[0]; if (prefixed(top) && fl.startsWith(top)) flatOfScope.set(sk, `${m.name}__${fl}`); }

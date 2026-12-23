@@ -50,20 +50,23 @@ export function loadRef(root = ROOT) {
   }
   for (const m of modules) for (const [sn, c] of Object.entries(m.segs)) c.addr = (segments[sn]?.start ?? 0) + c.off;
 
-  const labels = new Map();
+  // the map's Exports list: the names that really are global. The label file also lists every module-local symbol (done, loop, ...).
+  const exports = new Set();
+  { let on = false; for (const l of map) { if (/^Exports list:/.test(l)) { on = true; continue; } if (/^Imports list:/.test(l)) break; if (on) for (const m of l.matchAll(/(\S+)\s+[0-9A-F]{6}\s+[A-Z]*/g)) exports.add(m[1]); } }
+  const labels = new Map(), labelList = [];     // labelList keeps duplicates: the label file lists a module's non-exported symbols (done, loop ...) too, once per module
   const lbl = join(root, 'doom128.lbl');
   if (existsSync(lbl)) for (const l of readFileSync(lbl, 'latin1').split(/\r?\n/)) {
-    const m = /^al ([0-9A-F]{6}) \.(\S+)/.exec(l); if (m) labels.set(m[2], parseInt(m[1], 16));
+    const m = /^al ([0-9A-F]{6}) \.(\S+)/.exec(l); if (m) { labels.set(m[2], parseInt(m[1], 16)); labelList.push([m[2], parseInt(m[1], 16)]); }
   }
   const read = (short, seg) => {
     const m = modules.find(x => x.short === short); const c = m?.segs[seg];
     if (!c || !c.size || BSS_SEGS.has(seg)) return [];
     return Array.from(mem.subarray(c.addr, c.addr + c.size));
   };
-  return { mem, has, modules, segments, labels, read, root };
+  return { mem, has, modules, segments, labels, labelList, exports, read, root };
 }
 
-if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('refimage.mjs')) {
+if (process.argv[1]?.endsWith('refimage.mjs')) {
   const ref = loadRef();
   console.log(`modules ${ref.modules.length}, segments ${Object.keys(ref.segments).length}, labels ${ref.labels.size}`);
   console.log('segment'.padEnd(11), 'start  end    size   | module chunks: sum  bytes-in-picture');

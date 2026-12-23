@@ -10,11 +10,11 @@ tosulong:
 	sta (sp),y
 	ldy #$03
 	lda (sp),y
-toslong1:
+toslong_toslong1:
 	ldy #$01
 	sta (sp),y
 	lda #$00
-toslong2:
+toslong_toslong2:
 	iny
 	sta (sp),y
 	iny
@@ -30,8 +30,8 @@ toslong:
 	sta (sp),y
 	ldy #$03
 	lda (sp),y
-	bpl toslong1
+	bpl toslong_toslong1
 	ldy #$01
 	sta (sp),y
 	lda #$ff
-	bne toslong2
+	bne toslong_toslong2

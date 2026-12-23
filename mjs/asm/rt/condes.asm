@@ -3,42 +3,42 @@
 !segment CODE
 donelib:
 	ldy #$00
-	beq condes_L887c
+	beq condes_exit
 	lda #$d1
 	ldx #$91
 	jmp condes
-condes_L887c:
+condes_exit:
 	rts
 
 !segment DATA
 condes:
-	sta fetch1+1
-	stx fetch1+2
-	sta fetch2+1
-	stx fetch2+2
-loop:
+	sta condes_fetch1+1
+	stx condes_fetch1+2
+	sta condes_fetch2+1
+	stx condes_fetch2+2
+condes_loop:
 	dey
-fetch1:
+condes_fetch1:
 	lda IOBASE+12,y
-	sta jmpvec+2
+	sta condes_jmpvec+2
 	dey
-fetch2:
+condes_fetch2:
 	lda IOBASE+12,y
-	sta jmpvec+1
-	sty index+1
-jmpvec:
+	sta condes_jmpvec+1
+	sty condes_index+1
+condes_jmpvec:
 	jsr IOBASE+12
-index:
+condes_index:
 	ldy #$ff
-	bne loop
+	bne condes_loop
 	rts
 
 !segment INIT
 initlib:
 	ldy #$00
-	beq exit
+	beq condes_exit_372e
 	lda #$30
 	ldx #$37
 	jmp condes
-exit:
+condes_exit_372e:
 	rts

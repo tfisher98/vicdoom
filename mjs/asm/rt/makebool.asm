@@ -2,46 +2,46 @@
 
 !segment CODE
 boolne:
-	bne ret1
+	bne makebool_ret1
 	ldx #$00
 	txa
 	rts
 booleq:
-	beq ret1
+	beq makebool_ret1
 	ldx #$00
 	txa
 	rts
 boolle:
-	beq ret1
+	beq makebool_ret1
 boollt:
-	bmi ret1
+	bmi makebool_ret1
 	ldx #$00
 	txa
 	rts
 boolgt:
-	beq makebool_L8be0
+	beq makebool_L0
 boolge:
-	bpl ret1
-makebool_L8be0:
+	bpl makebool_ret1
+makebool_L0:
 	ldx #$00
 	txa
 	rts
 boolule:
-	beq ret1
+	beq makebool_ret1
 boolult:
-	bcc ret1
+	bcc makebool_ret1
 	ldx #$00
 	txa
 	rts
 boolugt:
-	beq makebool_L8bf0
+	beq makebool_L1
 booluge:
-	bcs ret1
-makebool_L8bf0:
+	bcs makebool_ret1
+makebool_L1:
 	ldx #$00
 	txa
 	rts
-ret1:
+makebool_ret1:
 	ldx #$00
 	lda #$01
 	rts

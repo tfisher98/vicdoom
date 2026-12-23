@@ -19,7 +19,7 @@ color_L86b0:
 	txa
 	and #$0f
 	ldx #$00
-vdctovic:
+color_vdctovic:
 	ldy #$10
 color_L86c3:
 	cmp $ce5b,y
@@ -43,7 +43,7 @@ color_L86db:
 	pha
 	ldx #$1a
 	jsr CURS_OFF+59
-	jsr vdctovic
+	jsr color_vdctovic
 	tay
 	pla
 	ldx #$1a

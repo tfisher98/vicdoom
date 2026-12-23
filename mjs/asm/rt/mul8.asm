@@ -9,7 +9,7 @@ mul8x16:
 	lda #$00
 	ldy #$08
 	ldx sreg+1
-	beq mul8x8
+	beq mul8_mul8x8
 mul8x16a:
 	sta ptr4+1
 	lsr ptr4
@@ -31,7 +31,7 @@ mul8_L8c5b:
 	tax
 	lda ptr4
 	rts
-mul8x8:
+mul8_mul8x8:
 	lsr ptr4
 mul8_L8c69:
 	bcc mul8_L8c6e

@@ -5,7 +5,7 @@ poplsargs:
 	jsr getlop
 	lda sreg+1
 	sta tmp1
-	bpl lshelp_L8aff
+	bpl lshelp_L1
 	clc
 	lda ptr1
 	eor #$ff
@@ -23,10 +23,10 @@ poplsargs:
 	eor #$ff
 	adc #$00
 	sta sreg+1
-lshelp_L8aff:
+lshelp_L1:
 	lda ptr4+1
 	sta tmp2
-	bpl lshelp_L8b26
+	bpl lshelp_L2
 	clc
 	lda ptr3
 	eor #$ff
@@ -44,5 +44,5 @@ lshelp_L8aff:
 	eor #$ff
 	adc #$00
 	sta ptr4+1
-lshelp_L8b26:
+lshelp_L2:
 	rts

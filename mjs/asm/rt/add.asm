@@ -16,8 +16,8 @@ tosaddax:
 	lda sp
 	adc #$02
 	sta sp
-	bcc add_L878a
+	bcc add_L1
 	inc sp+1
-add_L878a:
+add_L1:
 	pla
 	rts

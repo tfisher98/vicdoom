@@ -1,30 +1,47 @@
 ; crt0  (cc65 runtime library module crt0.o; disassembled from the original build by rtgen.mjs -- no source exists here)
 
 !segment BSS
-spsave:
+crt0_spsave:
 	!res 1
-mmusave:
+crt0_mmusave:
 	!res 1
 
 !segment STARTUP
 	!byte $01,$1c
-Head:
+crt0_Head:
 	anc #$1c
 	dcp (sp),y
-	!byte $9e,$37,$31,$38,$31,$00
-@Next:
-	brk
-	!byte $00,$20,$cc,$ff,$a9,$0e,$20,$d2
-	!byte $ff,$ad,$00,$ff,$48,$a9,$0e,$8d
-	!byte $00,$ff,$a2,$19,$b5,$02,$9d,$6e
-	!byte $94,$ca,$10,$f8,$20,$00,$37,$68
-	!byte $8d,$33,$97,$ba,$8e,$32,$97,$a9
-	!byte $00,$85,$02,$a9,$98,$85,$03,$a9
-	!byte $00,$f0,$18,$ad,$14,$03,$ae,$15
-	!byte $03,$8d,$fe,$02,$8e,$ff,$02,$a9
-	!byte $8d,$a2,$19,$78,$8d,$14,$03,$8e
-	!byte $15,$03,$58
-NoIRQ1:
+	!byte $9e,$37,$31,$38,$31,$00,$00,$00
+	!byte $20,$cc,$ff,$a9,$0e,$20,$d2,$ff
+	!byte $ad,$00,$ff,$48,$a9,$0e,$8d,$00
+	!byte $ff,$a2,$19
+crt0_L1:
+	lda sp,x
+	sta crt0_zpsave,x
+	dex
+	bpl crt0_L1
+	jsr zerobss
+	pla
+	sta crt0_mmusave
+	tsx
+	stx crt0_spsave
+	lda #$00
+	sta sp
+	lda #$98
+	sta sp+1
+	lda #$00
+	beq crt0_NoIRQ1
+	lda IRQVec
+	ldx IRQVec+1
+	sta $02fe
+	stx $02ff
+	lda #$8d
+	ldx #$19
+	sei
+	sta IRQVec
+	stx IRQVec+1
+	cli
+crt0_NoIRQ1:
 	jsr initlib
 	lda #$00
 	sta FNAM_BANK
@@ -33,30 +50,30 @@ _exit:
 	jsr donelib
 	pha
 	lda #$00
-	beq NoIRQ2
+	beq crt0_NoIRQ2
 	lda $02fe
 	ldx $02ff
 	sei
 	sta IRQVec
 	stx IRQVec+1
 	cli
-NoIRQ2:
+crt0_NoIRQ2:
 	ldx #$19
-crt0_L1c79:
-	lda zpsave,x
+crt0_L2:
+	lda crt0_zpsave,x
 	sta sp,x
 	dex
-	bpl crt0_L1c79
+	bpl crt0_L2
 	pla
 	sta ST
-	ldx spsave
+	ldx crt0_spsave
 	txs
-	ldx mmusave
+	ldx crt0_mmusave
 	stx MMU_CR
 	rts
 
 !segment LOWCODE
-IRQStub:
+crt0_IRQStub:
 	cld
 	lda MMU_CR
 	pha
@@ -68,5 +85,5 @@ IRQStub:
 	jmp $02fd
 
 !segment ZPSAVE
-zpsave:
+crt0_zpsave:
 	!res 26

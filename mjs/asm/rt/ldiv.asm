@@ -11,9 +11,9 @@ tosdiveax:
 	ldx ptr1+1
 	lda tmp1
 	eor tmp2
-	bpl Pos
+	bpl ldiv_Pos
 	lda ptr1
 	jmp negeax
-Pos:
+ldiv_Pos:
 	lda ptr1
 	rts

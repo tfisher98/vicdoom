@@ -8,35 +8,35 @@ toslcmp:
 	lda (sp),y
 	sec
 	sbc sreg+1
-	bne L4
+	bne lcmp_L4
 	dey
 	lda (sp),y
 	cmp sreg
-	bne lcmp_L89d2
+	bne lcmp_L1
 	dey
 	lda (sp),y
 	cmp ptr1+1
-	bne lcmp_L89d2
+	bne lcmp_L1
 	dey
 	lda (sp),y
 	cmp ptr1
-lcmp_L89d2:
+lcmp_L1:
 	php
 	jsr incsp4
 	plp
-	beq lcmp_L89dd
-	bcs L3
+	beq lcmp_L2
+	bcs lcmp_L3
 	lda #$ff
-lcmp_L89dd:
+lcmp_L2:
 	rts
-L3:
+lcmp_L3:
 	lda #$01
 	rts
-L4:
-	bvc L5
+lcmp_L4:
+	bvc lcmp_L5
 	eor #$ff
 	ora #$01
-L5:
+lcmp_L5:
 	php
 	jsr incsp4
 	plp

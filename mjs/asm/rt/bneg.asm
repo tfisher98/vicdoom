@@ -3,13 +3,14 @@
 !segment CODE
 bnegax:
 	cpx #$00
-	bne bneg_L884f
+	bne bneg_L0
 bnega:
 	tax
-	bne bneg_L884f
+	bne bneg_L0
+bneg_L1:
 	lda #$01
 	rts
-bneg_L884f:
+bneg_L0:
 	ldx #$00
 	txa
 	rts

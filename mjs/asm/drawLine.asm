@@ -26,9 +26,9 @@ player_y:
 	!word 0
 player_a:
 	!byte 0
-sina:
+drawLine__sina:
 	!word 0
-cosa:
+drawLine__cosa:
 	!word 0
 zoom:
 	!byte 0
@@ -335,11 +335,11 @@ drawLine_noxinc:
 
 drawLine__numSectors:
 	!byte 0
-sectorIndex:
+drawLine__sectorIndex:
 	!byte 0
-numVerts:
+drawLine__numVerts:
 	!byte 0
-edgeIndex:
+drawLine__edgeIndex:
 	!byte 0
 globalEdgeIndex:
 	!byte 0
@@ -479,24 +479,24 @@ offsetAndScaleVerts:	; .proc offsetAndScaleVerts
 			; .endproc
 
 automap_drawSector:	; .proc automap_drawSector
-	sta sectorIndex
+	sta drawLine__sectorIndex
 	jsr _getNumVerts
-	sta numVerts
+	sta drawLine__numVerts
 	lda #0
-	sta edgeIndex
+	sta drawLine__edgeIndex
 
 automap_drawSector_top_loop:
-	lda edgeIndex
-	ldx sectorIndex
+	lda drawLine__edgeIndex
+	ldx drawLine__sectorIndex
 	jsr getEdgeIndex
-	ldx sectorIndex
+	ldx drawLine__sectorIndex
 	jsr getOtherSector
 	cmp #0
 	bmi drawLine_u13
 	jmp automap_drawSector_top_next
 drawLine_u13:
-	lda edgeIndex
-	ldx sectorIndex
+	lda drawLine__edgeIndex
+	ldx drawLine__sectorIndex
 	jsr getEdgeIndex
 	tay
 	and #7
@@ -511,22 +511,22 @@ drawLine_u13:
 	bne drawLine_u14
 	jmp automap_drawSector_top_next
 drawLine_u14:
-	ldx edgeIndex
+	ldx drawLine__edgeIndex
 	inx
-	cpx numVerts
+	cpx drawLine__numVerts
 	bne automap_drawSector_top_skip
 	ldx #0
 automap_drawSector_top_skip:
 	stx secondVertexIndex
 
-	lda edgeIndex
-	ldx sectorIndex
+	lda drawLine__edgeIndex
+	ldx drawLine__sectorIndex
 	jsr getSectorVertexXY
 	stx x0
 	sty y0
 
 	lda secondVertexIndex
-	ldx sectorIndex
+	ldx drawLine__sectorIndex
 	jsr getSectorVertexXY
 	stx x1
 	sty y1
@@ -536,9 +536,9 @@ automap_drawSector_top_skip:
 	jsr drawLine
 
 automap_drawSector_top_next:
-	inc edgeIndex
-	ldx edgeIndex
-	cpx numVerts
+	inc drawLine__edgeIndex
+	ldx drawLine__edgeIndex
+	cpx drawLine__numVerts
 	beq drawLine_u15
 	jmp automap_drawSector_top_loop
 drawLine_u15:
@@ -554,13 +554,13 @@ drawLine_u16:
 	ror
 	dex
 	bne drawLine_u16
-	sta sina
+	sta drawLine__sina
 	ldy #0
-	lda sina
+	lda drawLine__sina
 	bpl drawLine_u17
 	dey
 drawLine_u17:
-	sty sina+1
+	sty drawLine__sina+1
 
 	lda player_a
 	jsr _getCosOf
@@ -570,13 +570,13 @@ drawLine_u18:
 	ror
 	dex
 	bne drawLine_u18
-	sta cosa
+	sta drawLine__cosa
 	ldy #0
-	lda cosa
+	lda drawLine__cosa
 	bpl drawLine_u19
 	dey
 drawLine_u19:
-	sty cosa+1
+	sty drawLine__cosa+1
 
 	lda player_x
 	sta x0
@@ -588,32 +588,32 @@ drawLine_u19:
 
 	lda x1
 	clc
-	adc sina
+	adc drawLine__sina
 	sta x1
 	lda x1+1
-	adc sina+1
+	adc drawLine__sina+1
 	sta x1+1
 	lda y1
 	sec
-	sbc cosa
+	sbc drawLine__cosa
 	sta y1
 	lda y1+1
-	sbc cosa+1
+	sbc drawLine__cosa+1
 	sta y1+1
 
 	lda x0
 	sec
-	sbc sina
+	sbc drawLine__sina
 	sta x0
 	lda x0+1
-	sbc sina+1
+	sbc drawLine__sina+1
 	sta x0+1
 	lda y0
 	clc
-	adc cosa
+	adc drawLine__cosa
 	sta y0
 	lda y0+1
-	adc cosa+1
+	adc drawLine__cosa+1
 	sta y0+1
 
 	jsr drawLine
@@ -622,20 +622,20 @@ drawLine_u19:
 ;asr_a
 ;sta sina
 	ldy #0
-	lda sina
+	lda drawLine__sina
 	bpl drawLine_u20
 	dey
 drawLine_u20:
-	sty sina+1
+	sty drawLine__sina+1
 ;lda cosa
 ;asr_a
 ;sta cosa
 	ldy #0
-	lda cosa
+	lda drawLine__cosa
 	bpl drawLine_u21
 	dey
 drawLine_u21:
-	sty cosa+1
+	sty drawLine__cosa+1
 
 	lda player_x
 	sta x0
@@ -645,17 +645,17 @@ drawLine_u21:
 
 	lda x0
 	sec
-	sbc cosa
+	sbc drawLine__cosa
 	sta x0
 	lda x0+1
-	sbc cosa+1
+	sbc drawLine__cosa+1
 	sta x0+1
 	lda y0
 	sec
-	sbc sina
+	sbc drawLine__sina
 	sta y0
 	lda y0+1
-	sbc sina+1
+	sbc drawLine__sina+1
 	sta y0+1
 
 	jsr drawLine
@@ -668,17 +668,17 @@ drawLine_u21:
 
 	lda x0
 	clc
-	adc cosa
+	adc drawLine__cosa
 	sta x0
 	lda x0+1
-	adc cosa+1
+	adc drawLine__cosa+1
 	sta x0+1
 	lda y0
 	clc
-	adc sina
+	adc drawLine__sina
 	sta y0
 	lda y0+1
-	adc sina+1
+	adc drawLine__sina+1
 	sta y0+1
 
 	jsr drawLine
@@ -748,12 +748,12 @@ drawLine_u23:
 	jsr _getNumSectors
 	sta drawLine__numSectors
 	lda #0
-	sta sectorIndex
+	sta drawLine__sectorIndex
 
 _automap_draw_top_loop:
 	jsr automap_drawSector
-	inc sectorIndex
-	lda sectorIndex
+	inc drawLine__sectorIndex
+	lda drawLine__sectorIndex
 	cmp drawLine__numSectors
 	bne _automap_draw_top_loop
 
