@@ -11,7 +11,7 @@
 //     is fine while the layout is unchanged; the natural-mode link catches any that is not)
 //   * BSS / zero-page chunks become `name: !res n` runs
 // The result is checked, like everything else, by `link.mjs pinned <module>`.
-import { writeFileSync, mkdirSync, readdirSync, readFileSync } from 'fs';
+import { writeFileSync, mkdirSync, readdirSync, readFileSync, existsSync } from 'fs';
 import { loadRef, BSS_SEGS } from './refimage.mjs';
 import { OPS_BY_CODE } from './opcodes.mjs';
 
@@ -136,7 +136,9 @@ if (process.argv[1]?.endsWith('rtgen.mjs')) {
     if (proj.has(base)) continue;
     const name = base;
     if (only.length && !only.includes(name)) continue;
-    writeFileSync(new URL(`../asm/rt/${name}.asm`, import.meta.url), genModule(ref, m, name)); n++;
+    const target = new URL(`../asm/rt/${name}.asm`, import.meta.url);
+    if (existsSync(target) && /^; HAND-EDITED/.test(readFileSync(target, 'latin1'))) { console.log(`${name}: HAND-EDITED, left alone`); continue; }
+    writeFileSync(target, genModule(ref, m, name)); n++;
   }
   // the symbols that are not inside any module's bytes: KERNAL entry points, hardware, system variables, the zero-page equates the library's own .inc files define
   const owned = a => ref.modules.some(m => Object.values(m.segs).some(c => c.size && a >= c.addr && a < c.addr + c.size));

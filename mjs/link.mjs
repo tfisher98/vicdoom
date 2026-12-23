@@ -14,12 +14,17 @@ import { assemble } from './tools/asm.mjs';
 import { loadRef, BSS_SEGS } from './tools/refimage.mjs';
 import { parseCfg } from './tools/cfg.mjs';
 import { applyLayout } from './layout/layout.mjs';
+import { generate } from './generators/index.mjs';
 import { execFileSync } from 'child_process';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
 // `natural layout` (or LAYOUT=1): the layout engine is on and the images go to build/img-layout, so the byte-identical build's build/img is left alone
+// BUILD OPTIONS read by `!ifopt` in the asm: MULTAB=static builds the quarter-square multiply tables at build time (default: the program makes them at run time)
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime' };
 const LAYOUT = process.argv.includes('layout') || process.env.LAYOUT === '1';
-const IMG = join(HERE, LAYOUT ? 'build/img-layout' : 'build/img');
+// a VARIANT build (the layout engine, or any non-default build option) is not the cc65 build any more: its images go to build/img-layout and are not compared with the original
+const VARIANT = LAYOUT || process.argv.includes('variant') || BUILD_OPTS.MULTAB !== 'runtime';
+const IMG = join(HERE, VARIANT ? 'build/img-layout' : 'build/img');
 const CFG = join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
 
@@ -31,11 +36,26 @@ export function readModule(name) {
   if (!p) return null;
   const chunks = new Map();            // segment -> lines [{text, src}]
   let seg = 'CODE'; const order = ['CODE']; chunks.set('CODE', []);   // ca65's default segment
+  // preprocessing, before the lines go anywhere:
+  //   !ifopt NAME=value / !else / !endif   build options (BUILD_OPTS below: environment variables such as MULTAB=static)
+  //   !gen <name>                          replaced by generators/index.mjs's lines for <name> (the math tables)
+  const keep = []; const stack = [];
   readFileSync(p, 'latin1').split(/\r?\n/).forEach((text, i) => {
-    const m = /^!segment\s+(\S+)/.exec(text);
-    if (m) { seg = m[1]; if (!chunks.has(seg)) { chunks.set(seg, []); order.push(seg); } return; }
-    chunks.get(seg).push({ text, src: `${name}:${i + 1}` });
+    const t = text.trim(), src = `${name}:${i + 1}`;
+    let om;
+    if ((om = /^!ifopt\s+(\w+)=(\S+)/.exec(t))) { stack.push({ on: (BUILD_OPTS[om[1]] ?? '') === om[2], parent: stack.every(s => s.on) }); return; }
+    if (/^!else\b/.test(t)) { const s = stack.at(-1); s.on = !s.on; return; }
+    if (/^!endif\b/.test(t)) { stack.pop(); return; }
+    if (!stack.every(s => s.on)) return;
+    const gm = /^!gen\s+(\w+)/.exec(t);
+    if (gm) { for (const g of generate(gm[1])) keep.push({ text: g, src: `gen:${gm[1]}` }); return; }
+    keep.push({ text, src });
   });
+  for (const { text, src } of keep) {
+    const m = /^!segment\s+(\S+)/.exec(text);
+    if (m) { seg = m[1]; if (!chunks.has(seg)) { chunks.set(seg, []); order.push(seg); } continue; }
+    chunks.get(seg).push({ text, src });
+  }
   return { name, path: p, chunks, order };
 }
 
@@ -145,8 +165,8 @@ if (mode === 'pinned') {
   // the original build's outputs (ref-build.bat) are the oracle when they are there; without them the link still runs, unchecked
   // LAYOUT: the layout engine rewrites the modules first (layout/layout.mjs). It needs the classification of the UNMODIFIED build, so that is built and analysed
   // first (a child run of this script without the flag, then classify.mjs). The result no longer equals the cc65 build byte for byte: no byte comparison then.
-  const ref = !LAYOUT && existsSync(join(ROOT, 'map.txt')) && existsSync(join(ROOT, 'doom_u128.prg')) && existsSync(join(ROOT, 'doom128.lbl')) ? loadRef() : null;
-  if (LAYOUT) console.log('  (layout engine on: output is not compared with the original build)');
+  const ref = !VARIANT && existsSync(join(ROOT, 'map.txt')) && existsSync(join(ROOT, 'doom_u128.prg')) && existsSync(join(ROOT, 'doom128.lbl')) ? loadRef() : null;
+  if (VARIANT) console.log(`  (variant build${LAYOUT ? ': layout engine on' : ''}${BUILD_OPTS.MULTAB !== 'runtime' ? ': MULTAB=' + BUILD_OPTS.MULTAB : ''}: output is not compared with the original build)`);
   else if (!ref) console.log('  (no reference build in the repo root: output is not compared with the original)');
   let layout = null;
   if (LAYOUT) {
@@ -167,7 +187,7 @@ if (mode === 'pinned') {
   // of the last of them (zero-filled where nothing was emitted), padded to the area's size when it says fill=yes. The areas of one file follow each other with
   // no regard for their addresses -- the main program's HILUTS table (all .res zeros, $9800) lands at the file offset where DATA ended ($946e), and exomizer then
   // loads those zeros there.
-  const files = new Map();      // file -> Buffer[]
+  const files = new Map(), fileBase = new Map();      // file -> Buffer[], file -> the address of its first byte
   for (const mem of cfg.memory) {
     if (!mem.file) continue; const f = mem.file === '%O' ? 'doom_u128.prg' : mem.file;
     let hi = mem.start;
@@ -175,7 +195,16 @@ if (mode === 'pinned') {
     if (mem.fill) hi = mem.start + mem.size;
     if (hi === mem.start) continue;
     const buf = Buffer.alloc(hi - mem.start); for (let a = mem.start; a < hi; a++) buf[a - mem.start] = res.mem[a];
-    (files.get(f) ?? files.set(f, []).get(f)).push(buf);
+    const parts = files.get(f) ?? files.set(f, []).get(f);
+    // A later area of the file normally follows the previous one with no regard for its address (see above). When it holds REAL data -- anything but zeros, e.g.
+    // HILUTS built by MULTAB=static -- it must land at its own address, so the file is padded with zeros up to it (the packer squeezes them out).
+    if (parts.length && buf.some(b => b !== 0)) {
+      const base = fileBase.get(f), end = base + parts.reduce((s, p) => s + p.length, 0);
+      if (end > mem.start) throw new Error(`file ${f}: area ${mem.name} at $${mem.start.toString(16)} overlaps the previous area, which ends at $${end.toString(16)}`);
+      if (end < mem.start) parts.push(Buffer.alloc(mem.start - end));
+    }
+    if (!parts.length) fileBase.set(f, mem.start);
+    parts.push(buf);
   }
   let fb = 0;
   for (const [f, parts] of files) {

@@ -1,3 +1,4 @@
+; HAND-EDITED: symbolic BSS bounds and the layout engine hook; rtgen.mjs does not regenerate this file
 ; zerobss  (cc65 runtime library module zerobss.o; disassembled from the original build by rtgen.mjs -- no source exists here; then made symbolic by hand)
 ;
 ; Clears the BSS: __BSS_RUN__ .. +__BSS_SIZE__, which link.mjs defines from the layout (the original had the numbers $9488 and $02b0 in it).

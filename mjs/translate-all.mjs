@@ -17,4 +17,7 @@ const MODS = [
 const only = process.argv.slice(2);
 const outs = translate(MODS, { inc: ['src', 'src/textures', 'src/levels', '.'] });
 mkdirSync('mjs/asm', { recursive: true });
-for (const o of outs) if (!only.length || only.includes(o.name)) { writeFileSync(`mjs/asm/${o.name}.asm`, o.text); console.log(`${o.name.padEnd(20)} ${String(o.text.split('\n').length).padStart(6)} lines`); }
+import { readFileSync, existsSync } from 'fs';
+const handEdited = f => existsSync(f) && /^; HAND-EDITED/.test(readFileSync(f, 'latin1'));
+for (const o of outs) if ((!only.length || only.includes(o.name)) && handEdited(`mjs/asm/${o.name}.asm`)) console.log(`${o.name.padEnd(20)} HAND-EDITED: left alone`);
+for (const o of outs) if ((!only.length || only.includes(o.name)) && !handEdited(`mjs/asm/${o.name}.asm`)) { writeFileSync(`mjs/asm/${o.name}.asm`, o.text); console.log(`${o.name.padEnd(20)} ${String(o.text.split('\n').length).padStart(6)} lines`); }

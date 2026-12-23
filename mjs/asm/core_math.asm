@@ -1,3 +1,4 @@
+; HAND-EDITED: the math tables are generators (!gen) and the multiply-table routine is an !ifopt; translate-all.mjs does not regenerate this file
 ; core_math  (translated from core_math.s by ca65tr.mjs)
 ; exports: log2 exp2 _div88 _div128over _transformxy _transformx _leftShift4ThenDiv _getObjectTexIndex _setCameraAngle _get_sin _get_cos _getSinOf _getCosOf _generateMulTab _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8 _fastMultiply16x8 _fastMultiplySetup16x8e24 _fastMultiply16x8e24 _sqrt24
 ; imports: sp sreg tmple tmps tmp savex angle cosa sina cameraX cameraY T1 T2 PRODUCT xToTransform yToTransform
@@ -17,50 +18,15 @@
 
 log2tab:
 
-	!byte 0, 1, 3, 4, 6, 7, 9, 10, 11, 13, 14, 16, 17, 18, 20, 21
-	!byte 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 37, 38, 40, 41, 42
-	!byte 44, 45, 46, 47, 49, 50, 51, 52, 54, 55, 56, 57, 59, 60, 61, 62
-	!byte 63, 65, 66, 67, 68, 69, 71, 72, 73, 74, 75, 77, 78, 79, 80, 81
-	!byte 82, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97, 98, 99
-	!byte 100, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 116, 117
-	!byte 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133
-	!byte 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149
-
-	!byte 150, 151, 152, 153, 154, 155, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164
-	!byte 165, 166, 167, 168, 169, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 178
-	!byte 179, 180, 181, 182, 183, 184, 185, 185, 186, 187, 188, 189, 190, 191, 192, 192
-	!byte 193, 194, 195, 196, 197, 198, 198, 199, 200, 201, 202, 203, 203, 204, 205, 206
-	!byte 207, 208, 208, 209, 210, 211, 212, 212, 213, 214, 215, 216, 216, 217, 218, 219
-	!byte 220, 220, 221, 222, 223, 224, 224, 225, 226, 227, 228, 228, 229, 230, 231, 231
-	!byte 232, 233, 234, 234, 235, 236, 237, 238, 238, 239, 240, 241, 241, 242, 243, 244
-	!byte 244, 245, 246, 247, 247, 248, 249, 249, 250, 251, 252, 252, 253, 254, 255, 255
+	!gen log2tab
 
 exp2tab:
 
-	!byte 0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 8, 8, 9, 10, 10
-	!byte 11, 12, 13, 13, 14, 15, 16, 16, 17, 18, 19, 19, 20, 21, 22, 22
-	!byte 23, 24, 25, 25, 26, 27, 28, 28, 29, 30, 31, 31, 32, 33, 34, 35
-	!byte 35, 36, 37, 38, 39, 39, 40, 41, 42, 43, 43, 44, 45, 46, 47, 48
-	!byte 48, 49, 50, 51, 52, 53, 53, 54, 55, 56, 57, 58, 58, 59, 60, 61
-	!byte 62, 63, 64, 64, 65, 66, 67, 68, 69, 70, 71, 71, 72, 73, 74, 75
-	!byte 76, 77, 78, 79, 80, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90
-	!byte 91, 92, 93, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105
-
-	!byte 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121
-	!byte 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 134, 135, 136, 137, 138
-	!byte 139, 140, 141, 142, 143, 144, 145, 146, 147, 149, 150, 151, 152, 153, 154, 155
-	!byte 156, 157, 159, 160, 161, 162, 163, 164, 165, 167, 168, 169, 170, 171, 172, 173
-	!byte 175, 176, 177, 178, 179, 180, 182, 183, 184, 185, 186, 188, 189, 190, 191, 192
-	!byte 194, 195, 196, 197, 199, 200, 201, 202, 204, 205, 206, 207, 209, 210, 211, 212
-	!byte 214, 215, 216, 217, 219, 220, 221, 223, 224, 225, 227, 228, 229, 230, 232, 233
-	!byte 234, 236, 237, 238, 240, 241, 242, 244, 245, 247, 248, 249, 251, 252, 253, 255
+	!gen exp2tab
 
 sintab:
 
-	!byte 0, 12, 24, 36, 48, 59, 70, 80, 89, 98, 105, 112, 117, 121, 124, 126
-	!byte 127, 126, 124, 121, 117, 112, 105, 98, 89, 80, 70, 59, 48, 36, 24, 12
-	!byte 0, -12, -24, -36, -48, -59, -70, -80, -89, -98, -105, -112, -117, -121, -124, -126
-	!byte -127, -126, -124, -121, -117, -112, -105, -98, -89, -80, -70, -59, -48, -36, -24, -12
+	!gen sintab
 
 !segment CODE
 
@@ -492,16 +458,32 @@ _getCosOf:
 
 multablo:
 square1_lo:
+!ifopt MULTAB=static
+	!gen square1lo
+!else
 	!fill $200, 0
+!endif
 multabhi:
 square1_hi:
+!ifopt MULTAB=static
+	!gen square1hi
+!else
 	!fill $200, 0
+!endif
 multab2lo:
 square2_lo:
+!ifopt MULTAB=static
+	!gen square2lo
+!else
 	!fill $200, 0
+!endif
 multab2hi:
 square2_hi:
+!ifopt MULTAB=static
+	!gen square2hi
+!else
 	!fill $200, 0
+!endif
 
 !segment CODE
 
@@ -711,6 +693,9 @@ core_math_u9:
 	rts
 
 _generateMulTab:
+!ifopt MULTAB=static
+	rts		; MULTAB=static: the four tables are built into HILUTS at build time (mjs/generators/math.mjs); nothing to do at run time
+!else
 
 	ldx #$00
 	txa
@@ -753,6 +738,7 @@ core_math_u10:
 	bne core_math_u10
 
 	rts
+!endif
 
 
 !segment LOWCODE2
