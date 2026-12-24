@@ -71,9 +71,6 @@ display_screen_u1:
 !segment HICODE
 _setupBitmap:	; .proc _setupBitmap
 	sta charColor
-!ifopt BIGVIEW=1
-	jsr _eraseBigView
-!endif
 	jsr _clearSecondBuffer
 	jsr _copyToPrimaryBuffer
 
@@ -129,23 +126,6 @@ display_screen_u2:
 
 !ifopt BIGVIEW=1
 !segment LOWCODE2
-_eraseBigView:
-	ldy #BV_COLS-1
-	lda #32
-_eraseBigView_loop:
-	sta bigcharstart,y
-	sta bigcharstart+40,y
-	sta bigcharstart+80,y
-	sta bigcharstart+120,y
-	sta bigcharstart+160,y
-	sta bigcharstart+200,y
-	sta bigcharstart+240,y
-	sta bigcharstart+280,y
-	sta bigcharstart+320,y
-	sta bigcharstart+360,y
-	dey
-	bpl _eraseBigView_loop
-	rts
 
 ; setupBitmapBig(color): the 3D view as 16x10 characters, character code = 64 + 10*column + row (the drawing buffer is column by column)
 _setupBitmapBig:

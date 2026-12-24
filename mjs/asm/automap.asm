@@ -48,8 +48,13 @@ _automap_enter:	; .proc _automap_enter
 !segment CODE
 
 ; setupBitmap(1); // mono, white
+!ifopt BIGVIEW=1
+	lda #$01
+	jsr _setupBitmapBig
+!else
 	lda #$01
 	jsr _setupBitmap
+!endif
 ;; reset offset
 ; offsetX = 0;
 	lda #$00
@@ -230,7 +235,11 @@ _automap_update_L0043:
 	sta _zoom
 ; clearSecondBuffer();
 _automap_update_L0047:
+!ifopt BIGVIEW=1
+	jsr _clearViewBuffer
+!else
 	jsr _clearSecondBuffer
+!endif
 ; pxhi = *(((char *)(&playerx))+1);
 	lda _playerx+1
 	sta _automap_update_L0019
@@ -255,7 +264,11 @@ _automap_update_L0047:
 	lda _playera
 	jsr _automap_draw
 ; copyToPrimaryBuffer();
+!ifopt BIGVIEW=1
+	jsr _copyViewBuffer
+!else
 	jsr _copyToPrimaryBuffer
+!endif
 ; return 1;
 	ldx #$00
 	lda #$01

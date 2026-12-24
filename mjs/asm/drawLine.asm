@@ -142,9 +142,15 @@ drawLine_top_checkxbbox:
 	bmi drawLine_top_checky
 	cmp #1
 	bpl drawLine_top_end1
+!ifopt BIGVIEW=1
+	lda minx
+	and #$80
+	beq drawLine_top_checky
+!else
 	lda minx
 	and #$c0
 	beq drawLine_top_checky
+!endif
 drawLine_top_end1:
 	rts
 
@@ -191,9 +197,15 @@ drawLine_top_checkybbox:
 	bmi drawLine_top_checkspassed
 	cmp #1
 	bpl drawLine_top_end2
+!ifopt BIGVIEW=1
+	lda miny
+	cmp #BV_H
+	bcc drawLine_top_checkspassed
+!else
 	lda miny
 	and #$c0
 	beq drawLine_top_checkspassed
+!endif
 drawLine_top_end2:
 	rts
 
@@ -230,6 +242,20 @@ drawLine_loop:
 ; signed char chk = (x0 & 0xc0) | (y0 & 0xc0);
 ; if (!chk)
 
+!ifopt BIGVIEW=1
+	lda x0
+	and #$80
+	sta chk
+	lda y0
+	cmp #BV_H
+	bcc drawLine_inY
+	lda #1
+	!byte $2c	; bit: skip the lda #0
+drawLine_inY:
+	lda #0
+	ora chk
+	beq drawLine_loop_drawAPixel
+!else
 	lda x0
 	and #$c0
 	sta chk
@@ -237,6 +263,7 @@ drawLine_loop:
 	and #$c0
 	ora chk
 	beq drawLine_loop_drawAPixel
+!endif
 
 	lda drewAPixel
 	beq drawLine_loop_checkForEnd
@@ -247,6 +274,19 @@ drawLine_loop:
 ; drewAPixel = 1;
 
 drawLine_loop_drawAPixel:
+!ifopt BIGVIEW=1
+	lda x0
+	tax
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	lda colLo,y
+	sta addr
+	lda colHi,y
+	sta addr+1
+!else
 	lda x0
 	tax
 	and #$38
@@ -257,6 +297,7 @@ drawLine_loop_drawAPixel:
 	lda #>drawLine__buffer
 	adc #0
 	sta addr+1
+!endif
 	txa
 	and #$7
 	tax
@@ -403,14 +444,14 @@ drawLine_u4:
 drawLine_u5:
 	lda x0
 	clc
-	adc #32
+	adc #BV_W
 	sta x0
 	bcc drawLine_u6
 	inc x0+1
 drawLine_u6:
 	lda y0
 	clc
-	adc #32
+	adc #BV_HH
 	sta y0
 	bcc drawLine_u7
 	inc y0+1
@@ -457,14 +498,14 @@ drawLine_u9:
 drawLine_u10:
 	lda x1
 	clc
-	adc #32
+	adc #BV_W
 	sta x1
 	bcc drawLine_u11
 	inc x1+1
 drawLine_u11:
 	lda y1
 	clc
-	adc #32
+	adc #BV_HH
 	sta y1
 	bcc drawLine_u12
 	inc y1+1

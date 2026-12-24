@@ -24,5 +24,6 @@ step('levels and music assembled from source equal the original files', () => no
 step('title screen after 30M cycles', () => { node('shot.mjs', [NEW, join(png, 'title.png')]); return `${readFileSync(join(png, 'title.png')).length} bytes`; });
 for (const s of ['level1', 'levels']) step(`game state, scenario ${s}`, () => node('test-state.mjs', ['check', NEW, IMG, s]).trim().split('\n').at(-1));
 step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+step('automap draws on the window of the build (map, player arrow, cells)', () => node('test-automap.mjs', [NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
 console.log(fail ? `\n${fail} step(s) FAILED` : '\nALL PASS');
 process.exit(fail ? 1 : 0);
