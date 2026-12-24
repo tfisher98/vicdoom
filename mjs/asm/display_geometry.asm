@@ -59,13 +59,21 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 ; typeAtCenterOfView = 0;
 	sta _typeAtCenterOfView
 ; clearSecondBuffer();
+!ifopt BIGVIEW=1
+	jsr _clearViewBuffer
+!else
 	jsr _clearSecondBuffer
+!endif
 ; drawSpans();
 	jsr _drawSpans
 ; drawTransparentObjects();
 	jsr _drawTransparentObjects
 ; copyToPrimaryBuffer();
+!ifopt BIGVIEW=1
+	jmp _copyViewBuffer
+!else
 	jmp _copyToPrimaryBuffer
+!endif
 
 			; .endproc
 
@@ -373,9 +381,17 @@ _drawWall_L0083:
 	dex
 _drawWall_L0084:
 	cpx ptr1+1
+!ifopt BIGVIEW=1
+	jne _drawWall_L0081	; out of short range in the larger build
+!else
 	bne _drawWall_L0081
+!endif
 	cmp ptr1
+!ifopt BIGVIEW=1
+	jne _drawWall_L0081	; out of short range in the larger build
+!else
 	bne _drawWall_L0081
+!endif
 ; fastMultiplySetup16x8((x_L<<1)+3);
 	ldx #$00
 	lda _drawWall_args+1
@@ -394,7 +410,11 @@ _drawWall_L0088:
 	lda _drawWall_L003C
 	ldx _drawWall_L003C+1
 	jsr _fastMultiply16x8
+!ifopt BIGVIEW=1
+	jsr aslax2	; twice the view width: the slope of the ray is x4/64
+!else
 	jsr aslax3
+!endif
 	jsr tossubax_c
 	sta _drawWall_L0041
 	stx _drawWall_L0041+1
@@ -410,7 +430,11 @@ _drawWall_L008F:
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
 	jsr _fastMultiply16x8
+!ifopt BIGVIEW=1
+	jsr aslax2
+!else
 	jsr aslax3
+!endif
 	sec
 	sbc _drawWall_L0033
 	sta _drawWall_L0040
@@ -421,12 +445,18 @@ _drawWall_L008F:
 	lda _drawWall_L003C
 	ldx _drawWall_L003C+1
 	jsr asrax4
+!ifopt BIGVIEW=1
+	jsr asrax1	; one column of the slope is dy/32
+!endif
 	sta _drawWall_L0043
 	stx _drawWall_L0043+1
 ; numer_step = y1>>4;
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
 	jsr asrax4
+!ifopt BIGVIEW=1
+	jsr asrax1
+!endif
 	sta _drawWall_L0042
 	stx _drawWall_L0042+1
 ; } else {
@@ -548,7 +578,12 @@ _drawWall_L038F:
 _drawWall_L00C0:
 	ldx #$00
 	lda _drawWall_L0047
+!ifopt BIGVIEW=1
+	and #$FE	; the table is indexed by h/2: h is twice what it was
+	clc
+!else
 	asl a
+!endif
 	bcc _drawWall_L0388
 	inx
 	clc
@@ -566,7 +601,12 @@ _drawWall_L0388:
 	bne _drawWall_L00C4
 ; curYforh[(unsigned char)h] = curY;
 	lda _drawWall_L0047
+!ifopt BIGVIEW=1
+	and #$FE	; the table is indexed by h/2: h is twice what it was
+	clc
+!else
 	asl a
+!endif
 	bcc _drawWall_L0389
 	inx
 	clc
@@ -592,7 +632,12 @@ _drawWall_L00C4:
 	sta dc_curX
 	ldx #$00
 	lda _drawWall_L0047
+!ifopt BIGVIEW=1
+	and #$FE	; the table is indexed by h/2: h is twice what it was
+	clc
+!else
 	asl a
+!endif
 	bcc _drawWall_L038A
 	inx
 	clc
@@ -1910,10 +1955,10 @@ _drawSpans_L02B4:
 	lda _playerSector
 	sta _spanStackSec
 ; spanStackL[0] = -HALFSCREENWIDTH;
-	lda #$F0
+	lda #(256-BV_HW)
 	sta _spanStackL
 ; spanStackR[0] = HALFSCREENWIDTH;
-	lda #$10
+	lda #BV_HW
 	sta _spanStackR
 ; preTransformSectors();
 	jsr _preTransformSectors

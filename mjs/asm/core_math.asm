@@ -169,7 +169,24 @@ _div128over:	; .proc _div128over
 	adc #$ff
 	tax
 	tya
+!ifopt BIGVIEW=1
+	jsr exp2	; the view is twice the size: twice the height, saturating at 255 (the columns take it as a byte)
+	asl
+	tay
+	txa
+	rol
+	bcs _div128over_sat
+	bne _div128over_sat
+	tya
+	ldx #0
+	rts
+_div128over_sat:
+	ldx #0
+	lda #$ff
+	rts
+!else
 	jmp exp2
+!endif
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -268,7 +285,11 @@ _leftShift4ThenDiv:	; .proc _leftShift4ThenDiv
 	sta tmp
 	txa
 	clc
+!ifopt BIGVIEW=1
+	adc #(8-5)	; compensate for 8.8 assumption in log and exp, and right shift denom (the view is twice as wide: shift by 5)
+!else
 	adc #(8-4)	; compensate for 8.8 assumption in log and exp, and right shift denom
+!endif
 	sta tmp+1
 
 	ldy #1

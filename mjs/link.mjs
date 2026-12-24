@@ -24,7 +24,10 @@ const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
 const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1' };
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0' };
+// the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64)
+const BIG = BUILD_OPTS.BIGVIEW === '1';
+const VIEW_EQUATES = BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
 const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
@@ -75,6 +78,7 @@ function layoutProgram(layout) {
   }
   if (loadSegs.length) mods.push(loadcopyModule(loadSegs));
   const lines = [], todo = [];
+  for (const [k, v] of Object.entries(VIEW_EQUATES)) lines.push({ text: `${k} = ${v}`, src: 'link' });
   const eqf = join(HERE, 'asm/rt/_equates.asm');
   if (existsSync(eqf)) readFileSync(eqf, 'latin1').split(/\r?\n/).forEach((text, i) => lines.push({ text, src: `_equates:${i + 1}` }));
   const known = new Set(cfg.segments.map(s => s.name));

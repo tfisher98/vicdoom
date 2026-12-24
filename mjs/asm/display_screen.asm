@@ -1,5 +1,5 @@
 ; display_screen  (translated from display_screen.s by ca65tr.mjs)
-; exports: _clearScreen _meltScreen _clearMenuArea _setupBitmap _drawBorders _eraseMessage _colorFace _drawFace _updateFace _setTextColor _print3DigitNumToScreen _print2DigitNumToScreen
+; exports: _setupBitmapBig _eraseBigView _clearScreen _meltScreen _clearMenuArea _setupBitmap _drawBorders _eraseMessage _colorFace _drawFace _updateFace _setTextColor _print3DigitNumToScreen _print2DigitNumToScreen
 ; imports: addysp sp
 
 !segment CODE
@@ -22,6 +22,11 @@ bitmapcols = 8
 bitmapcharstart = charscreenstart + charrowsize*2 + charrowsize/2 -bitmapcols/2
 bitmapcolorstart = charcolorstart + charrowsize*2 + charrowsize/2 -bitmapcols/2
 firstbitmapchar = 64
+!ifopt BIGVIEW=1
+; the 16x10 character view: columns 12-27, rows 1-10 (the menus start at row 11)
+bigcharstart = charscreenstart + charrowsize*1 + 12
+bigcolorstart = charcolorstart + charrowsize*1 + 12
+!endif
 
 !segment CODE
 _eraseMessage:	; .proc _eraseMessage
@@ -66,6 +71,9 @@ display_screen_u1:
 !segment HICODE
 _setupBitmap:	; .proc _setupBitmap
 	sta charColor
+!ifopt BIGVIEW=1
+	jsr _eraseBigView
+!endif
 	jsr _clearSecondBuffer
 	jsr _copyToPrimaryBuffer
 
@@ -119,6 +127,73 @@ display_screen_u2:
 	rts
 			; .endproc
 
+!ifopt BIGVIEW=1
+!segment LOWCODE2
+_eraseBigView:
+	ldy #BV_COLS-1
+	lda #32
+_eraseBigView_loop:
+	sta bigcharstart,y
+	sta bigcharstart+40,y
+	sta bigcharstart+80,y
+	sta bigcharstart+120,y
+	sta bigcharstart+160,y
+	sta bigcharstart+200,y
+	sta bigcharstart+240,y
+	sta bigcharstart+280,y
+	sta bigcharstart+320,y
+	sta bigcharstart+360,y
+	dey
+	bpl _eraseBigView_loop
+	rts
+
+; setupBitmapBig(color): the 3D view as 16x10 characters, character code = 64 + 10*column + row (the drawing buffer is column by column)
+_setupBitmapBig:
+	sta charColor
+	jsr _clearViewBuffer
+	jsr _copyViewBuffer
+	lda #<bigcharstart
+	sta _setupBitmapBig_writechar+1
+	sta _setupBitmapBig_writecolor+1
+	lda #>bigcharstart
+	sta _setupBitmapBig_writechar+2
+	lda #>bigcolorstart
+	sta _setupBitmapBig_writecolor+2
+	lda #0
+	sta yyy
+_setupBitmapBig_outerloop:
+	clc
+	adc #firstbitmapchar
+	ldx #0
+_setupBitmapBig_innerloop:
+_setupBitmapBig_writechar:
+	sta bigcharstart,x
+	tay
+	lda charColor
+_setupBitmapBig_writecolor:
+	sta bigcolorstart,x
+	tya
+	clc
+	adc #BV_ROWS
+	inx
+	cpx #BV_COLS
+	bne _setupBitmapBig_innerloop
+	lda _setupBitmapBig_writechar+1
+	clc
+	adc #40
+	sta _setupBitmapBig_writechar+1
+	sta _setupBitmapBig_writecolor+1
+	bcc _setupBitmapBig_nocarry
+	inc _setupBitmapBig_writechar+2
+	inc _setupBitmapBig_writecolor+2
+_setupBitmapBig_nocarry:
+	inc yyy
+	lda yyy
+	cmp #BV_ROWS
+	bne _setupBitmapBig_outerloop
+	rts
+!endif
+
 !segment LOWCODE2
 _clearMenuArea:	; .proc _clearMenuArea
 	lda #32
@@ -143,7 +218,11 @@ _setTextColor:	; .proc _setTextColor
 	rts
 			; .endproc
 
+!ifopt BIGVIEW=1
+!segment LOWCODE2	; (HICODE has no room left for the larger melt)
+!else
 !segment HICODE
+!endif
 x40table:
 	!byte 0, 40, 80, 120, 160, 200, 240
 meltCount:
@@ -153,17 +232,48 @@ column:
 
 _meltScreen:	; .proc _meltScreen
 	sta _meltScreen_sm+1
+!ifopt BIGVIEW=1
+	lda #250
+!else
 	lda #180
+!endif
 	sta meltCount
 _meltScreen_again:
 	jsr _P_Random
 	lsr
 	lsr
+!ifopt BIGVIEW=1
+	and #15
+!else
 	and #7
+!endif
 	sta column
 	lda #1
 	jsr _waitForRaster
 ; melt column
+!ifopt BIGVIEW=1
+	ldx column
+	lda bigcharstart+320,x
+	sta bigcharstart+360,x
+	lda bigcharstart+280,x
+	sta bigcharstart+320,x
+	lda bigcharstart+240,x
+	sta bigcharstart+280,x
+	lda bigcharstart+200,x
+	sta bigcharstart+240,x
+	lda bigcharstart+160,x
+	sta bigcharstart+200,x
+	lda bigcharstart+120,x
+	sta bigcharstart+160,x
+	lda bigcharstart+80,x
+	sta bigcharstart+120,x
+	lda bigcharstart+40,x
+	sta bigcharstart+80,x
+	lda bigcharstart,x
+	sta bigcharstart+40,x
+	lda #32
+	sta bigcharstart,x
+!else
 	ldy #6
 display_screen_u4:
 	lda x40table,y
@@ -177,6 +287,7 @@ display_screen_u4:
 	ldx column
 	lda #32
 	sta bitmapcharstart,x
+!endif
 _meltScreen_sm:
 	lda #0	; health
 	beq display_screen_u5

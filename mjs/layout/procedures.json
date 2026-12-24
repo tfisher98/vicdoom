@@ -1642,6 +1642,22 @@
    "converted": false
   },
   {
+   "name": "_eraseBigView",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
+   "name": "_setupBitmapBig",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
+   "converted": false
+  },
+  {
    "name": "_drawLogo",
    "kind": "asm",
    "module": "doomlogo",
@@ -1656,6 +1672,22 @@
    "argBytes": null,
    "callers": 2,
    "converted": true
+  },
+  {
+   "name": "_clearViewBuffer",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_copyViewBuffer",
+   "kind": "asm",
+   "module": "drawColumnAsm_c128",
+   "argBytes": null,
+   "callers": 2,
+   "converted": false
   },
   {
    "name": "_P_ApproxDistance",

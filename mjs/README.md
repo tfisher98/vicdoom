@@ -134,3 +134,13 @@ load_full_text_screen x4, load_data_file x16, automap, meltScreen x2, summaryScr
 `tools/vice.mjs` never lets more than `MAXVICE` (default 2, at most 3) emulators run at once: each launch takes a slot file in `mjs/build/tmp/vice-slots/`, and it kills only the process tree it started. The text monitor is resynchronised on connect.
 To look at an interactive x128 start it with `-binarymonitor` (port 6502) and use `tools/binmon.mjs`: the binary monitor can be attached to repeatedly, while the text monitor (6510) serves ONE connection ever.
 Without a monitor: `bsave "path" 0 0 ffff` in the monitor window, then `tools/vicshot.mjs` renders the screen and `replay.mjs` replays the frame.
+
+## BIGVIEW=1: the 16x10 character view (work in progress, branch `wip-bigview`)
+
+`BIGVIEW=1 node mjs/build.mjs` builds the 3D view as **16x10 characters (64x80 multicolour pixels)** instead of 8x8 (32x64), with the existing column renderer. The default build is unchanged (test-all passes, same bytes).
+`link.mjs` defines the window as equates (`BV_W BV_HW BV_H BV_HH BV_COLS BV_ROWS BV_NEAR`) and the sources switch the structural parts with `!ifopt BIGVIEW=1`.
+- **Projection**: twice the scale both ways, so the field of view is the same and the window is wider than it is tall. `leftShift4ThenDiv` shifts by 5 (screen x), `div128over` doubles h and saturates at 255, `drawWall`'s ray slope is `x4/64` (`<<2`, per-column step `dy>>5`), `drawColumn`'s texture step is `curY/16`. `testFilled(0) > 32` ("close enough to hit") becomes `> 64` (`BV_NEAR`). The `curYforh` cache is indexed by h/2, so it keeps 128 entries.
+- **Buffer**: `$2800-$2cff` (1280 bytes, in the area reserved above the character set), laid out like the character cells themselves, column by column, 10 cells = 80 bytes per column. 80 is not a power of two, so `drawColumn` looks a column's start up in `colLo/colHi`. Character code = 64 + 10*column + row (chars 64-223, `$2200-$26ff`).
+- **Screen**: columns 12-27, rows 1-10 (the pause menu starts at row 11). `_setupBitmapBig` sets it up for gameplay; the title screen, logo and automap keep the 8x8 window and its `$BE00` buffer, and `_setupBitmap` blanks the big window first. The death melt works on 16 columns x 10 rows.
+- **Cost**: the column loop is 4x the area. Emulated cycles per level-1 iteration, 8x8 -> 16x10: ~198,000 -> ~397,000 (inner loop 54%, clear+copy of the 1280-byte buffer 5%). CODE grows 217 bytes.
+- **Known limits of the first draft**: objects still clamp their height at 127 (`hc`), which can show a close object in front of a wall that is closer still; the automap and the death melt in BIGVIEW were not exercised by a scripted run (`tools/bigshot.mjs` plays the level-1 walk and writes PNGs of the screen).

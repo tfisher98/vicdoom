@@ -1,6 +1,6 @@
 ; HAND-EDITED: the cache invalidation in _drawColumnTransparent (a fix of the original's drawing bug); this is source now, not translator output
 ; drawColumnAsm_c128  (translated from drawColumnAsm_c128.s by ca65tr.mjs)
-; exports: _drawColumn _drawColumnTransparent _clearSecondBuffer _copyToPrimaryBuffer _clearFilled _testFilled
+; exports: _clearViewBuffer _copyViewBuffer _drawColumn _drawColumnTransparent _clearSecondBuffer _copyToPrimaryBuffer _clearFilled _testFilled
 ; imports: sp _fastMultiplySetup16x8 _fastMultiply16x8 tmp texIndex texI curX texY height fullheight
 
 ;
@@ -25,7 +25,7 @@ tmasktab:
 	!byte $C0, $30, $0C, $03
 
 filled:
-	!fill 32, 0	; SCREENWIDTH
+	!fill BV_W, 0	; SCREENWIDTH
 
 shiftcode:
 
@@ -68,7 +68,7 @@ shiftcode:
 
 _clearFilled:	; .proc _clearFilled
 	lda #$0
-	ldx #31	; SCREENWIDTH-1
+	ldx #BV_W-1	; SCREENWIDTH-1
 _clearFilled_keepclearing:
 	sta filled, x
 	dex
@@ -79,7 +79,7 @@ _clearFilled_keepclearing:
 _testFilled:	; .proc _testFilled
 ; A - x
 	tax
-	axs #-16	; HALFSCREENWIDTH
+	axs #-BV_HW	; HALFSCREENWIDTH
 	lda filled, x
 	ldx #0	; TWF ??? should be unneeded ???
 	rts
@@ -125,6 +125,10 @@ _drawColumn:
 	ror stepLo+1
 	lsr
 	ror stepLo+1
+!ifopt BIGVIEW=1
+	lsr	; twice the screen scale: half the texture step per pixel
+	ror stepLo+1
+!endif
 	sta stepHi+1
 ; and divide by 2 for texY
 	ldx stepLo+1
@@ -136,10 +140,10 @@ _drawColumn:
 ; if (h-32 > 0)
 	lda height
 	sec
-	sbc #32
+	sbc #BV_HH
 	bmi noadjust
 	beq noadjust
-	ldx #32
+	ldx #BV_HH
 	stx height
 
 ; multiply yStep by overage
@@ -167,7 +171,7 @@ _drawColumnSameY:
 
 	lda dc_curX
 	clc
-	adc #16	; HALFSCREENWIDTH
+	adc #BV_HW	; HALFSCREENWIDTH
 	sta curX
 
 ; setFilled
@@ -199,6 +203,26 @@ _drawColumnSameY:
 
 ;     screenAddr = buffer + SCREENHEIGHT*(curX/4) + (HALFSCREENHEIGHT - h);
 
+!ifopt BIGVIEW=1
+	; the column is 80 bytes: not a power of two, so the start of each is looked up
+	lda curX
+	lsr
+	lsr
+	tax
+	lda #BV_HH
+	sec
+	sbc height
+	clc
+	adc colLo,x
+	sta scrbuf+1
+	sta scrbuf2+1
+	sta scrbuf3+1
+	lda colHi,x
+	adc #0
+	sta scrbuf+2
+	sta scrbuf2+2
+	sta scrbuf3+2
+!else
 	lda curX
 	and #$1c
 	asl
@@ -212,7 +236,7 @@ _drawColumnSameY:
 	sta scrbuf2+2
 	sta scrbuf3+2
 
-	lda #32	; HALFSCREENHEIGHT
+	lda #BV_HH	; HALFSCREENHEIGHT
 	sec
 	sbc height
 	clc
@@ -220,6 +244,7 @@ _drawColumnSameY:
 	sta scrbuf+1
 	sta scrbuf2+1
 	sta scrbuf3+1
+!endif
 
 ;     texAddr = textures + 128*textureIndex + TEXHEIGHT*(texI/4);
 
@@ -375,6 +400,10 @@ _drawColumnTransparent:	; .proc _drawColumnTransparent
 	ror _drawColumnTransparent_stepLo+1
 	lsr
 	ror _drawColumnTransparent_stepLo+1
+!ifopt BIGVIEW=1
+	lsr
+	ror _drawColumnTransparent_stepLo+1
+!endif
 	sta _drawColumnTransparent_stepHi+1
 ; and divide by 2 for texY
 	ldx _drawColumnTransparent_stepLo+1
@@ -385,10 +414,10 @@ _drawColumnTransparent:	; .proc _drawColumnTransparent
 
 	lda height
 	sec
-	sbc #32
+	sbc #BV_HH
 	bmi _drawColumnTransparent_noadjust
 	beq _drawColumnTransparent_noadjust
-	ldx #32
+	ldx #BV_HH
 	stx height
 
 
@@ -412,7 +441,7 @@ _drawColumnTransparent_noadjust:
 
 	lda dct_curX
 	clc
-	adc #16
+	adc #BV_HW
 	sta curX
 
 ; modify screen mask code
@@ -437,6 +466,25 @@ _drawColumnTransparent_noadjust:
 
 ;     screenAddr = buffer + SCREENHEIGHT*(curX/4) + (HALFSCREENHEIGHT - h);
 
+!ifopt BIGVIEW=1
+	lda curX
+	lsr
+	lsr
+	tax
+	lda #BV_HH
+	sec
+	sbc height
+	clc
+	adc colLo,x
+	sta _drawColumnTransparent_scrbuf+1
+	sta _drawColumnTransparent_scrbuf2+1
+	sta _drawColumnTransparent_scrbuf3+1
+	lda colHi,x
+	adc #0
+	sta _drawColumnTransparent_scrbuf+2
+	sta _drawColumnTransparent_scrbuf2+2
+	sta _drawColumnTransparent_scrbuf3+2
+!else
 	lda curX
 	and #$1c
 	asl
@@ -450,7 +498,7 @@ _drawColumnTransparent_noadjust:
 	sta _drawColumnTransparent_scrbuf2+2
 	sta _drawColumnTransparent_scrbuf3+2
 
-	lda #32	; HALFSCREENHEIGHT
+	lda #BV_HH	; HALFSCREENHEIGHT
 	sec
 	sbc height
 	clc
@@ -458,6 +506,7 @@ _drawColumnTransparent_noadjust:
 	sta _drawColumnTransparent_scrbuf+1
 	sta _drawColumnTransparent_scrbuf2+1
 	sta _drawColumnTransparent_scrbuf3+1
+!endif
 
 ;     texAddr = textures + 128*textureIndex + TEXHEIGHT*(texI/4);
 
@@ -642,6 +691,48 @@ _copyToPrimaryBuffer_copyLoop:
 	rts
 
 			; .endproc
+
+!ifopt BIGVIEW=1
+; ---- the 16x10 character view (BIGVIEW=1): its drawing buffer sits in the free area above the character set, in the order of the character cells themselves
+; (column by column, 10 cells of 8 bytes each: 80 bytes per column), so the copy to the character set is one straight block move of 1280 bytes
+viewbuf = $2800
+viewbitmap = $2200
+
+colLo:
+	!byte <(viewbuf+0), <(viewbuf+80), <(viewbuf+160), <(viewbuf+240), <(viewbuf+320), <(viewbuf+400), <(viewbuf+480), <(viewbuf+560), <(viewbuf+640), <(viewbuf+720), <(viewbuf+800), <(viewbuf+880), <(viewbuf+960), <(viewbuf+1040), <(viewbuf+1120), <(viewbuf+1200)
+colHi:
+	!byte >(viewbuf+0), >(viewbuf+80), >(viewbuf+160), >(viewbuf+240), >(viewbuf+320), >(viewbuf+400), >(viewbuf+480), >(viewbuf+560), >(viewbuf+640), >(viewbuf+720), >(viewbuf+800), >(viewbuf+880), >(viewbuf+960), >(viewbuf+1040), >(viewbuf+1120), >(viewbuf+1200)
+
+_clearViewBuffer:
+	ldx #0
+	txa
+_clearViewBuffer_loop:
+	sta viewbuf,x
+	sta viewbuf+$100,x
+	sta viewbuf+$200,x
+	sta viewbuf+$300,x
+	sta viewbuf+$400,x
+	inx
+	bne _clearViewBuffer_loop
+	rts
+
+_copyViewBuffer:
+	ldx #0
+_copyViewBuffer_loop:
+	lda viewbuf,x
+	sta viewbitmap,x
+	lda viewbuf+$100,x
+	sta viewbitmap+$100,x
+	lda viewbuf+$200,x
+	sta viewbitmap+$200,x
+	lda viewbuf+$300,x
+	sta viewbitmap+$300,x
+	lda viewbuf+$400,x
+	sta viewbitmap+$400,x
+	inx
+	bne _copyViewBuffer_loop
+	rts
+!endif
 
 !segment BSS
 

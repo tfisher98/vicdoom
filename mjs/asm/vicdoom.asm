@@ -2812,7 +2812,11 @@ _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 	jsr _clearMenuArea
 ; setupBitmap(COLOR_BLUE+8); 
 	lda #$0E
+!ifopt BIGVIEW=1
+	jsr _setupBitmapBig
+!else
 	jsr _setupBitmap
+!endif
 ; drawBorders(29);
 	lda #$1D
 	jsr _drawBorders
@@ -2985,7 +2989,7 @@ _updateWeapons_L0486:
 ;; fist
 ; if (testFilled(0) > 32)
 	jsr _testFilled
-	cmp #$21
+	cmp #BV_NEAR
 ; else
 	bcs _updateWeapons_L0712
 ; playSound(SOUND_OOF);
@@ -3001,7 +3005,7 @@ _updateWeapons_L0492:
 ; if (testFilled(0) > 32)
 	tya
 	jsr _testFilled
-	cmp #$21
+	cmp #BV_NEAR
 ; else
 	bcs _updateWeapons_L0712
 ; playSound(SOUND_SAWFUL);
@@ -3067,7 +3071,7 @@ _updateWeapons_L04C0:
 	bne _updateWeapons_L04C9
 	lda #$00
 	jsr _testFilled
-	cmp #$21
+	cmp #BV_NEAR
 	bcc _updateWeapons_L04C9
 ; damage += 4;
 	lda #$04
@@ -3796,7 +3800,7 @@ _main_L0640:
 ; if (!(testFilled(0) > 32 && typeAtCenterOfView == TYPE_OBJECT))
 	lda #$00
 	jsr _testFilled
-	cmp #$21
+	cmp #BV_NEAR
 	bcc _main_L064C
 	lda _typeAtCenterOfView
 	cmp #$02
@@ -3904,7 +3908,7 @@ _main_L065E:
 ; if (testFilled(0) > 32)
 	lda #$00
 	jsr _testFilled
-	cmp #$21
+	cmp #BV_NEAR
 	jcc _main_L06B1
 ; if (typeAtCenterOfView == TYPE_DOOR)
 	lda _typeAtCenterOfView
