@@ -1,0 +1,20 @@
+{
+ "_curYforh": "LINWALL=1: the run-time cache of the first curY seen for each height is gone; drawColumn's curY comes from the generated table _curYlo/_curYhi (K / (h + 1/2))",
+ "filled": "LINWALL=1: the column heights come from a line through the wall, so a column differs from the original's by a row now and then (measured: tools/viewmodel.mjs; tools/wallcap.mjs); the render check (test-colcheck) still holds",
+ "_drawWall_L0046": "LINWALL=1: curY is computed at the first column of a wall only",
+ "_drawWall_L0047": "LINWALL=1: h, the line's value at the last column drawn",
+ "texY": "LINWALL=1: follows the column heights (drawColumn's texture position)",
+ "texY_hi": "LINWALL=1: follows the column heights",
+ "T1": "LINWALL=1: scratch of the last multiply/log",
+ "T2": "LINWALL=1: scratch of the last multiply/log",
+ "T2_hi": "LINWALL=1: scratch of the last multiply/log",
+ "PRODUCT": "LINWALL=1: scratch of the last multiply",
+ "tmple": "LINWALL=1: scratch of the last log2/exp2 call",
+ "lwOk": "LINWALL=1: new variable",
+ "lwDir": "LINWALL=1: new variable",
+ "lwW": "LINWALL=1: new variable",
+ "lwD": "LINWALL=1: new variable",
+ "lwV": "LINWALL=1: new variable",
+ "lwR": "LINWALL=1: new variable",
+ "height": "LINWALL=1: the last column drawn at a checkpoint has the height of the line, a row off now and then"
+}

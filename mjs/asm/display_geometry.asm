@@ -6,9 +6,17 @@
 
 !segment DATA
 
+!ifopt LINWALL=1
+; LINWALL: the depth a column of height h stands at (what drawColumn scales the texture by), from the height itself: K / (h + 1/2)
+_curYlo:
+	!gen curYlo
+_curYhi:
+	!gen curYhi
+!else
 _curYforh:
 	!word $0000
 	!fill 254, $00
+!endif
 
 !segment BSS
 
@@ -191,6 +199,21 @@ _drawWall_L0047:
 	!fill 2, $00
 _drawWall_L0048:
 	!fill 1, $00
+!ifopt LINWALL=1
+; LINWALL: the wall's height is a straight line across the columns (1/z is linear in the screen column): its value at the first column, and its step per column, both 8.8.16
+lwOk:
+	!fill 1, $00	; 0: no line yet (the next column with a depth sets it), 1: lwW steps
+lwDir:
+	!fill 1, $00	; 0: the height grows to the right, 1: it falls
+lwW:
+	!fill 3, $00	; height, 8.16: lwW+2 is the row count
+lwD:
+	!fill 3, $00	; |step| per column, 8.16
+lwV:
+	!fill 2, $00	; a log (8.8) under construction
+lwR:
+	!fill 3, $00	; exp24's result
+!endif
 
 !segment CODE
 
@@ -349,6 +372,10 @@ _drawWall_L0069:
 	ldy #$01
 	lda _drawWall_args+1
 	sta _drawWall_L003F
+!ifopt LINWALL=1
+	lda #$00
+	sta lwOk
+!endif
 _drawWall_L0075:
 	ldx #$00
 	lda _drawWall_L003F
@@ -489,6 +516,12 @@ _drawWall_L009D:
 	lda _drawWall_L0040+1
 	adc _drawWall_L0042+1
 	sta _drawWall_L0040+1
+!ifopt LINWALL=1
+	lda lwOk	; the line steps with every column, drawn or not
+	beq _drawWall_Lnostep
+	jsr _linwStep
+_drawWall_Lnostep:
+!endif
 ; if (testFilled(curX) != 0) continue; // any filled object drawn first should obstruct the wall
 	lda _drawWall_L003F
 	jsr _testFilled
@@ -516,6 +549,10 @@ _drawWall_L00A0:
 	stx _drawWall_L0044+1
 ; fastMultiplySetup16x8(t>>1);
 _drawWall_L00A7:
+!ifopt LINWALL=1
+	lda lwOk
+	jne _drawWall_Llin	; a line is set: the height of this column is a step on it, no ray-wall depth
+!endif
 	lda _drawWall_L0044
 	ldx _drawWall_L0044+1
 	jsr shrax1
@@ -541,11 +578,28 @@ _drawWall_L00A7:
 	jeq _drawWall_L0077
 ; h = div128over(curY);
 _drawWall_L038E:
+!ifopt LINWALL=1
+	jsr _linwInit	; the line through this column: its height and its step per column
+	jmp _drawWall_Lh
+_drawWall_Llin:
+_drawWall_Lh:
+	lda lwW+2
+!ifopt BIGVIEW=1
+!else
+	bpl _drawWall_Lh127	; 0..127 rows in this build
+	lda #$7f
+_drawWall_Lh127:
+!endif
+	sta _drawWall_L0047
+	lda #$00
+	sta _drawWall_L0047+1
+!else
 	lda _drawWall_L0046
 	ldx _drawWall_L0046+1
 	jsr _div128over
 	sta _drawWall_L0047
 	stx _drawWall_L0047+1
+!endif
 ; if (fit==0) {
 	lda _drawWall_L0048
 	bne _drawWall_L00B7
@@ -574,7 +628,44 @@ _drawWall_L00B7:
 _drawWall_L038F:
 	sta _drawWall_L0045
 	stx _drawWall_L0045+1
-; if (curYforh[(unsigned char)h] == 0) 
+!ifopt LINWALL=1
+_drawWall_L00C0:
+; drawColumn(textureIndex, texI, curX, curY of that height, h);
+	lda _drawWall_L002D
+	sta dc_texIndex
+	lda _drawWall_L0045
+	sta dc_texI
+	lda _drawWall_L003F
+	sta dc_curX
+	ldx _drawWall_L0047
+!ifopt BIGVIEW=1
+	bmi _drawWall_Lbig	; h of 128 and over: the table's entry for h/2, halved (the texture scale of a column taller than the window; the table is 128 entries in both builds)
+!endif
+	lda _curYlo,x
+	sta dc_curY
+	lda _curYhi,x
+	sta dc_curY+1
+!ifopt BIGVIEW=1
+_drawWall_Lcy:
+!endif
+	lda _drawWall_L0047
+	jsr _drawColumn
+!ifopt BIGVIEW=1
+	jmp _drawWall_L0077
+_drawWall_Lbig:
+	txa
+	lsr
+	tax
+	lda _curYhi,x
+	lsr
+	sta dc_curY+1
+	lda _curYlo,x
+	ror
+	sta dc_curY
+	jmp _drawWall_Lcy
+!endif
+!else
+; if (curYforh[(unsigned char)h] == 0)
 _drawWall_L00C0:
 	ldx #$00
 	lda _drawWall_L0047
@@ -658,6 +749,7 @@ _drawWall_L038A:
 	sta dc_curY
 	lda _drawWall_L0047
 	jsr _drawColumn
+!endif
 ; for (curX = x_L; curX != x_R; ++curX) {
 _drawWall_L0077:
 	inc _drawWall_L003F
@@ -668,6 +760,184 @@ _drawWall_L0077:
 _drawWall_ret:
 	rts
 			; .endproc
+
+!ifopt LINWALL=1
+; ---------------------------------------------------------------
+; LINWALL: the height of a wall column from a line. 1/z is linear in the screen column, so h = K/curY is a straight line across a wall: lwW at this column, lwD per column.
+; The line's slope follows from the column's own numbers, w = K/curY and den (the ray's denominator, which steps by dstep a column and is proportional to w):
+;     dw = -w * dstep / den
+; two logs and an exp, once a wall; the columns after it are one 24-bit add.
+; ---------------------------------------------------------------
+
+; (256 + exp2tab[A]) << X as 24 bits in lwR (X signed; saturates past 15, 0 below -24). With the 8.8 log's offset this is 2^(v+8) for v = X:A
+_exp2_24:
+	tay
+	lda exp2tab,y
+	sta lwR
+	lda #$01
+	sta lwR+1
+	lda #$00
+	sta lwR+2
+	cpx #$00
+	bmi _exp2_24_right
+	beq _exp2_24_done
+	cpx #$10
+	bcs _exp2_24_sat
+_exp2_24_left:
+	asl lwR
+	rol lwR+1
+	rol lwR+2
+	dex
+	bne _exp2_24_left
+_exp2_24_done:
+	rts
+_exp2_24_sat:
+	lda #$ff
+	sta lwR
+	sta lwR+1
+	sta lwR+2
+	rts
+_exp2_24_right:
+	cpx #(256-24)
+	bcc _exp2_24_zero
+_exp2_24_rl:
+	lsr lwR+2
+	ror lwR+1
+	ror lwR
+	inx
+	bne _exp2_24_rl
+	rts
+_exp2_24_zero:
+	lda #$00
+	sta lwR
+	sta lwR+1
+	sta lwR+2
+	rts
+
+; set the line at this column: curY (L0046) > 0, den (L0041) > 0, dstep (L0043)
+_linwInit:
+	lda _drawWall_L0046
+	ldx _drawWall_L0046+1
+	jsr log2	; log2(curY) - 8, as 8.8
+	sta lwV
+	stx lwV+1
+; v = C - log, C = 15 (16 in the larger view: twice the height)
+	sec
+	lda #$00
+	sbc lwV
+	sta lwV
+!ifopt BIGVIEW=1
+	lda #$10
+!else
+	lda #$0f
+!endif
+	sbc lwV+1
+	sta lwV+1
+	tax
+	lda lwV
+	jsr _exp2_24
+	lda lwR
+	sta lwW
+	lda lwR+1
+	sta lwW+1
+	lda lwR+2
+	sta lwW+2
+; the step: v + log2|dstep| - log2(den)
+	lda #$00
+	sta lwDir
+	sta lwD
+	sta lwD+1
+	sta lwD+2
+	lda _drawWall_L0043
+	ora _drawWall_L0043+1
+	beq _linwInit_flat
+	lda _drawWall_L0043+1
+	bmi _linwInit_neg
+	inc lwDir	; den falls with dstep > 0, and so does the height
+	lda _drawWall_L0043
+	ldx _drawWall_L0043+1
+	jmp _linwInit_mag
+_linwInit_neg:
+	sec
+	lda #$00
+	sbc _drawWall_L0043
+	pha
+	lda #$00
+	sbc _drawWall_L0043+1
+	tax
+	pla
+_linwInit_mag:
+	jsr log2
+	clc
+	adc lwV
+	sta lwV
+	txa
+	adc lwV+1
+	sta lwV+1
+	lda _drawWall_L0041
+	ldx _drawWall_L0041+1
+	jsr log2
+	sta lwR
+	stx lwR+1
+	sec
+	lda lwV
+	sbc lwR
+	pha
+	lda lwV+1
+	sbc lwR+1
+	tax
+	pla
+	jsr _exp2_24
+	lda lwR
+	sta lwD
+	lda lwR+1
+	sta lwD+1
+	lda lwR+2
+	sta lwD+2
+_linwInit_flat:
+	lda #$01
+	sta lwOk
+	rts
+
+; one column on: lwW +/- lwD, saturating at both ends
+_linwStep:
+	lda lwDir
+	bne _linwStep_sub
+	clc
+	lda lwW
+	adc lwD
+	sta lwW
+	lda lwW+1
+	adc lwD+1
+	sta lwW+1
+	lda lwW+2
+	adc lwD+2
+	sta lwW+2
+	bcc _linwStep_done
+	lda #$ff
+	sta lwW
+	sta lwW+1
+	sta lwW+2
+_linwStep_done:
+	rts
+_linwStep_sub:
+	sec
+	lda lwW
+	sbc lwD
+	sta lwW
+	lda lwW+1
+	sbc lwD+1
+	sta lwW+1
+	lda lwW+2
+	sbc lwD+2
+	sta lwW+2
+	bcs _linwStep_done
+	lda #$00
+	sta lwW
+	sta lwW+1
+	sta lwW+2
+	rts
+!endif
 
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ recordObjectAtCenterOfView (unsigned char, unsigned char)

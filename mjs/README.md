@@ -144,3 +144,22 @@ Without a monitor: `bsave "path" 0 0 ffff` in the monitor window, then `tools/vi
 - **Screen**: columns 12-27, rows 1-10 (the pause menu starts at row 11). `_setupBitmapBig` sets it up for gameplay; the title screen, logo and automap keep the 8x8 window and its `$BE00` buffer, and `_setupBitmap` blanks the big window first. The death melt works on 16 columns x 10 rows.
 - **Cost**: the column loop is 4x the area. Emulated cycles per level-1 iteration, 8x8 -> 16x10: ~198,000 -> ~397,000 (inner loop 54%, clear+copy of the 1280-byte buffer 5%). the packed program grows 217 bytes (16,783 -> 17,000).
 - **Known limits of the first draft**: objects still clamp their height at 127 (`hc`), which can show a close object in front of a wall that is closer still; the automap and the death melt in BIGVIEW were not exercised by a scripted run (`tools/bigshot.mjs` plays the level-1 walk and writes PNGs of the screen).
+
+## LINWALL=1: wall heights from a line (work in progress, branch `wip-linwall`)
+
+`LINWALL=1 node mjs/build.mjs` (with or without `BIGVIEW=1`). 1/z is linear in the screen column, so the height of a wall (h = K/curY) is a straight line across its columns. `drawWall` used to compute, for every column, the ray-wall depth (a 16x8 multiply), `div128over` (log + exp), and a cache of the first depth seen for each height (`_curYforh`). With LINWALL it computes the depth at the wall's first column only, and from it the line:
+
+    w = K / curY (8.16, one log and one 24-bit exp)         dw per column = -w * dstep / den   (two more logs, one exp)
+
+(`den` is the ray's denominator, which steps by `dstep` a column and is proportional to w). The columns after it are one 24-bit add, drawn or not (a column hidden behind an object still steps). drawColumn's depth comes from a generated table `_curYlo/_curYhi` (K/(h+1/2), 128 entries; the BIGVIEW build halves the entry of h/2 for h >= 128) instead of the run-time cache. The texture column t is still a division per column (the next step: solve for the columns where the texture index changes, as LEST's seam positions do).
+
+Measured (tools/wallcap.mjs plays the level-1 walk and records every wall and every drawColumn; tools/viewmodel.mjs compares with exact floating-point geometry, rows of h, columns with h below the full-height cutoff):
+
+| build | exact h columns | worst error | cycles/iteration | packed program |
+|---|---|---|---|---|
+| default, original | 91.7% | 1 row | 197,648 | 16,781 |
+| default, LINWALL | 92.1% | 1 row | 189,731 (-4.0%) | 17,168 |
+| BIGVIEW | 56.2% | 2 rows (3 columns) | 397,022 | 16,972 |
+| BIGVIEW + LINWALL | 90.8% | 1 row | 380,222 (-4.2%) | 17,365 |
+
+(BIGVIEW's heights were all even: it doubled the integer height. The line keeps the fraction.) `tests/changed-linwall.json` lists the variables whose values follow the heights (`filled`, `texY`, ...) and are skipped by test-state when LINWALL=1; the render check and the automap test pass, and all game-logic variables equal the baseline.

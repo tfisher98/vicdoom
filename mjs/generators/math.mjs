@@ -19,3 +19,11 @@ export const square1lo = () => Array.from({ length: 512 }, (_, i) => sq(i) & 255
 export const square1hi = () => Array.from({ length: 512 }, (_, i) => sq(i) >> 8);
 export const square2lo = () => Array.from({ length: 512 }, (_, j) => sq(Math.abs(j - 255)) & 255);
 export const square2hi = () => Array.from({ length: 512 }, (_, j) => sq(Math.abs(j - 255)) >> 8);
+
+// curYlo/curYhi[h], h = 0..127: the depth a wall column of height h stands at, K / (h + 1/2), K = 32768 (65536 in the BIGVIEW build; the same as div128over's scale), capped at 32767: the
+// 16-bit value drawColumn takes as its texture scale. LINWALL=1: replaces the run-time cache _curYforh (the first curY seen for each h) with the value the height implies.
+const curYK = process.env.BIGVIEW === '1' ? 65536 : 32768;
+const curYOf = h => Math.min(32767, Math.round(curYK / (h + 0.5)));
+const curYn = 128;     // h is 0..127; the BIGVIEW build (h to 255) reads h/2 and halves it
+export const curYlo = () => Array.from({ length: curYn }, (_, h) => curYOf(h) & 255);
+export const curYhi = () => Array.from({ length: curYn }, (_, h) => curYOf(h) >> 8);
