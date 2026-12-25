@@ -21,7 +21,7 @@ for (const hit of Object.keys(r.checkpoints).map(Number).sort((a, b) => a - b)) 
       cur = { xL: s8(mem[S._drawWall_args + 1]), xR: s8(mem[S._drawWall_args]), x1: w16(mem, S._drawWall_L0033), y1: w16(mem, S._drawWall_L0036), dx: w16(mem, S._drawWall_L0039), dy: w16(mem, S._drawWall_L003C),
         fit: mem[S._drawWall_L0048], len: mem[S._drawWall_L0030], cols: [] };
       walls.push(cur);
-    } else if (c.pc === S._drawColumn && cur) cur.cols.push({ x: s8(mem[S.dc_curX]), h: c.a, texI: mem[S.dc_texI], curY: w16(mem, S.dc_curY) });
+    } else if (c.pc === S._drawColumn && cur) cur.cols.push({ x: s8(mem[S.dc_curX]), h: c.a, texI: mem[S.dc_texI], tex: mem[S.dc_texIndex], curY: w16(mem, S.dc_curY) });
     else if (c.pc === S._drawWall_ret) cur = null;
   });
   frames.push({ hit, walls });
