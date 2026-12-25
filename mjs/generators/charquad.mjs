@@ -57,3 +57,22 @@ export const cqexpandloops = () => {
   }
   return L;
 };
+
+// the pair-drawing loop of the design as asm lines: 12 unrolled char rows (k = 0 next to the horizon; the top char at screen row 11-k, the bottom one at 12+k), for the two columns
+// of a pair: heights cqH1 / cqH2 (zero page), texture columns (cqTCA) / (cqTCB), the char column cqCOL. The stores target the screen buffer CQ_SCR0; the labels cqs<k>t / cqs<k>b on
+// them let cqflip retarget the code to the other buffer. 59 cycles a row.
+export const cqdrawpair = () => {
+  const L = [];
+  for (let k = 0; k < 12; k++) L.push(
+    `\tldx cqH1`, `\tldy CQ_STRIDE+${128 * k},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqxb${k}+1`, `\tasl`, `\tsax cqxt${k}+1`,
+    `\tldx cqH2`, `\tldy CQ_STRIDE+${128 * k},x`, `\tlax (cqTCB),y`, `\tldy cqCOL`, `\tand #$55`,
+    `cqxt${k}:`, `\tora #0`, `cqs${k}t:`, `\tsta CQ_SCR0+${(11 - k) * 40},y`,
+    `\tlda CQ_XLATE,x`, `cqxb${k}:`, `\tora #0`, `cqs${k}b:`, `\tsta CQ_SCR0+${(12 + k) * 40},y`);
+  return L;
+};
+// the retargeting of the 24 stores: the two buffers are $0400 apart ($0800 / $0c00), so bit 2 of the high byte of every operand flips
+export const cqflip = () => {
+  const L = [];
+  for (let k = 0; k < 12; k++) for (const w of ['t', 'b']) L.push(`\tlda cqs${k}${w}+2`, `\teor #4`, `\tsta cqs${k}${w}+2`);
+  return L;
+};

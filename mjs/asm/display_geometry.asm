@@ -67,6 +67,13 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 ; typeAtCenterOfView = 0;
 	sta _typeAtCenterOfView
 ; clearSecondBuffer();
+!ifopt CHARQUAD=1
+	jsr _cq_clear
+; drawSpans(): the walls are recorded column by column; no objects yet
+	jsr _drawSpans
+; all the columns in one pass, then the screen flips
+	jmp _cq_present
+!else
 !ifopt BIGVIEW=1
 	jsr _clearViewBuffer
 !else
@@ -81,6 +88,7 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 	jmp _copyViewBuffer
 !else
 	jmp _copyToPrimaryBuffer
+!endif
 !endif
 
 			; .endproc
@@ -408,13 +416,13 @@ _drawWall_L0083:
 	dex
 _drawWall_L0084:
 	cpx ptr1+1
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jne _drawWall_L0081	; out of short range in the larger build
 !else
 	bne _drawWall_L0081
 !endif
 	cmp ptr1
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jne _drawWall_L0081	; out of short range in the larger build
 !else
 	bne _drawWall_L0081
@@ -437,7 +445,7 @@ _drawWall_L0088:
 	lda _drawWall_L003C
 	ldx _drawWall_L003C+1
 	jsr _fastMultiply16x8
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jsr aslax2	; twice the view width: the slope of the ray is x4/64
 !else
 	jsr aslax3
@@ -457,7 +465,7 @@ _drawWall_L008F:
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
 	jsr _fastMultiply16x8
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jsr aslax2
 !else
 	jsr aslax3
@@ -472,7 +480,7 @@ _drawWall_L008F:
 	lda _drawWall_L003C
 	ldx _drawWall_L003C+1
 	jsr asrax4
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jsr asrax1	; one column of the slope is dy/32
 !endif
 	sta _drawWall_L0043
@@ -481,7 +489,7 @@ _drawWall_L008F:
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
 	jsr asrax4
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	jsr asrax1
 !endif
 	sta _drawWall_L0042
@@ -529,6 +537,15 @@ _drawWall_Lnostep:
 	jne _drawWall_L0077
 ; t = div88(numer, denom);
 _drawWall_L00A0:
+!ifopt CHARQUAD=1
+; numer = 0 (the ray meets the wall's first end): t = 0. div88 takes log2 of it, which never ends for 0 (a latent hang of the original, reached by the finer rays here)
+	lda _drawWall_L0040
+	ora _drawWall_L0040+1
+	bne _drawWall_Lnz
+	tax
+	beq _drawWall_Lt
+_drawWall_Lnz:
+!endif
 	lda _drawWall_L0040
 	ldx _drawWall_L0040+1
 	sta _div88_args
@@ -536,6 +553,9 @@ _drawWall_L00A0:
 	lda _drawWall_L0041
 	ldx _drawWall_L0041+1
 	jsr _div88
+!ifopt CHARQUAD=1
+_drawWall_Lt:
+!endif
 	sta _drawWall_L0044
 	stx _drawWall_L0044+1
 ; if (t > 255) t = 255;
@@ -1562,6 +1582,9 @@ _drawObjectsInSector_L0226:
 
 !segment CODE
 
+!ifopt CHARQUAD=1
+	rts	; objects are not drawn yet
+!endif
 ; {
 	sta _drawObjectsInSector_args
 ; char column = 3;

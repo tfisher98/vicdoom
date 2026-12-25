@@ -106,6 +106,11 @@ _testFilled:	; .proc _testFilled
 ;     // draw a column
 ;     curX += HALFSCREENWIDTH;
 
+!ifopt CHARQUAD=1
+; CHARQUAD: the columns are recorded (_drawColumn in charquad.asm) and drawn in one pass; objects are not drawn yet
+_drawColumnTransparent:
+	rts
+!else
 _drawColumn:
 
 	cmp fullheight
@@ -646,6 +651,8 @@ _drawColumnTransparent_end:
 
 
 
+
+!endif
 
 _clearSecondBuffer:	; .proc _clearSecondBuffer
 

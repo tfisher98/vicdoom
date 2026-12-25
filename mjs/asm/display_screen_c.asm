@@ -350,6 +350,12 @@ _drawHudArmor_L0092:
 	!fill 1, $00
 
 !segment CODE
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_drawHudArmor
+	rts
+cqg_drawHudArmor:
+!endif
 
 ; char armorColor = 5 + combatArmor;
 	lda _combatArmor
@@ -388,6 +394,12 @@ _drawHudAmmo_L00A9:
 	!fill 1, $00
 
 !segment CODE
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_drawHudAmmo
+	rts
+cqg_drawHudAmmo:
+!endif
 
 ;; weapon and ammo
 ; char sym = weaponSymbol[weapon];
@@ -439,6 +451,12 @@ _drawHudAmmo_L00E2:
 !segment CODE
 
 _drawHudHealth:	; .proc _drawHudHealth
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_drawHudHealth
+	rts
+cqg_drawHudHealth:
+!endif
 
 !segment CODE
 

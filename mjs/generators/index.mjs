@@ -2,7 +2,7 @@
 // A generator is a function returning an array of byte values (math.mjs) or of asm lines; `bytes()` formats values 16 to a line as `!byte`.
 import * as math0 from './math.mjs';
 import * as cq from './charquad.mjs';
-const math = { ...math0, cqstride: cq.cqstride, cqxlate: cq.cqxlate, cqcharset: cq.cqcharset, cqpktu: cq.cqpktu, cqpktl: cq.cqpktl, cqpkbu: cq.cqpkbu, cqpkbl: cq.cqpkbl, cqexpandloops: cq.cqexpandloops };
+const math = { ...math0, cqstride: cq.cqstride, cqxlate: cq.cqxlate, cqcharset: cq.cqcharset, cqpktu: cq.cqpktu, cqpktl: cq.cqpktl, cqpkbu: cq.cqpkbu, cqpkbl: cq.cqpkbl, cqexpandloops: cq.cqexpandloops, cqdrawpair: cq.cqdrawpair, cqflip: cq.cqflip };
 
 export const bytes = (vals, per = 16) => {
   const out = [];

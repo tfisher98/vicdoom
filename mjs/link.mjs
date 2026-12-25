@@ -24,10 +24,15 @@ const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
 const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0' };
-// the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64)
-const BIG = BUILD_OPTS.BIGVIEW === '1';
-const VIEW_EQUATES = BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0' };
+// the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64);
+// CHARQUAD=1 is the whole screen as 80x48 quadrant pixels (asm/charquad.asm), with the BIGVIEW ray slope (1/32 a column) and the original height scale
+const BIG = BUILD_OPTS.BIGVIEW === '1', CQ = BUILD_OPTS.CHARQUAD === '1';
+if (BIG && CQ) throw new Error('BIGVIEW and CHARQUAD exclude each other');
+if (CQ && BUILD_OPTS.MERGE !== '1') throw new Error('CHARQUAD needs the merged memory map (MERGE=1)');
+BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x4/64, a column step dy/32
+const VIEW_EQUATES = CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
+  : BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
 const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
@@ -160,6 +165,7 @@ if (LAYOUT) {
   const zp = JSON.parse(readFileSync(join(HERE, 'layout/zp.json'), 'utf8'));
   // ZP_POOL=$30-$3f,$50-$55 overrides the pool (the zero-page probe builds a second disk whose promoted variables sit elsewhere; see zpprobe.mjs)
   if (process.env.ZP_POOL) zp.pool = process.env.ZP_POOL.split(',').flatMap(r => { const [a, b = a] = r.split('-').map(x => parseInt(x.replace('$', ''), 16)); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+  if (CQ) zp.pool = zp.pool.filter(a => ![0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff, 0xf7, 0xee].includes(a));    // CHARQUAD's own (charquad.asm, segment ZEROPAGE)
   layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp, opts: {} };
 }
 const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl } = layoutProgram(layout);

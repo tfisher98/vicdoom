@@ -2774,6 +2774,9 @@ _setUpScreenForBitmap:	; .proc _setUpScreenForBitmap
 
 !segment CODE
 
+!ifopt CHARQUAD=1
+	rts	; the quadrant display needs no text screen cleared
+!endif
 ; clearScreen();
 	jsr _clearScreen
 ; setupBitmap(COLOR_BLUE+8); 
@@ -2792,6 +2795,10 @@ _setUpScreenForMenu:	; .proc _setUpScreenForMenu
 
 !segment CODE
 
+!ifopt CHARQUAD=1
+	jsr _cq_leave
+!endif
+
 ; drawBorders(32);
 	lda #$20
 	jmp _drawBorders
@@ -2807,6 +2814,13 @@ _setUpScreenForMenu:	; .proc _setUpScreenForMenu
 _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 
 !segment CODE
+
+!ifopt CHARQUAD=1
+	jsr _cq_enter
+	jsr _playMapTimer
+	lda #$01
+	jmp _addKeyCard
+!endif
 
 ; clearMenuArea();
 	jsr _clearMenuArea
@@ -3373,6 +3387,9 @@ _main_L06A8:
 	lda #<(vicdoom__L0001+405)
 	ldx #>(vicdoom__L0001+405)
 	jsr _load_data_file
+!ifopt CHARQUAD=1
+	jsr _cq_boot
+!endif
 ; bordercolor(COLOR_BLUE);
 _main_L054B:
 	lda #$06

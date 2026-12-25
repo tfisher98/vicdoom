@@ -30,6 +30,12 @@ bigcolorstart = charcolorstart + charrowsize*1 + 12
 
 !segment CODE
 _eraseMessage:	; .proc _eraseMessage
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_eraseMessage
+	rts
+cqg_eraseMessage:
+!endif
 	ldx #40
 	lda #32
 _eraseMessage_woop:
@@ -51,6 +57,9 @@ charColor:
 
 !segment HICODE
 _clearScreen:	; .proc _clearScreen
+!ifopt CHARQUAD=1
+	jsr _cq_leave
+!endif
 	ldy #0
 display_screen_u1:
 	lda #32
@@ -211,6 +220,9 @@ column:
 	!byte 0
 
 _meltScreen:	; .proc _meltScreen
+!ifopt CHARQUAD=1
+	rts	; the death melt works on the bitmap view, which this display does not have (and the wait for RETURN after it goes too)
+!else
 	sta _meltScreen_sm+1
 !ifopt BIGVIEW=1
 	lda #250
@@ -280,6 +292,7 @@ display_screen_u5:
 	and #$01	; KEY_RETURN (0x80 on VIC)
 	beq _meltScreen_again
 	rts
+!endif
 			; .endproc
 
 !segment LOWCODE2
@@ -297,6 +310,12 @@ lookDir:
 	!byte 0
 
 _colorFace:	; .proc _colorFace
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_colorFace
+	rts
+cqg_colorFace:
+!endif
 ; A = godMode 0 or 1
 ; convert to yellow (7) or cyan (3)
 	tay
@@ -311,6 +330,12 @@ display_screen_u6:
 			; .endproc
 
 _drawFace:	; .proc _drawFace
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_drawFace
+	rts
+cqg_drawFace:
+!endif
 	ldx #5
 display_screen_u7:
 	ldy faceOff,x
@@ -322,6 +347,12 @@ display_screen_u7:
 			; .endproc
 
 _updateFace:	; .proc _updateFace
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_updateFace
+	rts
+cqg_updateFace:
+!endif
 	dec changeLookTime
 	beq display_screen_u8
 	rts
@@ -346,6 +377,12 @@ _updateFace_drawFacePart:
 
 !segment LOWCODE2
 _print3DigitNumToScreen:	; .proc _print3DigitNumToScreen
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_print3DigitNumToScreen
+	rts
+cqg_print3DigitNumToScreen:
+!endif
 ; AX pos
 ; TOS num (char)
 	sta _print3DigitNumToScreen_sm1+1
@@ -380,6 +417,12 @@ _print3DigitNumToScreen_sm2:
 			; .endproc
 
 _print2DigitNumToScreen:	; .proc _print2DigitNumToScreen
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_print2DigitNumToScreen
+	rts
+cqg_print2DigitNumToScreen:
+!endif
 ; AX pos
 ; TOS num (char)
 	sta _print2DigitNumToScreen_sm1+1

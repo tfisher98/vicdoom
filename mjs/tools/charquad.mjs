@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { deflateSync } from 'zlib';
 const [texFile, wallFile, outDir] = process.argv.slice(2);
-mkdirSync(outDir, { recursive: true });
+if (outDir) mkdirSync(outDir, { recursive: true });
 import { cqColumn, cqStrideRows, cqxlate, cqcharset, CEIL, FLOOR } from '../generators/charquad.mjs';
 const COLS = 80, ROWS = 48, HALF = 24, HMAX = 127, K = 32768, COLBYTES = 51;
 // ---- textures: 26 x (4 groups of 32 rows; a byte is 4 columns, leftmost in the high bits) ----
@@ -29,10 +29,10 @@ const pairRow = (k, h1, h2, A, B) => {
 };
 // ---- the charset: 256 chars x 8 bytes (multicolour: 4 pixels of 2 bits per row, a quadrant is 2 pixels x 4 rows) ----
 const charset = Buffer.from(cqcharset());
-writeFileSync(`${outDir}/charset.bin`, charset);
-writeFileSync(`${outDir}/stride.bin`, Buffer.from(STRIDE.flat()));
+if (outDir) writeFileSync(`${outDir}/charset.bin`, charset);
+if (outDir) writeFileSync(`${outDir}/stride.bin`, Buffer.from(STRIDE.flat()));
 const texOut = Buffer.alloc(NTEX * 16 * 51); colData.forEach((t, i) => t.forEach((c, j) => Buffer.from(c).copy(texOut, (i * 16 + j) * 51)));
-writeFileSync(`${outDir}/columns.bin`, texOut);
+if (outDir) writeFileSync(`${outDir}/columns.bin`, texOut);
 // ---- a rendered screen: codes[24][40] -> pixels[48][80] through the charset ----
 const decode = codes => {
   const px = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
@@ -43,7 +43,7 @@ const decode = codes => {
   return px;
 };
 // ---- the wall geometry the game drew ----
-const D = JSON.parse(readFileSync(wallFile, 'utf8'));
+const D = wallFile ? JSON.parse(readFileSync(wallFile, "utf8")) : { frames: [] };
 const texOf = (w, t) => { const ti = Math.min(255, Math.floor(t * 256)); return w.fit === 1 ? ti >> 4 : w.fit === 2 ? (w.cols[0]?.texI ?? 0) : ((((ti >> 1) * w.len) >> 5) & 15); };
 const hit = (w, c) => {
   const s = (2 * (c - COLS / 2) + 3) / 64, den = w.dx - s * w.dy; if (den <= 0) return null;

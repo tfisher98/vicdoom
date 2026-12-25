@@ -2,12 +2,25 @@
 
 !segment CODE
 _cputsxy:
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_cputsxy
+	jsr incsp2
+	rts
+cqg_cputsxy:
+!endif
 	sta ptr1
 	stx ptr1+1
 	jsr popa
 	jsr _gotoxy
 	jmp cputs_L0
 _cputs:
+!ifopt CHARQUAD=1
+	bit cqActive
+	bpl cqg_cputs
+	rts
+cqg_cputs:
+!endif
 	sta ptr1
 	stx ptr1+1
 cputs_L0:

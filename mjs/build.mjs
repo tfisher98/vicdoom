@@ -9,9 +9,11 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 await import('./vendor/lest/src/d64lib.js');
 import { PRODUCTS, blobFile } from './blobs.mjs';
+import { cqstride, cqxlate } from './generators/charquad.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const MERGE = process.env.MERGE !== '0';
+const CQ = process.env.CHARQUAD === '1';
 const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, 'build/doom128.d64');
 
 // 1. link: the asm modules -> the images the memory map describes
@@ -33,6 +35,7 @@ const files = [
   ['doom128.prg', readFileSync(packed)], ['ptextures', withAddr(0xa000, img('textures'))],
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}`, n === 1 ? withAddr(0xae00, img('e1m1')) : blob(`pe1m${n}`)]),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
+  ...(CQ ? [['pcqdata', withAddr(0xa800, Buffer.from([...cqstride(), ...cqxlate()]))]] : []),   // CHARQUAD: stride tables + xlate, loaded into bank 1 at $a800
   ['pintermus', blob('pintermus')], ['pvictormus', blob('pvictormus')],
   ...(MERGE ? [] : [['psluts', withAddr(0x0f00, img('sluts'))]]), ['psounds', withAddr(0xba70, img('sounds'))], ...(MERGE ? [] : [['plowcode', withAddr(0x1140, img('lowcode'))]]),
   ...(MERGE ? [] : [['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))]]),

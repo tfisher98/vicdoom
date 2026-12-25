@@ -23,6 +23,10 @@ _automap:	; .proc _automap
 
 !segment CODE
 
+!ifopt CHARQUAD=1
+	jsr _cq_leave
+!endif
+
 ; automap_enter();
 	jsr _automap_enter
 ; wait_for_ctrl_release();

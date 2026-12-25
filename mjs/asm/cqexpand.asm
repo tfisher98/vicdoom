@@ -4,9 +4,12 @@
 ; and copies the 51 bytes into bank 1. Interrupts stay ON: with CR = $4e (bank 1, KERNAL ROM still visible, I/O visible) an IRQ goes through the ROM entry, which saves CR, forces
 ; CR = $00 (bank 0) for the handler and restores CR at its exit ($ff33), so the game's handler never sees bank 1.
 ; The caller defines: CQ_TEXSRC CQ_COLDST CQ_NTEX CQ_CFG_B1 (= $4e) and, in shared RAM: cqPIX (32) cqTUA cqTLA cqBUA cqBLA (32 each) cqOUT (51),
-; zero page: cqSRC cqDST (2 each) cqCOLN cqTEXN cqPGN cqR cqBASE cqSH.
+; zero page: cqSRC cqDST (2 each) cqCOLN cqTEXN cqR cqBASE cqSH.
 ; Call: jsr _cq_expand (A, X, Y clobbered; CR is saved and restored). Cost: 2.2M cycles for all 416 columns (5,300 a column; the shift loop in the unpacking is the largest part).
 ; Out of the file's way for the 8x8 / BIGVIEW builds: nothing here is referenced by them.
+
+!ifopt CHARQUAD=1
+!segment CQCODE
 
 _cq_expand:
 	lda #<CQ_TEXSRC
@@ -117,3 +120,5 @@ cqPKBU:
 !gen cqpkbu
 cqPKBL:
 !gen cqpkbl
+
+!endif

@@ -285,7 +285,7 @@ _leftShift4ThenDiv:	; .proc _leftShift4ThenDiv
 	sta tmp
 	txa
 	clc
-!ifopt BIGVIEW=1
+!ifopt SLOPE64=1
 	adc #(8-5)	; compensate for 8.8 assumption in log and exp, and right shift denom (the view is twice as wide: shift by 5)
 !else
 	adc #(8-4)	; compensate for 8.8 assumption in log and exp, and right shift denom
