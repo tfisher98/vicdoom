@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib';
 const [texFile, wallFile, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 import { cqColumn, cqStrideRows, cqxlate, cqcharset, CEIL, FLOOR } from '../generators/charquad.mjs';
-const COLS = 80, ROWS = 48, HALF = 24, HMAX = 127, K = 40960, COLBYTES = 51;
+const COLS = 80, ROWS = 48, HALF = 24, HMAX = 127, K = 32768, COLBYTES = 51;
 // ---- textures: 26 x (4 groups of 32 rows; a byte is 4 columns, leftmost in the high bits) ----
 const raw = readFileSync(texFile), NTEX = raw.length / 128;
 const tex = Array.from({ length: NTEX }, (_, t) => Array.from({ length: 16 }, (_, c) => Array.from({ length: 32 }, (_, r) => (raw[t * 128 + (c >> 2) * 32 + r] >> (6 - 2 * (c & 3))) & 3)));
@@ -46,7 +46,7 @@ const decode = codes => {
 const D = JSON.parse(readFileSync(wallFile, 'utf8'));
 const texOf = (w, t) => { const ti = Math.min(255, Math.floor(t * 256)); return w.fit === 1 ? ti >> 4 : w.fit === 2 ? (w.cols[0]?.texI ?? 0) : ((((ti >> 1) * w.len) >> 5) & 15); };
 const hit = (w, c) => {
-  const s = (c + 0.5 - COLS / 2) / (COLS / 2), den = w.dx - s * w.dy; if (den <= 0) return null;
+  const s = (2 * (c - COLS / 2) + 3) / 64, den = w.dx - s * w.dy; if (den <= 0) return null;
   const t = (s * w.y1 - w.x1) / den; if (t < 0 || t >= 1) return null;
   const y = w.y1 + w.dy * t; if (y <= 0) return null;
   return { t, h: K / y };

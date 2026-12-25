@@ -18,7 +18,7 @@ const [, , texFile, , , outD64, frameArg = '30'] = process.argv;
 const { readFileSync } = await import('fs');
 const raw = readFileSync(texFile);
 const hex = (n, w = 4) => '$' + n.toString(16).padStart(w, '0');
-const M = { H1: 0x10, H2: 0x11, COL: 0x12, TCA: 0x14, TCB: 0x16, SRC: 0x18, CHARSET: 0x2800, HARR: 0x3000, PLO: 0x3050, PHI: 0x30a0, BUF: 0x3100, RES: 0x3200, SCR: 0x0400, COLB: 0x4000, STRIDE: 0x9600, XLATE: 0x9c00, END: 0x9d00, GH: 0x2200, GCNT: 0x2300, TEX: 0xa000 };
+const M = { H1: 0x10, H2: 0x11, COL: 0x12, TCA: 0x14, TCB: 0x16, SRC: 0x18, CHARSET: 0x2800, HARR: 0x3000, PLO: 0x3050, PHI: 0x30a0, BUF: 0x3100, RES: 0x3200, SCR: 0x0400, COLB: 0x4000, STRIDE: 0xb000, XLATE: 0xb600, END: 0xb700, GH: 0x2200, GCNT: 0x2300, TEX: 0xa000 };
 const L = []; const o = s => L.push(...s.split(/\r?\n/));
 o(`H1 = ${M.H1}`); o(`H2 = ${M.H2}`); o(`COL = ${M.COL}`); o(`TCA = ${M.TCA}`); o(`TCB = ${M.TCB}`); o(`SRC = ${M.SRC}`);
 for (const k of ['HARR', 'PLO', 'PHI', 'BUF', 'RES', 'SCR', 'STRIDE', 'XLATE']) o(`${k}A = ${hex(M[k])}`);
@@ -40,15 +40,15 @@ o(`start:  sei
         lda #$4e
         sta $ff00
         lda #$a5
-        sta $b000
+        sta $b800
         lda #$c5
         sta $1b00
         lda #$0e
         sta $ff00
         lda #$5a
-        sta $b000
+        sta $b800
         ldx #0
-        lda $b000
+        lda $b800
         cmp #$5a
         bne t1a
         inx
@@ -58,7 +58,7 @@ t1a:    lda $1b00
         inx
 t2a:    lda #$4e
         sta $ff00
-        lda $b000
+        lda $b800
         cmp #$a5
         bne t4a
         inx
@@ -195,11 +195,11 @@ const codeEnd = Math.max(...[...r.labels.values()].map(v => v.v ?? v).filter(a =
 if (lab('_cq_expand') + 400 > M.CHARSET) throw new Error('code runs into the charset');
 // ---- the data ----
 mem.set(Q.charset, M.CHARSET); mem.set(Q.STRIDE.flat(), M.STRIDE); mem.set(Q.XLATE, M.XLATE); mem.set(raw, M.TEX);
-const colAddr = n => M.COLB + 256 * Math.floor(n / 5) + 51 * (n % 5);
+const colAddr = n => M.COLB + 64 * n;
 const fi = Math.min(+frameArg, Q.D.frames.length - 1), frame = Q.D.frames[fi];
 const cols = Q.columnsOf(frame.walls), expect = Q.codesOf(cols);
 for (let c = 0; c < 80; c++) { const w = cols[c], h = w ? Q.hInt(w.h) : 0, a = colAddr(w ? w.tex * 16 + w.texI : 0); mem[M.HARR + c] = h; mem[M.PLO + c] = a & 255; mem[M.PHI + c] = a >> 8; }
-const prg = Buffer.concat([Buffer.from([0x01, 0x1c]), Buffer.from(mem.subarray(0x1c01, M.TEX + raw.length))]);
+const prg = Buffer.concat([Buffer.from([0x01, 0x1c]), Buffer.from(mem.subarray(0x1c01, Math.max(M.END, M.TEX + raw.length)))]);
 const d = D64.createEmpty('cqspike', '1a'); d.writeFile('CQSPIKE', new Uint8Array(prg), D64.FILE_TYPE_PRG);
 writeFileSync(outD64, Buffer.from(d.toBlob ? new Uint8Array(await d.toBlob().arrayBuffer()) : d.data));
 console.log(`spike: main code ${hex(0x1c0d)}-${hex(lab('_cq_expand') + 314)}, drawpair ${hex(lab('drawpair'))}, frame hit ${frame.hit}; PRG ${prg.length} B -> ${outD64}`);
@@ -223,3 +223,4 @@ console.log(`x128: marker ${hex(R[1], 2)} (a5 = finished)  bank tests ${R[0]}/3 
 console.log(`      timer overhead (empty) ${base} cycles; 6 passes with the display on and the game-like IRQ running: ${[0, 1, 2, 3, 4, 5].map(i => el(32 + 2 * i) - base).join(', ')} cycles`);
 console.log(`      stage ${R[2]}; ${res.regs.trim().split(/\r?\n/).slice(0, 3).join(' | ')}`);
 console.log(`      screen codes differing from the model: ${bad} of 960`);
+if (bad) { const xs = new Set(), ys = new Set(); for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) if (res.scr[y * 40 + x] !== expect[y][x]) { xs.add(x); ys.add(y); } console.log('      columns', [...xs].join(','), 'rows', [...ys].join(',')); }

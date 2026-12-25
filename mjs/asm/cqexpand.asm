@@ -1,5 +1,5 @@
 ; cqexpand  (CHARQUAD, step 3) -- the boot-time expander: the game's textures (26 x 128 bytes, 16 columns x 32 rows, 2 bits a pixel, at CQ_TEXSRC in bank 0) into the column-stride form
-; in bank 1 (51 bytes a column, 5 columns to a 256-byte page from CQ_COLDST, so no (zp),y read of a column ever crosses a page). Layout of the bytes: generators/charquad.mjs.
+; in bank 1 (51 bytes a column, in a 64-byte slot from CQ_COLDST: a texture is 4 pages, column c at +64 c, so no (zp),y read of a column ever crosses a page). Layout of the bytes: generators/charquad.mjs.
 ; The code must run from RAM that both banks see (the bottom 16K, MMU RCR $d506 = $07): it reads the texture in bank 0, builds one column at a time in a work area (also shared),
 ; and copies the 51 bytes into bank 1. Interrupts stay ON: with CR = $4e (bank 1, KERNAL ROM still visible, I/O visible) an IRQ goes through the ROM entry, which saves CR, forces
 ; CR = $00 (bank 0) for the handler and restores CR at its exit ($ff33), so the game's handler never sees bank 1.
@@ -17,8 +17,6 @@ _cq_expand:
 	sta cqDST
 	lda #>CQ_COLDST
 	sta cqDST+1
-	lda #0
-	sta cqPGN
 	lda #CQ_NTEX
 	sta cqTEXN
 cqx_tex:
@@ -89,19 +87,11 @@ cqx_cp:
 	pla
 	sta $ff00
 
-	inc cqPGN
-	lda cqPGN
-	cmp #5
-	beq cqx_np
 	clc
 	lda cqDST
-	adc #51
+	adc #64	; a column has a 64-byte slot (51 used): a texture is 4 pages, column c at +64 c
 	sta cqDST
-	jmp cqx_nx
-cqx_np:
-	lda #0
-	sta cqPGN
-	sta cqDST
+	bcc cqx_nx
 	inc cqDST+1
 cqx_nx:
 	inc cqCOLN
