@@ -96,7 +96,7 @@ const refRender = cols => {
 // the char renderer: integer heights (rounded), 20 pairs of 2 columns
 const ROUND = process.env.ROUND ?? 'round';
 const hInt = h => Math.max(0, Math.min(HMAX, ROUND === 'floor' ? Math.floor(h) : Math.round(h)));
-const charRender = cols => {
+const codesOf = cols => {
   const codes = Array.from({ length: 24 }, () => new Uint8Array(40));
   const blank = colData[0][0];
   for (let i = 0; i < 40; i++) {
@@ -104,8 +104,9 @@ const charRender = cols => {
     const A = a ? colData[a.tex][a.texI] : blank, B = b ? colData[b.tex][b.texI] : blank;
     for (let k = 0; k < 12; k++) { const [t, bo] = pairRow(k, h1, h2, A, B); codes[11 - k][i] = t; codes[12 + k][i] = bo; }
   }
-  return decode(codes);
+  return codes;
 };
+const charRender = cols => decode(codesOf(cols));
 // ---- PNG ----
 const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -122,7 +123,9 @@ const png = (panels, file, SX = 5, SY = 5) => {          // panels: array of pix
   const ih = Buffer.alloc(13); ih.writeUInt32BE(W, 0); ih.writeUInt32BE(H, 4); ih[8] = 8; ih[9] = 2;
   writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', deflateSync(Buffer.concat(rowsB))), chunk('IEND', Buffer.alloc(0))]));
 };
+export { tex, colData, STRIDE, XLATE, charset, columnsOf, codesOf, hInt, decode, pairRow, COLS, D };
 // ---- run over the captured frames ----
+if (!process.env.CQ_LIB) {
 const cls = h => h < 6 ? 'h<6' : h < 24 ? '6..23' : 'h>=24';
 const stat = {}; let tot = 0, bad = 0;
 const diffGrid = (a, b) => a.map((r, y) => r.map((v, x) => v === b[y][x] ? v : 9));
@@ -136,3 +139,4 @@ console.log(`${NTEX} textures, ${D.frames.length} frames, ${COLS}x${ROWS}; textu
 console.log('pixels that differ from the exact picture (reference: float h, texture row at the pixel centre), by the wall height class of the column:');
 for (const [k, s] of Object.entries(stat)) console.log(`  ${k.padEnd(6)} ${String(s.n).padStart(8)} px  ${(100 * s.bad / s.n).toFixed(2)}% differ`);
 console.log(`  all    ${String(tot).padStart(8)} px  ${(100 * bad / tot).toFixed(2)}% differ`);
+}
