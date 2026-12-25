@@ -11,36 +11,15 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { deflateSync } from 'zlib';
 const [texFile, wallFile, outDir] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
-const CEIL = +(process.env.CEIL ?? 0), FLOOR = +(process.env.FLOOR ?? 0);
+import { cqColumn, cqStrideRows, cqxlate, cqcharset, CEIL, FLOOR } from '../generators/charquad.mjs';
 const COLS = 80, ROWS = 48, HALF = 24, HMAX = 127, K = 40960, COLBYTES = 51;
 // ---- textures: 26 x (4 groups of 32 rows; a byte is 4 columns, leftmost in the high bits) ----
 const raw = readFileSync(texFile), NTEX = raw.length / 128;
 const tex = Array.from({ length: NTEX }, (_, t) => Array.from({ length: 16 }, (_, c) => Array.from({ length: 32 }, (_, r) => (raw[t * 128 + (c >> 2) * 32 + r] >> (6 - 2 * (c & 3))) & 3)));
-// ---- one texture column in column-stride form ----
-const pack = (tu, tl, bu, bl) => ((tu >> 1) << 6) | ((tu & 1) << 4) | ((tl >> 1) << 2) | (tl & 1) | ((bu >> 1) << 7) | ((bu & 1) << 5) | ((bl >> 1) << 3) | ((bl & 1) << 1);
-const buildColumn = (t, c) => {
-  const col = tex[t][c], row = r => col[Math.max(0, Math.min(31, r))], out = [];
-  for (let p = 0; p < 3; p++) {
-    // row 0 = the virtual row y = -1: (ceiling, then wall row p-1) above; (the mirror of it, then floor) below
-    out.push(pack(CEIL, p === 0 ? CEIL : row(p - 1), p === 0 ? FLOOR : row(31 - (p - 1)), FLOOR));
-    for (let y = 0; y < 16; y++) out.push(pack(row(y), row(y + p), row(31 - (y + p)), row(31 - y)));
-  }
-  return out;
-};
-const colData = tex.map((_, t) => Array.from({ length: 16 }, (_, c) => buildColumn(t, c)));
-// ---- stride tables: STRIDE[k][h] ----
-const tr = (d, h) => Math.max(0, Math.min(15, Math.floor(16 - (d + 0.5) * 16 / h)));
-const EDGEMODE = process.env.EDGE ?? 'rl';
-const STRIDE = Array.from({ length: 12 }, (_, k) => Array.from({ length: 128 }, (_, h) => {
-  const dLo = 2 * k, dUp = 2 * k + 1;
-  if (h === 0 || dLo >= h) return 0;                                                   // ceiling / floor
-  if (dUp >= h) { const rl = tr(dLo, h); return 17 * (rl === 0 ? 1 : 2); }              // the edge: ceiling above, the wall's first row in the lower pixel
-  const rl = tr(dLo, h), ru = tr(dUp, h), diff = rl - ru, p = Math.min(2, diff);
-  const y = diff > 2 ? Math.round((ru + rl - 2) / 2) : ru;
-  return 17 * p + 1 + y;
-}));
+const colData = tex.map(t => t.map(col => cqColumn(col)));
+const STRIDE = cqStrideRows();
 // ---- the design's loop, one char row of a pair: returns [topCode, bottomCode] ----
-const XLATE = Array.from({ length: 256 }, (_, v) => (v >> 1) & 0x55);
+const XLATE = cqxlate();
 const pairRow = (k, h1, h2, A, B) => {
   let a = A[STRIDE[k][h1]], xbOp, xtOp;
   xbOp = a & 0xaa; a = (a << 1) & 0xff; xtOp = a & 0xaa;                         // ldx #$aa / sax xb+1 / asl / sax xt+1
@@ -49,11 +28,7 @@ const pairRow = (k, h1, h2, A, B) => {
   return [top, bot];
 };
 // ---- the charset: 256 chars x 8 bytes (multicolour: 4 pixels of 2 bits per row, a quadrant is 2 pixels x 4 rows) ----
-const charset = Buffer.alloc(2048);
-for (let c = 0; c < 256; c++) {
-  const q = (h, l) => (((c >> h) & 1) << 1) | ((c >> l) & 1), UL = q(7, 5), UR = q(6, 4), LL = q(3, 1), LR = q(2, 0);
-  for (let r = 0; r < 8; r++) { const L = r < 4 ? UL : LL, R = r < 4 ? UR : LR; charset[c * 8 + r] = (L << 6) | (L << 4) | (R << 2) | R; }
-}
+const charset = Buffer.from(cqcharset());
 writeFileSync(`${outDir}/charset.bin`, charset);
 writeFileSync(`${outDir}/stride.bin`, Buffer.from(STRIDE.flat()));
 const texOut = Buffer.alloc(NTEX * 16 * 51); colData.forEach((t, i) => t.forEach((c, j) => Buffer.from(c).copy(texOut, (i * 16 + j) * 51)));
