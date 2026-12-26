@@ -86,7 +86,7 @@ const charRender = cols => decode(codesOf(cols));
 const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type, data) => { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
-const PAL = [[0, 0, 0], [92, 84, 130], [158, 148, 176], [240, 236, 224]];
+const PAL = [[0, 0, 0], [191, 206, 114], [139, 84, 41], [64, 49, 141]];       // the game's colours: black, yellow, orange, blue
 const png = (panels, file, SX = 5, SY = 5) => {          // panels: array of pixel grids stacked vertically with a gap
   const W = COLS * SX, H = panels.length * (ROWS * SY + 4), rowsB = [];
   for (let y = 0; y < H; y++) {

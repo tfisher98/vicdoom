@@ -7,11 +7,14 @@
 !segment DATA
 
 !ifopt LINWALL=1
+!ifopt CHARQUAD=1
+!else
 ; LINWALL: the depth a column of height h stands at (what drawColumn scales the texture by), from the height itself: K / (h + 1/2)
 _curYlo:
 	!gen curYlo
 _curYhi:
 	!gen curYhi
+!endif
 !else
 _curYforh:
 	!word $0000
@@ -221,6 +224,23 @@ lwV:
 	!fill 2, $00	; a log (8.8) under construction
 lwR:
 	!fill 3, $00	; exp24's result
+!ifopt TEXINT=1
+; TEXINT: the texture coordinate U = (t>>1)*len (fit 0) or 2t (fit 1), 8.8 steps of 1/32 texel: exact at anchors 4 columns apart, a straight line between
+lwU:
+	!fill 2, $00	; U at the current column
+lwdU:
+	!fill 2, $00	; its step per column (signed)
+lwUb:
+	!fill 2, $00	; U at the next anchor
+lwCnt:
+	!fill 1, $00	; columns since the anchor
+lwEx:
+	!fill 1, $00	; 1: the next anchor is past the wall's far end: exact U in every column
+lwTn:
+	!fill 2, $00	; numer and denom to take U of
+lwTd:
+	!fill 2, $00
+!endif
 !endif
 
 !segment CODE
@@ -528,6 +548,9 @@ _drawWall_L009D:
 	lda lwOk	; the line steps with every column, drawn or not
 	beq _drawWall_Lnostep
 	jsr _linwStep
+!ifopt TEXINT=1
+	jsr _texStep
+!endif
 _drawWall_Lnostep:
 !endif
 ; if (testFilled(curX) != 0) continue; // any filled object drawn first should obstruct the wall
@@ -537,6 +560,10 @@ _drawWall_Lnostep:
 	jne _drawWall_L0077
 ; t = div88(numer, denom);
 _drawWall_L00A0:
+!ifopt TEXINT=1
+	lda lwOk
+	jne _drawWall_Llin	; a line is set: the height and the texture coordinate come from steps, not from a ray and a division
+!endif
 !ifopt CHARQUAD=1
 ; numer = 0 (the ray meets the wall's first end): t = 0. div88 takes log2 of it, which never ends for 0 (a latent hang of the original, reached by the finer rays here)
 	lda _drawWall_L0040
@@ -600,6 +627,9 @@ _drawWall_L00A7:
 _drawWall_L038E:
 !ifopt LINWALL=1
 	jsr _linwInit	; the line through this column: its height and its step per column
+!ifopt TEXINT=1
+	jsr _texInit
+!endif
 	jmp _drawWall_Lh
 _drawWall_Llin:
 _drawWall_Lh:
@@ -613,6 +643,16 @@ _drawWall_Lh127:
 	sta _drawWall_L0047
 	lda #$00
 	sta _drawWall_L0047+1
+!ifopt TEXINT=1
+	lda _drawWall_L0048
+	cmp #$02
+	beq _drawWall_L00C0	; a jamb: texI as set at the wall's start
+	jsr _texCol
+	sta _drawWall_L0045
+	lda #$00
+	sta _drawWall_L0045+1
+	jmp _drawWall_L00C0
+!endif
 !else
 	lda _drawWall_L0046
 	ldx _drawWall_L0046+1
@@ -657,6 +697,10 @@ _drawWall_L00C0:
 	sta dc_texI
 	lda _drawWall_L003F
 	sta dc_curX
+!ifopt CHARQUAD=1
+	lda _drawWall_L0047
+	jsr _drawColumn
+!else
 	ldx _drawWall_L0047
 !ifopt BIGVIEW=1
 	bmi _drawWall_Lbig	; h of 128 and over: the table's entry for h/2, halved (the texture scale of a column taller than the window; the table is 128 entries in both builds)
@@ -683,6 +727,7 @@ _drawWall_Lbig:
 	ror
 	sta dc_curY
 	jmp _drawWall_Lcy
+!endif
 !endif
 !else
 ; if (curYforh[(unsigned char)h] == 0)
@@ -957,6 +1002,189 @@ _linwStep_sub:
 	sta lwW+1
 	sta lwW+2
 	rts
+!ifopt TEXINT=1
+; ---- TEXINT: the texture coordinate from anchors ----
+; (n, d) = numer and denom of a column; t = n / d, U = (t>>1)*len for fit 0 (the original's texI = (U>>5)&15) or 2t for fit 1 (texI = (2t>>5)&15 = t>>4)
+; _texU: lwTn, lwTd -> A/X = U, carry clear; carry set when lwTd <= 0 (past the wall's far end)
+_texU:
+	lda lwTd+1
+	bmi _texU_bad
+	ora lwTd
+	beq _texU_bad
+	lda lwTn
+	ora lwTn+1
+	bne _texU_nz
+	tax	; numer 0: t = 0 (div88 would never return)
+	beq _texU_t
+_texU_nz:
+	lda lwTn
+	ldx lwTn+1
+	sta _div88_args
+	stx _div88_args+1
+	lda lwTd
+	ldx lwTd+1
+	jsr _div88
+	cpx #$00
+	beq _texU_t
+	lda #$ff	; t > 255: 255
+_texU_t:
+	ldx _drawWall_L0048
+	bne _texU_fit1
+	lsr
+	jsr _fastMultiplySetup8x8
+	lda _drawWall_L0030
+	jsr _fastMultiply8x8
+	clc
+	rts
+_texU_fit1:
+	asl
+	ldx #$00
+	bcc _texU_f1
+	inx
+_texU_f1:
+	clc
+	rts
+_texU_bad:
+	sec
+	rts
+
+; U at the current column, exactly: -> lwU
+_texUcur:
+	lda _drawWall_L0040
+	sta lwTn
+	lda _drawWall_L0040+1
+	sta lwTn+1
+	lda _drawWall_L0041
+	sta lwTd
+	lda _drawWall_L0041+1
+	sta lwTd+1
+	jsr _texU
+	sta lwU
+	stx lwU+1
+	rts
+
+; the next anchor, 4 columns on: U there exactly, and the step per column to it
+_texNext:
+	lda _drawWall_L0042
+	sta lwTn
+	lda _drawWall_L0042+1
+	sta lwTn+1
+	asl lwTn
+	rol lwTn+1
+	asl lwTn
+	rol lwTn+1
+	clc
+	lda lwTn
+	adc _drawWall_L0040
+	sta lwTn
+	lda lwTn+1
+	adc _drawWall_L0040+1
+	sta lwTn+1
+	lda _drawWall_L0043
+	sta lwTd
+	lda _drawWall_L0043+1
+	sta lwTd+1
+	asl lwTd
+	rol lwTd+1
+	asl lwTd
+	rol lwTd+1
+	sec
+	lda _drawWall_L0041
+	sbc lwTd
+	sta lwTd
+	lda _drawWall_L0041+1
+	sbc lwTd+1
+	sta lwTd+1
+	jsr _texU
+	bcs _texNext_bad
+	sta lwUb
+	stx lwUb+1
+	sec
+	lda lwUb
+	sbc lwU
+	sta lwdU
+	lda lwUb+1
+	sbc lwU+1
+	sta lwdU+1
+	lda lwdU+1
+	cmp #$80
+	ror lwdU+1
+	ror lwdU
+	lda lwdU+1
+	cmp #$80
+	ror lwdU+1
+	ror lwdU
+	lda #$00
+	sta lwEx
+	sta lwCnt
+	rts
+_texNext_bad:
+	lda #$01
+	sta lwEx
+	lda #$00
+	sta lwCnt
+	rts
+
+; the first column of a wall with a line: U from the t just computed (_drawWall_L0044, at most 255), then the first anchor
+_texInit:
+	lda _drawWall_L0048
+	cmp #$02
+	beq _texInit_done
+	lda _drawWall_L0044
+	jsr _texU_t
+	sta lwU
+	stx lwU+1
+	jmp _texNext
+_texInit_done:
+	rts
+
+; every column the line is on: U steps
+_texStep:
+	inc lwCnt
+	lda lwEx
+	bne _texStep_done
+	clc
+	lda lwU
+	adc lwdU
+	sta lwU
+	lda lwU+1
+	adc lwdU+1
+	sta lwU+1
+_texStep_done:
+	rts
+
+; A = texI of the current column
+_texCol:
+	lda lwEx
+	bne _texCol_ex
+	lda lwCnt
+	cmp #$04
+	bcc _texCol_ok
+	bne _texCol_far
+	lda lwUb	; the anchor reached: its exact U
+	sta lwU
+	lda lwUb+1
+	sta lwU+1
+	jmp _texCol_nx
+_texCol_far:
+	jsr _texUcur	; columns went by unseen: start from the exact U here
+_texCol_nx:
+	jsr _texNext
+	lda lwEx
+	beq _texCol_ok
+_texCol_ex:
+	jsr _texUcur
+_texCol_ok:
+	lda lwU+1	; (U>>5)&15
+	lsr
+	lda lwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	rts
+!endif
 !endif
 
 ; ---------------------------------------------------------------

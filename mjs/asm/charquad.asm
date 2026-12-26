@@ -109,7 +109,7 @@ cqp_s:
 !gen cqflip
 	rts
 
-; video on: multicolour text, the quadrant charset, every cell's colour RAM = white with the multicolour bit
+; video on: multicolour text, the quadrant charset, every cell's colour RAM = $0e (multicolour bit, colour 6 = blue for the pattern 11)
 _cq_enter:
 	lda cqActive
 	bne cqe_done
@@ -117,11 +117,11 @@ _cq_enter:
 	sta cqActive
 	lda #0
 	sta $d021
-	lda #$0b
+	lda #$07	; the game's colours for the bit patterns: 00 black, 01 yellow, 10 orange, 11 blue (colour RAM $0e: multicolour, colour 6)
 	sta $d022
-	lda #$0f
+	lda #$08
 	sta $d023
-	lda #$09
+	lda #$0e
 	ldx #0
 cqe_c:
 	sta $d800,x

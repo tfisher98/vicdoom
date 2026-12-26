@@ -30,6 +30,7 @@ const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env
 const BIG = BUILD_OPTS.BIGVIEW === '1', CQ = BUILD_OPTS.CHARQUAD === '1';
 if (BIG && CQ) throw new Error('BIGVIEW and CHARQUAD exclude each other');
 if (CQ && BUILD_OPTS.MERGE !== '1') throw new Error('CHARQUAD needs the merged memory map (MERGE=1)');
+BUILD_OPTS.TEXINT = CQ && BUILD_OPTS.LINWALL === '1' ? '1' : '0';     // derived: the texture column from anchors every 4 columns, not a division a column (display_geometry.asm)
 BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x4/64, a column step dy/32
 const VIEW_EQUATES = CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
   : BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
