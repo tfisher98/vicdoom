@@ -9,8 +9,9 @@ await import('../vendor/lest/src/d64lib.js');
 const [png] = process.argv.slice(2);
 const PHASE = +(process.env.PHASE ?? 190), PERIOD = 260;
 // pages usable as a row: [block, page]. charset at offset $2000 (pages 8,9) in every block; block 0 and 2 show the character ROM image at offset $1000-$1fff (pages 4-7); block 0 page 0 is the zero page; block 3 pages 4-7 are I/O for the CPU
-const ok = (b, p) => !(p === 8 || p === 9) && !((b === 0 || b === 2) && p >= 4 && p <= 7) && !(b === 0 && p === 0) && !(b === 3 && p >= 4 && p <= 7) && !(b === 0 && p === 7);
-const slots = []; for (let b = 0; b < +(process.env.BLOCKS ?? 4); b++) for (let p = 0; p < 16; p++) if (ok(b, p)) slots.push([b, p]);
+const CHAREN = process.env.CHAREN === '1';     // processor port $01 bit 2 = 1: the character ROM is hidden from the VIC (C128 mode)
+const ok = (b, p) => !(p === 8 || p === 9) && !(!CHAREN && p >= 4 && p <= 7 && b !== 3) && !(b === 0 && p === 0) && !(b === 3 && p >= 4 && p <= 7) && !(b === 0 && p === 7);
+const slots = []; for (let b = +(process.env.BFIRST ?? 0); b < +(process.env.BLOCKS ?? 4); b++) for (let p = 0; p < 16; p++) if (ok(b, p)) slots.push([b, p]);
 const N = slots.length;
 const d018 = slots.map(([b, p]) => (p << 4) | 8), dd = slots.map(([b]) => 3 - b);       // $dd00 bits 0-1 are inverted
 const base = slots.map(([b, p]) => b * 0x4000 + p * 0x400);
@@ -25,7 +26,7 @@ start:  sei
         cld
         lda #$3e
         sta $ff00
-        lda #$7f
+${CHAREN ? '        lda $01\n        ora #$04\n        sta $01\n' : ''}        lda #$7f
         sta $dc0d
         sta $dd0d
         lda $dc0d
