@@ -17,23 +17,32 @@ if (mode === 'frames') {
   for (const hit of cps) {
     const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []);
     if (m.length !== 65536) { fails.push(`no memory image at frame ${hit}`); continue; }
-    const v = await verifyDump(m, S, img);
-    console.log(`frame ${hit}: screen $${v.screen.toString(16)}, ${v.bad} of 960 cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall, ${v.overlay} transparent object columns`);
+    // the transparent objects of the frame: replay the frame in the emulator and take the calls of _drawColumnTransparent (their arguments come from the objects and the player, which the dump has)
+    const { CPU } = await import('./tools/emu.mjs'); const rm = Uint8Array.from(m), cpu = new CPU(rm), calls = [];
+    cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
+    cpu.run([0x0300], 5e7, c => { if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 }); });
+    const v = await verifyDump(m, S, img, calls);
+    console.log(`frame ${hit}: screen $${v.screen.toString(16)}, ${v.bad} of 960 cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall, ${calls.length} transparent object columns`);
     if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (rows ${v.rows}; pairs ${v.pairs})`);
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
   }
-  // the list of transparent object columns holds a whole row of them (it once held 32: a close corpse used 28 and a medkit lost its right half): record 80 columns of one object through
-  // _drawColumnTransparent in the emulator on the first frame's memory, draw them with _cq_overlay, and the screen must equal the model's
+  // _drawColumnTransparent against the model (tools/cqcheck.mjs overlayColumn): 80 columns with random pieces (texture, piece rows, h from 1 to 127, step = 4096 / h) over the first frame's
+  // screen buffer, run in the emulator; the buffer afterwards must equal the model's
   {
     const { CPU } = await import('./tools/emu.mjs');
+    const { overlayColumn } = await import('./tools/cqcheck.mjs');
     const m = Uint8Array.from(r.checkpoints[cps[0]].mem_0), call = (pc, a) => { const cpu = new CPU(m); cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = a ?? 0; cpu.run([0x0300], 5e7); };
-    m[0xd018] = 0x1a; m[S.cqBack] = 0; m[S.cqOvN] = 0; m[S.cqOvO] = 0;
-    for (let i = 0; i < 80; i++) { m[S.dct_curX] = (i - 40) & 255; m[S.dct_texIndex] = 23; m[S.dct_texI] = i & 15; m[S.dct_texYStart] = 24; m[S.dct_texYEnd] = 8; m[S.dct_curY] = 0x28; m[S.dct_curY + 1] = 0x07; call(S._drawColumnTransparent, 17); }
-    call(S._cq_overlay);
-    const v = await verifyDump(m, S, img);
-    console.log(`list: ${m[S.cqOvN]} columns of ${m[S.cqOvO]} object recorded, ${v.bad} cells differ from the model`);
-    if (m[S.cqOvN] !== 80 || m[S.cqOvO] !== 1) fails.push(`the list holds ${m[S.cqOvN]} columns of ${m[S.cqOvO]} objects, not 80 of 1`);
-    if (v.bad) fails.push(`list test: ${v.bad} cells differ from the model`);
+    m[S.cqBack] = 0;     // the code draws into $0400
+    const codes = Array.from({ length: 24 }, (_, y) => Array.from(m.subarray(0x400 + y * 40, 0x400 + y * 40 + 40)));
+    let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+    for (let k = 0; k < 80; k++) {
+      const ht = [4, 8, 16, 32][rnd(4)], sy = ht === 32 ? 0 : rnd(Math.floor((32 - ht) / 8) + 1) * 8, h = 1 + rnd(127), a = { x: rnd(80), h, tex: rnd(26), ti: rnd(16), sy, ht, curY: Math.min(32767, Math.floor(32768 / h)) };
+      m[S.dct_curX] = (a.x - 40) & 255; m[S.dct_texIndex] = a.tex; m[S.dct_texI] = a.ti; m[S.dct_texYStart] = sy; m[S.dct_texYEnd] = ht; m[S.dct_curY] = a.curY & 255; m[S.dct_curY + 1] = a.curY >> 8;
+      call(S._drawColumnTransparent, h); await overlayColumn(codes, a, img);
+    }
+    let bad = 0; for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) if (m[0x400 + y * 40 + x] !== codes[y][x]) bad++;
+    console.log(`drawColumnTransparent: 80 random columns, ${bad} cells differ from the model`);
+    if (bad) fails.push(`drawColumnTransparent: ${bad} cells differ from the model`);
   }
 } else if (mode === 'pose') {
   // the player put in the corner of level 1 sector 29 (x $f1ef, y $025c, angle $12) where a vertex at y = 2, x = -2738 made the projection wrap (a quotient of 2^15 and over came out of the exp2 with the

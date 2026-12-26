@@ -179,8 +179,11 @@ view is 80x48 four-colour "pixels" (the textures' own four levels). No HUD, no t
   `layout/merged.cfg`. The pass runs with the MMU CR = `$4e` (bank 1, KERNAL ROM visible): the KERNAL's interrupt entry saves CR and runs the game's handler with CR = 0 (bank 0), so IRQs need no care.
   The screen buffers must NOT sit in `$0800-$0dff`: the KERNAL keeps variables there (a drawn frame in `$0a0f` made every disk load wait for an RS-232 that does not exist).
 - **Objects**: the full-height ones (`drawObject` with `drawColumn`, not `drawColumnTransparent`: barrels, items) are recorded like wall columns, in the same pass: a char's left column can be a wall and its right
-  column an object, since the pair loop gives every column its own height and texture. The transparent ones (the enemies) are queued and not drawn yet, so they are never seen and never attack.
-- **Not yet**: transparent objects, HUD, level name, messages (`_cputsxy` etc. return at once while the quad display is
+  column an object, since the pair loop gives every column its own height and texture. The enemies and the pillar are "solid" in `enemy.asm`'s tables, so they go this way too (the texture is stored bottom row first: the expander reads it from the last row).
+  The transparent ones (items, barrels, corpses: pieces of a sprite-sheet texture, colour 0 transparent) are drawn after the pair loop, before the flip: `_cq_present` calls `_drawTransparentObjects`, and
+  `_drawColumnTransparent` (`asm/charquad.asm`) walks the piece pixel by pixel from the original textures (still at `$a000` in bank 0), up from the floor line, merging the 2-bit values into the char codes.
+  `typeAtCenterOfView` etc. are set in `drawObject` as before: the player logic reads them in the next frame.
+- **Not yet**: HUD, level name, messages (`_cputsxy` etc. return at once while the quad display is
   on), the death melt; the automap and the text screens switch the video back (`_cq_leave`). `drawWall` also gets a guard for `numer = 0` (the original's `div88` never returns for it; the finer rays reach it).
 - **Numbers** (profile.mjs, 11 iterations of level 1): 149,568 cycles per iteration with LINWALL (176k without; the default build is 190k): the pass is 28.7k + 3k driver; the wall columns (80 a frame)
   are 29k + 7k (`_drawColumn`) + log/exp; the remaining big item is the texture column per ray (`div88` + a multiply, ~190 + 90 cycles): the texture-boundary solve would remove most of it.

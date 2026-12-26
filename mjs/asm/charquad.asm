@@ -98,7 +98,7 @@ cqp_l:
 	bne cqp_l
 	pla
 	sta $ff00
-	jsr _cq_overlay
+	jsr _drawTransparentObjects	; over the walls just drawn, before the flip
 	lda cqBack
 	bne cqp_s1
 	lda #CQ_D018_0
@@ -222,8 +222,6 @@ cqc_h:
 ; start of a frame: no columns
 _cq_clear:
 	lda #0
-	sta cqOvN
-	sta cqOvO
 	ldx #BV_W-1
 cqk_l:
 	sta cqH,x
@@ -233,83 +231,17 @@ cqk_l:
 
 
 ; ---- transparent objects ----
-!segment CQCODE	; (the recorder and the tables: the main RAM has no room left; the shared area has)
-; _drawColumnTransparent (pass A): records a column of a transparent object: A = h; dct_curX, dct_texIndex, dct_texI, dct_texYStart, dct_texYEnd (the rows of the piece), dct_curY.
-; Not drawn here: the screen of this frame is not written yet. _cq_overlay draws the list over it, in the order recorded (back to front). What is the same along an object (its
-; texture, piece, h, step) is kept once, in a header; a column is its screen column, its texture column and the header it belongs to.
-_drawColumnTransparent:
-	sta cqtH
-	lda dct_curY+1	; the texture rows a screen row steps, 8.8: curY / 8
-	lsr
-	sta cqtStH
-	lda dct_curY
-	ror
-	sta cqtStL
-	lsr cqtStH
-	ror cqtStL
-	lsr cqtStH
-	ror cqtStL
-	ldy cqOvN
-	cpy #CQ_NOV
-	bcs cqt_full
-	ldx cqOvO	; the same header as the last column's?
-	beq cqt_new
-	dex
-	lda cqHH,x
-	cmp cqtH
-	bne cqt_new
-	lda cqHTex,x
-	cmp dct_texIndex
-	bne cqt_new
-	lda cqHSY,x
-	cmp dct_texYStart
-	bne cqt_new
-	lda cqHHT,x
-	cmp dct_texYEnd
-	bne cqt_new
-	lda cqHStL,x
-	cmp cqtStL
-	bne cqt_new
-	lda cqHStH,x
-	cmp cqtStH
-	beq cqt_have
-cqt_new:
-	ldx cqOvO
-	cpx #CQ_NHDR
-	bcs cqt_full
-	lda cqtH
-	sta cqHH,x
-	lda dct_texIndex
-	sta cqHTex,x
-	lda dct_texYStart
-	sta cqHSY,x
-	lda dct_texYEnd
-	sta cqHHT,x
-	lda cqtStL
-	sta cqHStL,x
-	lda cqtStH
-	sta cqHStH,x
-	inc cqOvO
-cqt_have:
-	txa
-	sta cqOvIx,y
-	lda dct_curX
-	clc
-	adc #BV_HW
-	sta cqOvX,y
-	lda dct_texI
-	and #$0f
-	sta cqOvTI,y
-	inc cqOvN
-cqt_full:
-	rts
-
 !segment CODE
-; the list drawn over the screen buffer the pair loop has just filled (cqBack says which)
-_cq_overlay:
-	lda cqOvN
-	beq cqo_done
-	lda cqBack
+; _drawColumnTransparent: draws one column of a transparent object over the screen buffer the pair loop has just filled (_cq_present calls _drawTransparentObjects between the pair loop and
+; the flip, so the original's order is kept: all the walls first, then the transparent objects back to front; `filled`, set by the walls and the solid objects, is still what drawObject tests).
+; A = h; dct_curX, dct_texIndex, dct_texI, dct_texYStart, dct_texYEnd (the rows of the piece), dct_curY. The original drawColumnTransparent on the quadrant screen: rows are walked from the bottom
+; of the column (the floor line) up; the texture row starts at texYStart (+ half a step, + the rows cut off by the screen edge when h > 24) and goes on by the step (curY / 8), until it
+; leaves the piece (texYStart + height). Colour 0 is transparent; the other values are merged into the char codes.
+_drawColumnTransparent:
+	cmp #$00
+	jeq cqo_ret
+	sta cqoHH
+	lda cqBack	; the buffer the pair loop drew into
 	beq cqo_b0
 	lda #>CQ_SCR1
 	bne cqo_bs
@@ -317,39 +249,29 @@ cqo_b0:
 	lda #>CQ_SCR0
 cqo_bs:
 	sta cqoBaseHi
-	lda #0
-	sta cqoI
-cqo_next:
-	ldx cqoI
-	jsr cqo_col
-	inc cqoI
-	lda cqoI
-	cmp cqOvN
-	bne cqo_next
-cqo_done:
-	rts
-
-; one column of the list, entry X: the original drawColumnTransparent on the quadrant screen. Rows are walked from the bottom of the column (the floor line) up; the texture row starts at
-; texYStart (+ half a step, + the rows cut off by the screen edge when h > 24) and goes on by the step, until it leaves the piece (texYStart + height).
-cqo_col:
-	ldy cqOvIx,x
-	lda cqHH,y
-	jeq cqo_ret
-	sta cqoHH
-	lda cqHStL,y
-	sta cqoStep
-	lda cqHStH,y
+	lda dct_curY+1
+	lsr
 	sta cqoStep+1
-	lda cqHTex,y
+	lda dct_curY
+	ror
+	sta cqoStep
+	lsr cqoStep+1
+	ror cqoStep
+	lsr cqoStep+1
+	ror cqoStep
+	lda dct_texIndex
 	sta cqoTex
-	lda cqHSY,y
+	lda dct_texYStart
 	sta cqoSY
 	clc
-	adc cqHHT,y
+	adc dct_texYEnd
 	sta cqoLim
-	lda cqOvTI,x
+	lda dct_texI
+	and #$0f
 	sta cqoTI
-	lda cqOvX,x
+	lda dct_curX
+	clc
+	adc #BV_HW
 	sta cqoX
 	lda cqoStep+1
 	lsr
@@ -484,41 +406,8 @@ cqRow40lo:
 !gen cqrow40lo
 cqRow40hi:
 !gen cqrow40hi
-CQ_NOV = 80	; columns of transparent objects a frame can hold (one object's columns can be all 80: the close-up of a corpse used up 28 of a list of 32 and a medkit lost its right half)
-CQ_NHDR = 8	; and objects
-!segment LOWCODE2	; the list: the shared low RAM has room here ($1ea8-$1fff), the main RAM and CQCODE have none
-cqOvN:
-	!fill 1, 0
-cqOvO:
-	!fill 1, 0
-cqOvX:
-	!fill CQ_NOV, 0
-cqOvTI:
-	!fill CQ_NOV, 0
-cqOvIx:
-	!fill CQ_NOV, 0
-cqHH:
-	!fill CQ_NHDR, 0
-cqHTex:
-	!fill CQ_NHDR, 0
-cqHSY:
-	!fill CQ_NHDR, 0
-cqHHT:
-	!fill CQ_NHDR, 0
-cqHStL:
-	!fill CQ_NHDR, 0
-cqHStH:
-	!fill CQ_NHDR, 0
 
 !segment BSS
-cqtH:
-	!fill 1, 0
-cqtStL:
-	!fill 1, 0
-cqtStH:
-	!fill 1, 0
-cqoI:
-	!fill 1, 0
 cqoHH:
 	!fill 1, 0
 cqoStep:
