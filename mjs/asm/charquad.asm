@@ -5,7 +5,7 @@
 ; MEMORY. The MMU shares the bottom 16K between the two RAM banks (RCR $d506 = $07). Bank 1 holds the textures in column-stride form (51 bytes a column in a 64-byte slot, a texture is
 ; 4 pages from CQ_COLDST: column = CQ_COLDST + 1024 tex + 64 texI) and the stride tables (CQ_STRIDE) and xlate (CQ_XLATE), loaded from the disk file PCQDATA. The draw pass runs with
 ; CR = $4e (bank 1, KERNAL ROM visible): an IRQ goes through the ROM, which saves CR and runs the game's handler in bank 0 ($ff17 / $ff33), so nothing else is needed for interrupts.
-; Everything the pass touches (this segment CQCODE at $3000, the zero page, the screens at $0800 / $0c00) is in the shared area. The quadrant character set is at $2800 (CQCHARSET).
+; Everything the pass touches (this segment CQCODE at $3000, the zero page, the screens at $0400 / $2400) is in the shared area. The quadrant character set is at $2800 (CQCHARSET).
 ;
 ; Not yet: objects (monsters, items, doors' frames) are not drawn, no HUD, no text, no melt; the automap and the menus switch the video back (_cq_leave).
 !ifopt CHARQUAD=1
@@ -16,17 +16,17 @@ CQ_XLATE = $ae00
 CQ_NTEX = 26
 CQ_CFG_B1 = $4e
 CQ_TEXSRC = $a000
-CQ_SCR0 = $0800
-CQ_SCR1 = $0c00
-CQ_D018_0 = $2a	; screen $0800, character set $2800
-CQ_D018_1 = $3a	; screen $0c00
+CQ_SCR0 = $0400
+CQ_SCR1 = $2400
+CQ_D018_0 = $1a	; screen $0400, character set $2800
+CQ_D018_1 = $9a	; screen $2400
 ; the expander's work area: the second screen, which is not shown yet when it runs
-cqPIX = $0c00
-cqTUA = $0c20
-cqTLA = $0c40
-cqBUA = $0c60
-cqBLA = $0c80
-cqOUT = $0ca0
+cqPIX = $2400
+cqTUA = $2420
+cqTLA = $2440
+cqBUA = $2460
+cqBLA = $2480
+cqOUT = $24a0
 
 !segment ZEROPAGE
 ; the draw pass (7 bytes) and, at boot only, the expander (the same bytes and two more). Taken out of the zero-page pool (link.mjs).
@@ -55,7 +55,7 @@ cqPLO:
 cqPHI:
 	!fill 80, $40
 cqBack:
-	!fill 1, 0	; 0: the code draws into $0800 (the screen shown is $0c00), 1: the other way round
+	!fill 1, 0	; 0: the code draws into $0400 (the screen shown is $2400), 1: the other way round
 cqActive:
 	!fill 1, 0
 
@@ -161,7 +161,7 @@ _cq_leave:
 	sta $d022
 	lda #$08
 	sta $d023
-	rts
+	jmp _clearScreen	; the text screen $0400 holds the view's char codes: blank it (and the colours)
 
 !segment CODE
 

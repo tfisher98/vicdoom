@@ -70,9 +70,9 @@ export const cqdrawpair = () => {
     `\tlda CQ_XLATE,x`, `cqxb${k}:`, `\tora #0`, `cqs${k}b:`, `\tsta CQ_SCR0+${(12 + k) * 40},y`);
   return L;
 };
-// the retargeting of the 24 stores: the two buffers are $0400 apart ($0800 / $0c00), so bit 2 of the high byte of every operand flips
+// the retargeting of the 24 stores: the two buffers are $2000 apart ($0400 / $2400), so bit 5 of the high byte of every operand flips
 export const cqflip = () => {
   const L = [];
-  for (let k = 0; k < 12; k++) for (const w of ['t', 'b']) L.push(`\tlda cqs${k}${w}+2`, `\teor #4`, `\tsta cqs${k}${w}+2`);
+  for (let k = 0; k < 12; k++) for (const w of ['t', 'b']) L.push(`\tlda cqs${k}${w}+2`, `\teor #$20`, `\tsta cqs${k}${w}+2`);
   return L;
 };

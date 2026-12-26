@@ -163,3 +163,25 @@ Measured (tools/wallcap.mjs plays the level-1 walk and records every wall and ev
 | BIGVIEW + LINWALL | 90.8% | 1 row | 380,222 (-4.2%) | 17,365 |
 
 (BIGVIEW's heights were all even: it doubled the integer height. The line keeps the fraction.) `tests/changed-linwall.json` lists the variables whose values follow the heights (`filled`, `texY`, ...) and are skipped by test-state when LINWALL=1; the render check and the automap test pass, and all game-logic variables equal the baseline.
+
+## CHARQUAD=1: the whole screen as an 80x48 quadrant display (work in progress, branch `wip-charquad`)
+
+`CHARQUAD=1 node mjs/build.mjs` (LINWALL=1 recommended). The 3D view is the full 40x24 character screen in multicolour text mode: every char is 4 quadrants of 2 bits, its code is the 8 bits, so the
+view is 80x48 four-colour "pixels" (the textures' own four levels). No HUD, no text, no objects yet (below). Design and numbers: `tools/charquad.mjs` (the model), `generators/charquad.mjs` (the tables).
+
+- **Textures** are expanded at boot (`asm/cqexpand.asm`, 2.2M cycles) from the 3.3 KB `ptextures` into bank 1 as *column-stride* data: a column is 51 bytes (3 copies for pair spacing 0/1/2 x (row 0 + 16
+  rows); row 0 is the ceiling/floor row, so wall edges are exact to a pixel), in a 64-byte slot, a texture is 4 pages: column = `$4000 + 1024 tex + 64 texI`. 26 KB of bank 1. The stride tables
+  (12 char rows x 128 heights) and `xlate` are the disk file `PCQDATA`, loaded into bank 1 at `$a800` by the KERNAL (`SETBNK` 1).
+- **Pass A / pass B**: `drawWall` is unchanged (80 columns, the BIGVIEW slope `x4/64`, the original height scale K=32768, so a full-height wall is h >= 24 and 127 is the table's limit); `_drawColumn`
+  (`asm/charquad.asm`) only records the column (h, texture-column pointer). `_displayRenderFrame` then calls `_cq_present`: 40 column pairs through the unrolled loop (12 rows x 59 cycles),
+  and flips `$d018` between the screens at `$0400` and `$2400` (the draw loop's 24 store operands are retargeted with one `eor`).
+- **Memory**: RCR `$d506 = $07` shares the bottom 16K between the banks. The draw loop, the column arrays and the expander are in `CQLOW` (`$3000`), the quadrant charset in `CQCHAR` (`$2800`), see
+  `layout/merged.cfg`. The pass runs with the MMU CR = `$4e` (bank 1, KERNAL ROM visible): the KERNAL's interrupt entry saves CR and runs the game's handler with CR = 0 (bank 0), so IRQs need no care.
+  The screen buffers must NOT sit in `$0800-$0dff`: the KERNAL keeps variables there (a drawn frame in `$0a0f` made every disk load wait for an RS-232 that does not exist).
+- **Not yet**: objects (`_drawObjectsInSector` returns at once; enemies are never seen, so they never attack), HUD, level name, messages (`_cputsxy` etc. return at once while the quad display is
+  on), the death melt; the automap and the text screens switch the video back (`_cq_leave`). `drawWall` also gets a guard for `numer = 0` (the original's `div88` never returns for it; the finer rays reach it).
+- **Numbers** (profile.mjs, 11 iterations of level 1): 149,568 cycles per iteration with LINWALL (176k without; the default build is 190k): the pass is 28.7k + 3k driver; the wall columns (80 a frame)
+  are 29k + 7k (`_drawColumn`) + log/exp; the remaining big item is the texture column per ray (`div88` + a multiply, ~190 + 90 cycles): the texture-boundary solve would remove most of it.
+- **Tests**: `CHARQUAD=1 LINWALL=1 node mjs/test-all.mjs`: level 1 game state equals the baselines (`tests/changed-charquad.json` lists what objects-not-drawn and the new view change), the screen equals
+  the model at 4 frames (`test-charquad.mjs frames`, `tools/cqcheck.mjs`), the level-change path runs through (`test-charquad.mjs levels`), the automap. `tools/cqspike.mjs` is the stand-alone spike
+  of the draw loop on x128; `tools/cqshot.mjs <d64> <img> <hit> <out>` saves a frame as a PNG.

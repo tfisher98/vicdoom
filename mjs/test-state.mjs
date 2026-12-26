@@ -23,7 +23,7 @@ const layoutDep = () => {
   for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.reloc || v.overlay) s.add(v.name);   // tables of addresses; locals that share bytes with other functions' locals
   return s;
 };
-const skipSet = () => new Set([...volatile(), ...layoutDep(), ...Object.keys(readList('changed.json')), ...(process.env.LINWALL === '1' ? Object.keys(readList('changed-linwall.json')) : [])]);
+const skipSet = () => new Set([...volatile(), ...layoutDep(), ...Object.keys(readList('changed.json')), ...(process.env.LINWALL === '1' ? Object.keys(readList('changed-linwall.json')) : []), ...(process.env.CHARQUAD === '1' ? Object.keys(readList('changed-charquad.json')) : [])]);
 const log = m => console.log(m);
 if (cmd === 'record') {
   const r = await runScenario(d64, img, sc, { log });
@@ -42,7 +42,7 @@ if (cmd === 'record') {
   const r = await runScenario(d64, img, sc, { log });
   const skip = skipSet();
   const { compared, differ } = compare(base, r, skip);
-  for (const d of differ.slice(0, 40)) console.log(`  DIFF hit ${d.at} ${d.name}: baseline ${JSON.stringify(d.a)} now ${JSON.stringify(d.b)}`);
+  for (const d of differ.slice(0, +(process.env.DIFFMAX ?? 40))) console.log(`  DIFF hit ${d.at} ${d.name}: baseline ${JSON.stringify(d.a)} now ${JSON.stringify(d.b)}`);
   console.log(differ.length ? `${scn}: ${differ.length} of ${compared} variable values differ` : `${scn}: all ${compared} variable values equal the baseline (${Object.keys(base.checkpoints).length} checkpoints, ${skip.size} names skipped: volatile, layout-dependent or changed on purpose)`);
   process.exit(differ.length ? 1 : 0);
 } else { console.error('usage: test-state.mjs record|check|volatile <d64> <imgDir> <scenario>'); process.exit(2); }

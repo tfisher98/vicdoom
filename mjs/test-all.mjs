@@ -22,8 +22,13 @@ step('build (asm -> images -> d64)', () => node('build.mjs', []).trim().split('\
 step('math table generators equal the original tables', () => node('generators/check.mjs', []).trim().split('\n').at(-1));
 step('levels and music assembled from source equal the original files', () => node('blobs.mjs', []).trim().split('\n').at(-1));
 step('title screen after 30M cycles', () => { node('shot.mjs', [NEW, join(png, 'title.png')]); return `${readFileSync(join(png, 'title.png')).length} bytes`; });
-for (const s of ['level1', 'levels']) step(`game state, scenario ${s}`, () => node('test-state.mjs', ['check', NEW, IMG, s]).trim().split('\n').at(-1));
-step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+const CQ = process.env.CHARQUAD === '1';
+for (const s of CQ ? ['level1'] : ['level1', 'levels']) step(`game state, scenario ${s}`, () => node('test-state.mjs', ['check', NEW, IMG, s]).trim().split('\n').at(-1));
+if (CQ) {
+  // CHARQUAD=1: objects are not drawn, so the baselines only hold for level 1 (tests/changed-charquad.json). The screen against the model, and the level change path:
+  step('CHARQUAD: the screen equals the model at 4 frames of level 1', () => node('test-charquad.mjs', ['frames', NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
+  step('CHARQUAD: the level change path (summary screens, loads of levels 2-9) runs through', () => node('test-charquad.mjs', ['levels', NEW, IMG]).trim().split('\n').at(-1));
+} else step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 step('automap draws on the window of the build (map, player arrow, cells)', () => node('test-automap.mjs', [NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
 console.log(fail ? `\n${fail} step(s) FAILED` : '\nALL PASS');
 process.exit(fail ? 1 : 0);
