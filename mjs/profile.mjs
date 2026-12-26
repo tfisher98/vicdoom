@@ -8,7 +8,7 @@ import { SCENARIOS } from './tests/scenarios.mjs';
 import { CPU } from './tools/emu.mjs';
 const [d64, img, from = '430', to = '770'] = process.argv.slice(2);
 const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
-const sc = { ...SCENARIOS.colwalk, checkpoints: Array.from({ length: 12 }, (_, i) => Math.round(+from + (+to - +from) * i / 11)), extraMem: [[0, 0x10000]] };
+const sc = { ...SCENARIOS.colwalk, checkpoints: Array.from({ length: 12 }, (_, i) => Math.round(+from + (+to - +from) * i / 11)), extraMem: process.env.HALFRES === '1' ? [[0, 0x10000], [0x4000, 0xc000, 0x7e]] : [[0, 0x10000]] };     // HALFRES: bank 1 too (the CPU's view with CR = $7e), modelled below
 const r = await runScenario(d64, img, sc);
 const byAddr = new Map(); for (const [n, a] of Object.entries(S)) if (!/_L[0-9A-F]{4}$/.test(n) && !/^__/.test(n) && a >= 0x100 && a < 0xc000 && !byAddr.has(a)) byAddr.set(a, n);
 const STACK = /^(pusha|pusha0|push0|pushax|pushw|pushwysp|pushw0sp|ldaxysp|ldax0sp|staxysp|stax0sp|incsp[1-8]|decsp[1-8]|addysp|subysp|pushbysp|ldaxidx|staspidx|ldai|ldaxi|popa|popsreg)$/;
@@ -18,6 +18,11 @@ const stackBy = new Map(), promoBy = new Map(), agg = new Map(), tot = { cycles:
 for (const hit of Object.keys(r.checkpoints).map(Number)) {
   const st = r.checkpoints[hit], mem = Uint8Array.from(st.mem_0 ?? []), regs = st.__regs; if (mem.length !== 65536 || !regs) continue;
   const cpu = new CPU(mem); [cpu.a, cpu.x, cpu.y, cpu.sp] = regs; cpu.pc = S._readInput;
+  if (process.env.HALFRES === '1') {      // bank 1 by CR bit 6 at $ff00: the pass's stores into the pages must not land in the game's code
+    let cr = 0x0e; const b1 = new Uint8Array(65536); b1.set(st.mem_4000_7e ?? [], 0x4000);
+    cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : a >= 0x4000 && (cr & 0x40) ? b1[a] : mem[a]; };
+    cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a >= 0x4000 && (cr & 0x40)) b1[a] = v; else mem[a] = v; };
+  }
   // I/O stubs: the raster register walks, so waits terminate
   let ras = 0; const rd = cpu.rd.bind(cpu); cpu.rd = a => { a &= 0xffff; if (a === 0xd012) { ras = (ras + 5) & 255; return ras; } return rd(a); };
   const stack = [{ name: '_readInput', inc: 0, start: 0 }]; const rec = (name, ex) => { const e = agg.get(name) ?? agg.set(name, { ex: 0, inc: 0, calls: 0 }).get(name); e.ex += ex; return e; };

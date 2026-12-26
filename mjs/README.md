@@ -190,3 +190,27 @@ view is 80x48 four-colour "pixels" (the textures' own four levels). No HUD, no t
 - **Tests**: `CHARQUAD=1 LINWALL=1 node mjs/test-all.mjs`: level 1 game state equals the baselines (`tests/changed-charquad.json` lists what objects-not-drawn and the new view change), the screen equals
   the model at 4 frames (`test-charquad.mjs frames`, `tools/cqcheck.mjs`), the level-change path runs through (`test-charquad.mjs levels`), the automap. `tools/cqspike.mjs` is the stand-alone spike
   of the draw loop on x128; `tools/cqshot.mjs <d64> <img> <hit> <out>` saves a frame as a PNG.
+
+## HALFRES=1: the quadrant display at 2-line resolution (work in progress, branch `wip-charquad`)
+
+`HALFRES=1 CHARQUAD=1 LINWALL=1 node mjs/build.mjs`. The view is **40 bands of 4 raster lines** (raster 56-215) instead of 24 rows of 8: every band is a char row whose glyph lines 0-1 are the upper pixel row
+and 2-3 the lower, so the picture is 80x80 chunky pixels (4 wide x 2 lines). Heights are on twice the original scale (`TALL=1`, like BIGVIEW's: `h` is a byte, up to 255; `getWidthFromHeight` is the
+original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`/`HR_HH` = 80/40). `generators/charhalf.mjs` is the single source of the map; `asm/charhalf.asm` the code.
+- **How the VIC is made to show it.** A badline every 4 lines (YSCROLL = the line's low bits, written before each band), the char row counter never reaches 7, so VCBASE stays where it is and **every
+  band reads the first 40 bytes of its own 1K page**: the page and VIC block come from `$d018` / `$dd00` per band (`$d506` bit 6: the VIC reads RAM bank 1). The second buffer is bytes 40-79 of the same
+  pages: the first row (raster 48) runs its 8 lines (hidden by the illegal mode), RC reaches 7, VCBASE = 40. So the plot code is the same for both: `Y` = column + 0 or 40, no flip, no patching.
+  Spikes that proved each step: `tools/vicspike2.mjs` (43 pages via `$d018`+`$dd00`), `vicspike4.mjs` (both buffers, the whole frame).
+- **Interrupts.** One raster IRQ before every badline (43 a frame: line 40 = the frame, 49, 53+4j, 213), the handler (`cqIrq`, ~45 cycles + the ROM's entry/exit) reads `$d012` and takes `$d018`, `$dd00`,
+  `$d011` and the next compare line from tables indexed by it, each entry repeated for the 4 lines it can run in (`cqT18` ... at `$2400`, area HRTAB). The frame IRQ latches the buffer to show and calls
+  the game's tick (`playSoundIrq` is now a subroutine; `playSoundIrqV` is the handler for the text screens). **In an IRQ CR = 0: BASIC's ROM is over `$4000-$bfff`, so the handler and what it calls
+  are in the shared low RAM** (LOWCODE2); a handler in main RAM hangs the machine in a way that looks like a random crash.
+- **Memory (bank 1).** 40 band pages: `$4800-$7fff`, `$8800-$bfff`, `$c000-$cfff`, `$e000-$ffff` (the character sets are at `$4000`, `$8000`, `$d000`, made at boot). A page's first 80 bytes are the two
+  buffers' rows; the rest holds the data: texture t's 16 columns (51 bytes, none crossing a 256 boundary), the stride rows (20 x 256, page aligned, `$b000-$cfff`, one disk file `PCQDATA`), xlate, the
+  raw textures for the overlay (`$e800-$f7ff`). The pass runs with CR = `$7e` (bank 1, no ROM, I/O on); an IRQ there goes through `cqIrqStub`, the vector in bank 1's RAM, which does what the ROM
+  entry does and continues at `($0314)`. The pair loop (20 rows, `cqDrawPair`) and the overlay (`cqOvl`) are in CQCODE2 (shared RAM at `$2800`).
+- **Not yet**: the HUD rows (the lines below the view are black: three normal rows at raster 216-239 are planned), 42 bands (the pages run out: 40 + two HUD pages need the common RAM's pages),
+  PAL (the tables are for NTSC line numbers; they are the same, the timing is per line), the ROM-off game (the ROM entry costs ~100 cycles an IRQ).
+- **Numbers** (profile.mjs): 187,564 cycles per iteration (the 12-row CHARQUAD with objects: 162k): the pair loop is 47k (20 rows x 59 cycles x 40 pairs), the overlay 18k; plus ~45 IRQs a frame.
+- **Tests**: `HALFRES=1 CHARQUAD=1 LINWALL=1 node mjs/test-all.mjs`; `test-charquad.mjs frames` reads the pages of bank 1 through the monitor (`> ff00 7e`, `extraMem` with a CR) and compares them with the
+  model (`tools/hrcheck.mjs`), the objects' columns are replayed in the emulator with bank 1 modelled (the flat 64K would let the pass's stores land in the game's code). `tools/hrshot.mjs <d64> <img>
+  <hit> <out.png>` is a real VICE screenshot at a frame (`-exitscreenshotvicii`). `SCDIAG=1` on any scenario prints the machine's state when it stalls; the launch flag `-jamaction 2` makes a JAM visible.
