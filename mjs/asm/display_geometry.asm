@@ -1676,6 +1676,17 @@ _drawObject_L015B:
 	jsr negax
 	sta _drawObject_L00FE
 	stx _drawObject_L00FE+1
+!ifopt CHARQUAD=1
+; the mirror image: texI = 15 - texI, in 8.8: u = $0fff - u, then du = -du walks it down. The original's `u += 255` only did that for a start at texture column 0: the first column of a
+; flipped object came out as column 0 (the far edge of what it should show) and the next ones as 254, 251, ... (below 0, which the original's addressing wrapped into the next texture)
+	sec
+	lda #$FF
+	sbc _drawObject_L00FD
+	sta _drawObject_L00FD
+	lda #$0F
+	sbc _drawObject_L00FD+1
+	sta _drawObject_L00FD+1
+!else
 ; u += 255;
 	lda #$FF
 	clc
@@ -1683,6 +1694,7 @@ _drawObject_L015B:
 	sta _drawObject_L00FD
 	bcc _drawObject_L0166
 	inc _drawObject_L00FD+1
+!endif
 ; if (transparent) {
 _drawObject_L0166:
 	ldy #$00
