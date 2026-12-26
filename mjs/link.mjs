@@ -36,7 +36,8 @@ if (HR && !(CQ && BUILD_OPTS.LINWALL === '1')) throw new Error('HALFRES needs CH
 BUILD_OPTS.TALL = BIG || HR ? '1' : '0';       // derived: the view is twice the height (BIGVIEW: bigger chars; HALFRES: 2-line pixels): heights are doubled, saturating at 255
 BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x4/64, a column step dy/32
 // HALFRES=1: 40 bands of 4 raster lines, 2 pixel rows each: 80 rows (asm/charhalf.asm)
-const VIEW_EQUATES = HR ? { BV_W: 80, BV_HW: 40, BV_H: 80, BV_HH: 40, BV_COLS: 40, BV_ROWS: 40, BV_NEAR: 33 } : CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
+// (BV_H / BV_HH stay the original 48 / 24: drawLine and the automap place their window by them; the view's own height is HR_H / HR_HH)
+const VIEW_EQUATES = HR ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 40, BV_NEAR: 33, HR_H: 80, HR_HH: 40 } : CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
   : BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
 const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');

@@ -14,7 +14,7 @@ import { freePort, launch, textMonitor, LAUNCH_FLAGS } from './vice.mjs';
 const hex = n => n.toString(16);
 
 // opts: log(msg); setup(mon) after the _readInput breakpoint is set (e.g. a tracepoint); onReply(hit, text) with everything the monitor printed up to that hit
-export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply, onEarly } = {}) {
+export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply, onEarly, onHit } = {}) {
   const syms = JSON.parse(readFileSync(join(imgDir, 'syms.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(imgDir, 'vars.json'), 'utf8'));
   const addr = n => { if (syms[n] === undefined) throw new Error(`scenario ${sc.name}: no symbol ${n}`); return syms[n]; };
@@ -22,7 +22,7 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
   const zp = vars.filter(v => v.seg === 'ZP'), mm = vars.filter(v => v.seg !== 'ZP');
   const ranges = [[Math.min(...zp.map(v => v.addr)), Math.max(...zp.map(v => v.addr + v.size))], [Math.min(...mm.map(v => v.addr)), Math.max(...mm.map(v => v.addr + v.size))]];
   const port = await freePort();
-  const v = await launch([...LAUNCH_FLAGS, '-40col', '-warp', '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`, '-autostart', resolve(d64)],
+  const v = await launch([...LAUNCH_FLAGS, '-40col', '-warp', ...(process.env.VICE_EXTRA ? process.env.VICE_EXTRA.split(' ') : []), '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`, '-autostart', resolve(d64)],
     { hardCapMs: 900000, label: `scenario ${sc.name}` });
   let mon;
   try {
@@ -38,6 +38,7 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
       if (mon.pcOf(o) !== RI) throw new Error(`scenario ${sc.name}, hit ${h}: stopped at $${hex(mon.pcOf(o))}, not _readInput`);
       onReply?.(h, o);
       for (const e of sc.events) if (e.at === h) await poke(e.poke);
+      if (onHit) await onHit(h, mon);          // e.g. a screenshot at frame h
       for (const hd of sc.holds ?? []) if (h >= hd.from && h < hd.to) await poke(hd.poke);
       if (sc.driver) {                                      // closed loop: a generator that sees the game's state each frame (sc.stateVars, one byte each) and yields the pokes
         if (!driver) { driver = sc.driver(); driver.next(); }
