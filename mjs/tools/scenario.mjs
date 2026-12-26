@@ -53,7 +53,13 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
         const snap = {};
         { const rm = /A:([0-9a-f]{2}) X:([0-9a-f]{2}) Y:([0-9a-f]{2}) SP:([0-9a-f]{2})/.exec(o); if (rm) snap.__regs = rm.slice(1).map(h => parseInt(h, 16)); }   // A, X, Y, SP at the breakpoint (the monitor prints them)
         for (const x of vars) { const [base, bytes] = mems.find(([a, m]) => x.addr >= a && x.addr + x.size <= a + m.length) ?? []; if (bytes) snap[x.name] = bytes.slice(x.addr - base, x.addr - base + x.size); }
-        for (const [a, n] of sc.extraMem ?? []) snap[`mem_${a.toString(16)}`] = await mon.mem(a, n);     // raw memory ranges (e.g. the view buffer), keyed mem_<addr>
+        for (const [a, n, cr] of sc.extraMem ?? []) {     // raw memory ranges (e.g. the view buffer), keyed mem_<addr>; with a third number, the range as the CPU sees it with that CR value (bank 1: $7e), keyed mem_<addr>_<cr>
+          if (cr === undefined) { snap[`mem_${a.toString(16)}`] = await mon.mem(a, n); continue; }
+          const cur = /ff00\s+([0-9a-f]{2})/i.exec(await mon.cmd('m ff00 ff00'))[1];
+          await mon.cmd('> ff00 ' + cr.toString(16));
+          snap[`mem_${a.toString(16)}_${cr.toString(16)}`] = await mon.mem(a, n);
+          await mon.cmd('> ff00 ' + cur);
+        }
         out[h] = snap; log(`  checkpoint ${h}: ${Object.keys(snap).length} variables`);
       }
     }

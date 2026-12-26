@@ -9,7 +9,22 @@ import { runScenario } from './tools/scenario.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
 const [mode, d64, img] = process.argv.slice(2);
 const fails = [];
-if (mode === 'frames') {
+const HR = process.env.HALFRES === '1';
+if (mode === 'frames' && HR) {
+  // HALFRES: the bands' pages in bank 1 (the CPU's view with CR = $7e) against the model (tools/hrcheck.mjs); the transparent objects are not drawn yet
+  const { verifyHR } = await import('./tools/hrcheck.mjs');
+  const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
+  const cps = (process.env.CPS ?? '520,550,600,640,700,720,750').split(',').map(Number);
+  const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: Math.max(...cps) + 2, checkpoints: cps, extraMem: [[0, 0x10000], [0x4000, 0xc000, 0x7e]] });
+  for (const hit of cps) {
+    const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []), m1 = Uint8Array.from(r.checkpoints[hit]?.mem_4000_7e ?? []);
+    if (m.length !== 65536 || m1.length !== 0xc000) { fails.push(`no memory image at frame ${hit}`); continue; }
+    const v = await verifyHR(m, m1, S, img);
+    console.log(`frame ${hit}: buffer ${v.base}, ${v.bad} of ${40 * 40} cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall`);
+    if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (bands ${v.bands}; pairs ${v.pairs})`);
+    if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
+  }
+} else if (mode === 'frames') {
   const { verifyDump } = await import('./tools/cqcheck.mjs');
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
   const cps = (process.env.CPS ?? '520,550,600,640,700,720,750').split(',').map(Number);

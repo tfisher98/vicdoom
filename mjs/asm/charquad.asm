@@ -9,6 +9,8 @@
 ;
 ; Not yet: objects (monsters, items, doors' frames) are not drawn, no HUD, no text, no melt; the automap and the menus switch the video back (_cq_leave).
 !ifopt CHARQUAD=1
+!ifopt HALFRES=1
+!else
 
 CQ_COLDST = $4000
 CQ_STRIDE = $a800
@@ -443,4 +445,5 @@ cqoTex:
 cqoTI:
 	!fill 1, 0
 
+!endif
 !endif

@@ -169,7 +169,7 @@ _div128over:	; .proc _div128over
 	adc #$ff
 	tax
 	tya
-!ifopt BIGVIEW=1
+!ifopt TALL=1
 	jsr exp2	; the view is twice the size: twice the height, saturating at 255 (the columns take it as a byte)
 	asl
 	tay

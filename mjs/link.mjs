@@ -24,15 +24,19 @@ const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
 const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0' };
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0', HALFRES: process.env.HALFRES ?? '0' };
 // the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64);
 // CHARQUAD=1 is the whole screen as 80x48 quadrant pixels (asm/charquad.asm), with the BIGVIEW ray slope (1/32 a column) and the original height scale
 const BIG = BUILD_OPTS.BIGVIEW === '1', CQ = BUILD_OPTS.CHARQUAD === '1';
 if (BIG && CQ) throw new Error('BIGVIEW and CHARQUAD exclude each other');
 if (CQ && BUILD_OPTS.MERGE !== '1') throw new Error('CHARQUAD needs the merged memory map (MERGE=1)');
 BUILD_OPTS.TEXINT = CQ && BUILD_OPTS.LINWALL === '1' ? '1' : '0';     // derived: the texture column from anchors every 4 columns, not a division a column (display_geometry.asm)
+const HR = BUILD_OPTS.HALFRES === '1';
+if (HR && !(CQ && BUILD_OPTS.LINWALL === '1')) throw new Error('HALFRES needs CHARQUAD=1 and LINWALL=1');
+BUILD_OPTS.TALL = BIG || HR ? '1' : '0';       // derived: the view is twice the height (BIGVIEW: bigger chars; HALFRES: 2-line pixels): heights are doubled, saturating at 255
 BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x4/64, a column step dy/32
-const VIEW_EQUATES = CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
+// HALFRES=1: 40 bands of 4 raster lines, 2 pixel rows each: 80 rows (asm/charhalf.asm)
+const VIEW_EQUATES = HR ? { BV_W: 80, BV_HW: 40, BV_H: 80, BV_HH: 40, BV_COLS: 40, BV_ROWS: 40, BV_NEAR: 33 } : CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
   : BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
 const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');

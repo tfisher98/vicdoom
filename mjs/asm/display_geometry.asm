@@ -103,6 +103,10 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 !segment CODE
 
 !ifopt CHARQUAD=1
+!ifopt HALFRES=1
+; the half-width of an object in columns from its half-height h: here h is on twice the original's scale (rows of 2 raster lines), so the original's formulas already give the 80-column width
+_getWidthFromHeight:
+!else
 ; the half-width of an object in columns from its half-height h. The formulas below are the original's: a column twice as wide as a row, h in rows of the same scale. Here the pixels are square
 ; (80 columns for the same field of view, h on the original's scale), so the same object is twice as many columns wide.
 _getWidthFromHeight:
@@ -115,6 +119,7 @@ _getWidthFromHeight:
 	tya
 	rts
 _getWidthFromHeight_raw:
+!endif
 !else
 _getWidthFromHeight:	; .proc _getWidthFromHeight
 !endif
@@ -687,7 +692,7 @@ _drawWall_L038E:
 _drawWall_Llin:
 _drawWall_Lh:
 	lda lwW+2
-!ifopt BIGVIEW=1
+!ifopt TALL=1
 !else
 	bpl _drawWall_Lh127	; 0..127 rows in this build
 	lda #$7f
@@ -954,7 +959,7 @@ _linwInit:
 	lda #$00
 	sbc lwV
 	sta lwV
-!ifopt BIGVIEW=1
+!ifopt TALL=1
 	lda #$10
 !else
 	lda #$0f
@@ -986,7 +991,7 @@ _linwInit_cur:
 	lda #$00
 	sbc lwV
 	sta lwV
-!ifopt BIGVIEW=1
+!ifopt TALL=1
 	lda #$10
 !else
 	lda #$0f
@@ -1394,6 +1399,13 @@ _drawObject_L0102:
 	sta _drawObject_L00E4
 	stx _drawObject_L00E4+1
 ; unsigned char hc = (h < 128) ? h : 127;
+!ifopt TALL=1
+	cpx #$00	; the view is twice the height: h is a byte, 255 at most
+	beq _drawObject_L00ED
+	lda #$ff
+_drawObject_L00ED:
+	sta _drawObject_L00E7
+!else
 	cpx #$00
 	bne _drawObject_L00EA
 	cmp #$80
@@ -1405,6 +1417,7 @@ _drawObject_L00EB:
 	lda #$7F
 _drawObject_L00ED:
 	sta _drawObject_L00E7
+!endif
 ; char objectType = getObjectType(o);
 	lda _drawObject_args+7
 	jsr _getObjectType

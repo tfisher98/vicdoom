@@ -16,12 +16,17 @@ _cq_expand:
 	sta cqSRC
 	lda #>CQ_TEXSRC
 	sta cqSRC+1
+!ifopt HALFRES=1
+	lda #0	; HALFRES: texture t, column c go to hrtexpage[t] + hrcol[c] (a page with room in bank 1)
+	sta cqTEXN
+!else
 	lda #<CQ_COLDST
 	sta cqDST
 	lda #>CQ_COLDST
 	sta cqDST+1
 	lda #CQ_NTEX
 	sta cqTEXN
+!endif
 cqx_tex:
 	lda #0
 	sta cqCOLN
@@ -80,6 +85,16 @@ cqx_d:
 ; into bank 1 (burst), then on to the next column
 
 
+!ifopt HALFRES=1
+	ldx cqTEXN
+	ldy cqCOLN
+	lda cqColLo,y
+	sta cqDST
+	lda cqTexPage,x
+	clc
+	adc cqColHi,y
+	sta cqDST+1
+!endif
 	lda $ff00
 	pha
 	lda #CQ_CFG_B1
@@ -93,6 +108,8 @@ cqx_cp:
 	pla
 	sta $ff00
 
+!ifopt HALFRES=1
+!else
 	clc
 	lda cqDST
 	adc #64	; a column has a 64-byte slot (51 used): a texture is 4 pages, column c at +64 c
@@ -100,6 +117,7 @@ cqx_cp:
 	bcc cqx_nx
 	inc cqDST+1
 cqx_nx:
+!endif
 	inc cqCOLN
 	lda cqCOLN
 	cmp #16
@@ -111,8 +129,15 @@ cqx_nx:
 	bcc cqx_s
 	inc cqSRC+1
 cqx_s:
+!ifopt HALFRES=1
+	inc cqTEXN
+	lda cqTEXN
+	cmp #CQ_NTEX
+	jne cqx_tex
+!else
 	dec cqTEXN
 	jne cqx_tex
+!endif
 	rts
 
 cqPKTU:
