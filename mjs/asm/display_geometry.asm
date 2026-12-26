@@ -72,7 +72,7 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 ; clearSecondBuffer();
 !ifopt CHARQUAD=1
 	jsr _cq_clear
-; drawSpans(): the walls are recorded column by column; no objects yet
+; drawSpans(): the walls and the full-height objects (drawColumn, not drawColumnTransparent) are recorded column by column; the transparent ones are queued and not drawn yet
 	jsr _drawSpans
 ; all the columns in one pass, then the screen flips
 	jmp _cq_present
@@ -1810,9 +1810,6 @@ _drawObjectsInSector_L0226:
 
 !segment CODE
 
-!ifopt CHARQUAD=1
-	rts	; objects are not drawn yet
-!endif
 ; {
 	sta _drawObjectsInSector_args
 ; char column = 3;

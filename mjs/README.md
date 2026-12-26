@@ -178,7 +178,9 @@ view is 80x48 four-colour "pixels" (the textures' own four levels). No HUD, no t
 - **Memory**: RCR `$d506 = $07` shares the bottom 16K between the banks. The draw loop, the column arrays and the expander are in `CQLOW` (`$3000`), the quadrant charset in `CQCHAR` (`$2800`), see
   `layout/merged.cfg`. The pass runs with the MMU CR = `$4e` (bank 1, KERNAL ROM visible): the KERNAL's interrupt entry saves CR and runs the game's handler with CR = 0 (bank 0), so IRQs need no care.
   The screen buffers must NOT sit in `$0800-$0dff`: the KERNAL keeps variables there (a drawn frame in `$0a0f` made every disk load wait for an RS-232 that does not exist).
-- **Not yet**: objects (`_drawObjectsInSector` returns at once; enemies are never seen, so they never attack), HUD, level name, messages (`_cputsxy` etc. return at once while the quad display is
+- **Objects**: the full-height ones (`drawObject` with `drawColumn`, not `drawColumnTransparent`: barrels, items) are recorded like wall columns, in the same pass: a char's left column can be a wall and its right
+  column an object, since the pair loop gives every column its own height and texture. The transparent ones (the enemies) are queued and not drawn yet, so they are never seen and never attack.
+- **Not yet**: transparent objects, HUD, level name, messages (`_cputsxy` etc. return at once while the quad display is
   on), the death melt; the automap and the text screens switch the video back (`_cq_leave`). `drawWall` also gets a guard for `numer = 0` (the original's `div88` never returns for it; the finer rays reach it).
 - **Numbers** (profile.mjs, 11 iterations of level 1): 149,568 cycles per iteration with LINWALL (176k without; the default build is 190k): the pass is 28.7k + 3k driver; the wall columns (80 a frame)
   are 29k + 7k (`_drawColumn`) + log/exp; the remaining big item is the texture column per ray (`div88` + a multiply, ~190 + 90 cycles): the texture-boundary solve would remove most of it.
