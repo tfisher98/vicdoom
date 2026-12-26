@@ -351,11 +351,8 @@ _drawHudArmor_L0092:
 
 !segment CODE
 !ifopt CHARQUAD=1
-	bit cqActive
-	bpl cqg_drawHudArmor
-	rts
-cqg_drawHudArmor:
-!endif
+	rts	; no HUD in this display: the body is not even linked
+!else
 
 ; char armorColor = 5 + combatArmor;
 	lda _combatArmor
@@ -378,6 +375,7 @@ cqg_drawHudArmor:
 	lda #$56
 	jmp _print3DigitNumToScreen
 
+!endif
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -395,11 +393,8 @@ _drawHudAmmo_L00A9:
 
 !segment CODE
 !ifopt CHARQUAD=1
-	bit cqActive
-	bpl cqg_drawHudAmmo
-	rts
-cqg_drawHudAmmo:
-!endif
+	rts	; no HUD in this display: the body is not even linked
+!else
 
 ;; weapon and ammo
 ; char sym = weaponSymbol[weapon];
@@ -442,6 +437,7 @@ _drawHudAmmo_L00E2:
 	lda #$4A
 	jmp _print2DigitNumToScreen
 
+!endif
 			; .endproc
 
 ; ---------------------------------------------------------------
@@ -452,11 +448,8 @@ _drawHudAmmo_L00E2:
 
 _drawHudHealth:	; .proc _drawHudHealth
 !ifopt CHARQUAD=1
-	bit cqActive
-	bpl cqg_drawHudHealth
-	rts
-cqg_drawHudHealth:
-!endif
+	rts	; no HUD in this display: the body is not even linked
+!else
 
 !segment CODE
 
@@ -476,6 +469,7 @@ cqg_drawHudHealth:
 	lda #$4E
 	jmp _print3DigitNumToScreen
 
+!endif
 			; .endproc
 
 

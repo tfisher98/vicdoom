@@ -76,3 +76,10 @@ export const cqflip = () => {
   for (let k = 0; k < 12; k++) for (const w of ['t', 'b']) L.push(`\tlda cqs${k}${w}+2`, `\teor #$20`, `\tsta cqs${k}${w}+2`);
   return L;
 };
+
+// ---- the transparent objects' overlay (asm/charquad.asm _cq_overlay): a pixel's 2 bits in a char code. Quadrant q = (screen column & 1) | (row & 1) << 1: UL = bits 7,5   UR = 6,4   LL = 3,1   LR = 2,0
+const QPOS = [[7, 5], [6, 4], [3, 1], [2, 0]];
+export const cqspread = () => QPOS.flatMap(([h, l]) => [0, 1, 2, 3].map(v => ((v >> 1) << h) | ((v & 1) << l)));      // [q*4 + v]: the value's bits in place
+export const cqnotmask = () => QPOS.map(([h, l]) => 255 ^ ((1 << h) | (1 << l)));                                         // [q]: the char code's bits that stay
+export const cqrow40lo = () => Array.from({ length: 24 }, (_, r) => (r * 40) & 255);
+export const cqrow40hi = () => Array.from({ length: 24 }, (_, r) => (r * 40) >> 8);

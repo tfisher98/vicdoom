@@ -74,7 +74,9 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 	jsr _cq_clear
 ; drawSpans(): the walls and the full-height objects (drawColumn, not drawColumnTransparent) are recorded column by column; the transparent ones are queued and not drawn yet
 	jsr _drawSpans
-; all the columns in one pass, then the screen flips
+; the queued transparent objects are recorded too (_drawColumnTransparent)
+	jsr _drawTransparentObjects
+; all the columns in one pass, the transparent ones over them, then the screen flips
 	jmp _cq_present
 !else
 !ifopt BIGVIEW=1

@@ -12,13 +12,13 @@ const fails = [];
 if (mode === 'frames') {
   const { verifyDump } = await import('./tools/cqcheck.mjs');
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
-  const cps = [520, 600, 640, 700];
-  const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: 702, checkpoints: cps, extraMem: [[0, 0x10000]] });
+  const cps = (process.env.CPS ?? '520,550,600,640,700,750').split(',').map(Number);
+  const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: Math.max(...cps) + 2, checkpoints: cps, extraMem: [[0, 0x10000]] });
   for (const hit of cps) {
     const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []);
     if (m.length !== 65536) { fails.push(`no memory image at frame ${hit}`); continue; }
     const v = await verifyDump(m, S, img);
-    console.log(`frame ${hit}: screen $${v.screen.toString(16)}, ${v.bad} of 960 cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall`);
+    console.log(`frame ${hit}: screen $${v.screen.toString(16)}, ${v.bad} of 960 cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall, ${v.overlay} transparent object columns`);
     if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (rows ${v.rows}; pairs ${v.pairs})`);
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
   }

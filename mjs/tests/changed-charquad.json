@@ -61,5 +61,6 @@
  "_typeAtCenterOfView": "CHARQUAD=1: transparent objects (the enemies) are not drawn, so nothing is ever at the centre of the view",
  "xToTransform": "CHARQUAD=1: scratch of the projection (not the original view)",
  "numberOfVerts": "CHARQUAD=1: scratch of the projection (not the original view)",
- "_newChaseDirThisFrame": "CHARQUAD=1: transparent objects (the enemies) are not drawn, so an enemy is never seen and its chase state differs"
+ "_newChaseDirThisFrame": "CHARQUAD=1: transparent objects (the enemies) are not drawn, so an enemy is never seen and its chase state differs",
+ "shiftcode": "CHARQUAD=1: the old column renderer's table of shift instructions is not linked"
 }

@@ -42,6 +42,9 @@ cqTEXN = $fe
 cqR = $ff
 cqBASE = $f7
 cqSH = $ee
+cqRP = $f9	; the overlay pass (after the pair loop): a pointer into the screen, one into the texture, the texture row as 8.8
+cqXP = $fb
+cqTY = $fd
 
 !segment CQCHARSET
 ; the 256 chars: UL = bits 7,5   UR = bits 6,4   LL = bits 3,1   LR = bits 2,0 (2 bits a quadrant)
@@ -95,6 +98,7 @@ cqp_l:
 	bne cqp_l
 	pla
 	sta $ff00
+	jsr _cq_overlay
 	lda cqBack
 	bne cqp_s1
 	lda #CQ_D018_0
@@ -218,11 +222,335 @@ cqc_h:
 ; start of a frame: no columns
 _cq_clear:
 	lda #0
+	sta cqOvN
+	sta cqOvO
 	ldx #BV_W-1
 cqk_l:
 	sta cqH,x
 	dex
 	bpl cqk_l
 	rts
+
+
+; ---- transparent objects ----
+!segment CQCODE	; (the recorder and the tables: the main RAM has no room left; the shared area has)
+; _drawColumnTransparent (pass A): records a column of a transparent object: A = h; dct_curX, dct_texIndex, dct_texI, dct_texYStart, dct_texYEnd (the rows of the piece), dct_curY.
+; Not drawn here: the screen of this frame is not written yet. _cq_overlay draws the list over it, in the order recorded (back to front). What is the same along an object (its
+; texture, piece, h, step) is kept once, in a header; a column is its screen column, its texture column and the header it belongs to.
+_drawColumnTransparent:
+	sta cqtH
+	lda dct_curY+1	; the texture rows a screen row steps, 8.8: curY / 8
+	lsr
+	sta cqtStH
+	lda dct_curY
+	ror
+	sta cqtStL
+	lsr cqtStH
+	ror cqtStL
+	lsr cqtStH
+	ror cqtStL
+	ldy cqOvN
+	cpy #CQ_NOV
+	bcs cqt_full
+	ldx cqOvO	; the same header as the last column's?
+	beq cqt_new
+	dex
+	lda cqHH,x
+	cmp cqtH
+	bne cqt_new
+	lda cqHTex,x
+	cmp dct_texIndex
+	bne cqt_new
+	lda cqHSY,x
+	cmp dct_texYStart
+	bne cqt_new
+	lda cqHHT,x
+	cmp dct_texYEnd
+	bne cqt_new
+	lda cqHStL,x
+	cmp cqtStL
+	bne cqt_new
+	lda cqHStH,x
+	cmp cqtStH
+	beq cqt_have
+cqt_new:
+	ldx cqOvO
+	cpx #CQ_NHDR
+	bcs cqt_full
+	lda cqtH
+	sta cqHH,x
+	lda dct_texIndex
+	sta cqHTex,x
+	lda dct_texYStart
+	sta cqHSY,x
+	lda dct_texYEnd
+	sta cqHHT,x
+	lda cqtStL
+	sta cqHStL,x
+	lda cqtStH
+	sta cqHStH,x
+	inc cqOvO
+cqt_have:
+	txa
+	sta cqOvIx,y
+	lda dct_curX
+	clc
+	adc #BV_HW
+	sta cqOvX,y
+	lda dct_texI
+	and #$0f
+	sta cqOvTI,y
+	inc cqOvN
+cqt_full:
+	rts
+
+!segment CODE
+; the list drawn over the screen buffer the pair loop has just filled (cqBack says which)
+_cq_overlay:
+	lda cqOvN
+	beq cqo_done
+	lda cqBack
+	beq cqo_b0
+	lda #>CQ_SCR1
+	bne cqo_bs
+cqo_b0:
+	lda #>CQ_SCR0
+cqo_bs:
+	sta cqoBaseHi
+	lda #0
+	sta cqoI
+cqo_next:
+	ldx cqoI
+	jsr cqo_col
+	inc cqoI
+	lda cqoI
+	cmp cqOvN
+	bne cqo_next
+cqo_done:
+	rts
+
+; one column of the list, entry X: the original drawColumnTransparent on the quadrant screen. Rows are walked from the bottom of the column (the floor line) up; the texture row starts at
+; texYStart (+ half a step, + the rows cut off by the screen edge when h > 24) and goes on by the step, until it leaves the piece (texYStart + height).
+cqo_col:
+	ldy cqOvIx,x
+	lda cqHH,y
+	jeq cqo_ret
+	sta cqoHH
+	lda cqHStL,y
+	sta cqoStep
+	lda cqHStH,y
+	sta cqoStep+1
+	lda cqHTex,y
+	sta cqoTex
+	lda cqHSY,y
+	sta cqoSY
+	clc
+	adc cqHHT,y
+	sta cqoLim
+	lda cqOvTI,x
+	sta cqoTI
+	lda cqOvX,x
+	sta cqoX
+	lda cqoStep+1
+	lsr
+	sta cqTY+1
+	lda cqoStep
+	ror
+	sta cqTY
+	lda cqoHH
+	cmp #25
+	bcc cqo_noover
+	sec
+	sbc #24
+	jsr _fastMultiplySetup16x8e24
+	lda cqoStep
+	ldx cqoStep+1
+	jsr _fastMultiply16x8e24
+	clc
+	adc cqTY
+	sta cqTY
+	txa
+	adc cqTY+1
+	sta cqTY+1
+	lda #24
+	sta cqoHH
+cqo_noover:
+	lda cqoHH
+	asl
+	sta cqoRows
+	clc
+	lda cqoHH
+	adc #23
+	sta cqoY	; the bottom row of the column: 24 + hh - 1
+	lda cqoTex	; texture pointer: $a000 + 128 tex + 32 (texI >> 2)
+	lsr
+	clc
+	adc #$a0
+	sta cqXP+1
+	lda cqoTex
+	and #$01
+	lsr
+	ror
+	sta cqXP
+	lda cqoTI
+	and #$0c
+	asl
+	asl
+	asl
+	clc
+	adc cqXP
+	sta cqXP
+	lda cqoTI	; which 2 bits of the byte: mask, and how many pairs to shift down
+	and #$03
+	tay
+	lda tmasktab,y
+	sta cqoTm
+	tya
+	eor #$03
+	sta cqoSh
+	lda cqoX
+	lsr
+	sta cqoCh
+	lda cqoX
+	and #$01
+	sta cqoXq
+cqo_row:
+	lda cqTY+1
+	clc
+	adc cqoSY
+	jcs cqo_ret
+	cmp cqoLim
+	jcs cqo_ret
+	tay
+	lda (cqXP),y
+	and cqoTm
+	jeq cqo_skip	; colour 0: transparent
+	ldx cqoSh
+	beq cqo_nosh
+cqo_sh:
+	lsr
+	lsr
+	dex
+	bne cqo_sh
+cqo_nosh:
+	sta cqoV
+	lda cqoY
+	and #$01
+	asl
+	ora cqoXq
+	sta cqoQ
+	asl
+	asl
+	ora cqoV
+	tax
+	lda cqSpread,x
+	sta cqoBits
+	lda cqoY
+	lsr
+	tax
+	lda cqRow40lo,x
+	sta cqRP
+	lda cqRow40hi,x
+	clc
+	adc cqoBaseHi
+	sta cqRP+1
+	ldy cqoCh
+	ldx cqoQ
+	lda (cqRP),y
+	and cqNotMask,x
+	ora cqoBits
+	sta (cqRP),y
+cqo_skip:
+	clc
+	lda cqTY
+	adc cqoStep
+	sta cqTY
+	lda cqTY+1
+	adc cqoStep+1
+	sta cqTY+1
+	jcs cqo_ret
+	dec cqoY
+	dec cqoRows
+	jne cqo_row
+cqo_ret:
+	rts
+
+!segment CQCODE
+cqSpread:
+!gen cqspread
+cqNotMask:
+!gen cqnotmask
+cqRow40lo:
+!gen cqrow40lo
+cqRow40hi:
+!gen cqrow40hi
+CQ_NOV = 32	; columns of transparent objects a frame can hold
+CQ_NHDR = 6	; and objects
+cqOvN:
+	!fill 1, 0
+cqOvO:
+	!fill 1, 0
+cqOvX:
+	!fill CQ_NOV, 0
+cqOvTI:
+	!fill CQ_NOV, 0
+cqOvIx:
+	!fill CQ_NOV, 0
+cqHH:
+	!fill CQ_NHDR, 0
+cqHTex:
+	!fill CQ_NHDR, 0
+cqHSY:
+	!fill CQ_NHDR, 0
+cqHHT:
+	!fill CQ_NHDR, 0
+cqHStL:
+	!fill CQ_NHDR, 0
+cqHStH:
+	!fill CQ_NHDR, 0
+
+!segment BSS
+cqtH:
+	!fill 1, 0
+cqtStL:
+	!fill 1, 0
+cqtStH:
+	!fill 1, 0
+cqoI:
+	!fill 1, 0
+cqoHH:
+	!fill 1, 0
+cqoStep:
+	!fill 2, 0
+cqoRows:
+	!fill 1, 0
+cqoY:
+	!fill 1, 0
+cqoTm:
+	!fill 1, 0
+cqoSh:
+	!fill 1, 0
+cqoX:
+	!fill 1, 0
+cqoCh:
+	!fill 1, 0
+cqoXq:
+	!fill 1, 0
+cqoSY:
+	!fill 1, 0
+cqoLim:
+	!fill 1, 0
+cqoV:
+	!fill 1, 0
+cqoQ:
+	!fill 1, 0
+cqoBits:
+	!fill 1, 0
+cqoBaseHi:
+	!fill 1, 0
+cqoTex:
+	!fill 1, 0
+cqoTI:
+	!fill 1, 0
 
 !endif

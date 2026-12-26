@@ -27,6 +27,8 @@ tmasktab:
 filled:
 	!fill BV_W, 0	; SCREENWIDTH
 
+!ifopt CHARQUAD=1
+!else
 shiftcode:
 
 	asl
@@ -64,6 +66,7 @@ shiftcode:
 	ror
 	nop
 
+!endif
 !segment CODE
 
 _clearFilled:	; .proc _clearFilled
@@ -107,9 +110,7 @@ _testFilled:	; .proc _testFilled
 ;     curX += HALFSCREENWIDTH;
 
 !ifopt CHARQUAD=1
-; CHARQUAD: the columns are recorded (_drawColumn in charquad.asm) and drawn in one pass; objects are not drawn yet
-_drawColumnTransparent:
-	rts
+; CHARQUAD: the columns are recorded (_drawColumn, _drawColumnTransparent in charquad.asm) and drawn in one pass
 !else
 _drawColumn:
 
