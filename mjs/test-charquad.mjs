@@ -21,12 +21,52 @@ if (mode === 'frames' && HR) {
     if (m.length !== 65536 || m1.length !== 0xc000) { fails.push(`no memory image at frame ${hit}`); continue; }
     // the transparent objects of the frame: replay the frame in the emulator and take the calls of _drawColumnTransparent (their arguments come from the objects and the player, which the dump has)
     const { CPU } = await import('./tools/emu.mjs'); const rm = Uint8Array.from(m), cpu = new CPU(rm), calls = [];
+    const rb1 = new Uint8Array(65536); rb1.set(m1, 0x4000); let rcr = 0x0e;      // bank 1 modelled (CR bit 6 at $ff00): the pass's stores must not land in the game's code
+    cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? rcr : q >= 0x4000 && (rcr & 0x40) ? rb1[q] : rm[q]; };
+    cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) rcr = w; else if (q >= 0x4000 && (rcr & 0x40)) rb1[q] = w; else rm[q] = w; };
     cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
     cpu.run([0x0300], 5e7, c => { if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 }); });
     const v = await verifyHR(m, m1, S, img, calls);
     console.log(`frame ${hit}: buffer ${v.base}, ${v.bad} of ${40 * 40} cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall, ${calls.length} transparent object columns`);
     if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (bands ${v.bands}; pairs ${v.pairs}) ${v.diffs.join('; ')}`);
+    if (v.bad && process.env.HRCALLS) console.log(calls.map(c => `${c.x}:h${c.h}:t${c.tex}.${c.ti}:y${c.sy}+${c.ht}:c${c.curY}`).join(' '));
+    if (v.bad && calls.length) {      // which call: each one alone on the wall codes, asm against model
+      const { CPU } = await import('./tools/emu.mjs'); const { overlayColumnHR } = await import('./tools/hrcheck.mjs'); const { BAND_PAGE, NB } = await import('./generators/charhalf.mjs');
+      calls.forEach((c, k) => {
+        const mm = Uint8Array.from(m), b1 = new Uint8Array(65536); b1.set(m1, 0x4000); let cr = 0x0e; const cpu = new CPU(mm);
+        cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? cr : q >= 0x4000 && (cr & 0x40) ? b1[q] : mm[q]; };
+        cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) cr = w; else if (q >= 0x4000 && (cr & 0x40)) b1[q] = w; else mm[q] = w; };
+        mm[S.cqBack] = v.base; for (let j = 0; j < NB; j++) b1.set(v.codes0[j], BAND_PAGE[j] + v.base);
+        mm[S.dct_curX] = (c.x - 40) & 255; mm[S.dct_texIndex] = c.tex; mm[S.dct_texI] = c.ti; mm[S.dct_texYStart] = c.sy; mm[S.dct_texYEnd] = c.ht; mm[S.dct_curY] = c.curY & 255; mm[S.dct_curY + 1] = c.curY >> 8;
+        cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._drawColumnTransparent; cpu.a = c.h; cpu.run([0x0300], 5e7);
+        const cd = v.codes0.map(r => Uint8Array.from(r)); overlayColumnHR(cd, c); let n = 0; for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (b1[BAND_PAGE[j] + v.base + i] !== cd[j][i]) n++;
+        if (n) console.log('  call', k, JSON.stringify(c), n, 'cells differ');
+      });
+    }
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
+  }
+  // _drawColumnTransparent against the model: 80 columns with random pieces (texture, piece rows, h from 1 to 255 -- the rows cut off by the window above 40 too -- step = curY / 16) over the first frame's
+  // buffer, run in the emulator with bank 1 modelled (CR bit 6 at $ff00); the pages afterwards must equal the model's
+  {
+    const { CPU } = await import('./tools/emu.mjs');
+    const { overlayColumnHR } = await import('./tools/hrcheck.mjs');
+    const { BAND_PAGE, NB } = await import('./generators/charhalf.mjs');
+    const m0 = Uint8Array.from(r.checkpoints[cps[0]].mem_0), m1 = new Uint8Array(65536); m1.set(r.checkpoints[cps[0]].mem_4000_7e, 0x4000);
+    let cr = 0x0e; const cpu = new CPU(m0);
+    cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : a >= 0x4000 && (cr & 0x40) ? m1[a] : m0[a]; };
+    cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a >= 0x4000 && (cr & 0x40)) m1[a] = v; else m0[a] = v; };
+    const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; cpu.run([0x0300], 5e7); };
+    m0[S.cqBack] = 0;     // the code draws into columns 0..39
+    const codes = Array.from({ length: NB }, (_, j) => Array.from(m1.subarray(BAND_PAGE[j], BAND_PAGE[j] + 40)));
+    let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+    for (let k = 0; k < 80; k++) {
+      const ht = [4, 8, 16, 32][rnd(4)], sy = ht === 32 ? 0 : rnd(Math.floor((32 - ht) / 8) + 1) * 8, h = 1 + rnd(255), a = { x: rnd(80), h, tex: rnd(26), ti: rnd(16), sy, ht, curY: Math.min(65535, Math.floor(65536 / h)) };
+      m0[S.dct_curX] = (a.x - 40) & 255; m0[S.dct_texIndex] = a.tex; m0[S.dct_texI] = a.ti; m0[S.dct_texYStart] = sy; m0[S.dct_texYEnd] = ht; m0[S.dct_curY] = a.curY & 255; m0[S.dct_curY + 1] = a.curY >> 8;
+      call(S._drawColumnTransparent, h); overlayColumnHR(codes, a);
+    }
+    let bad = 0; for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (m1[BAND_PAGE[j] + i] !== codes[j][i]) bad++;
+    console.log(`drawColumnTransparent: 80 random columns, ${bad} cells differ from the model`);
+    if (bad) fails.push(`drawColumnTransparent: ${bad} cells differ from the model`);
   }
 } else if (mode === 'frames') {
   const { verifyDump } = await import('./tools/cqcheck.mjs');
