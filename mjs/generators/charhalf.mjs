@@ -89,3 +89,11 @@ export const hrtab18 = () => hrIrqTables().t18;
 export const hrtabdd = () => hrIrqTables().tdd;
 export const hrtab11 = () => hrIrqTables().t11;
 export const hrtabnx = () => hrIrqTables().tnx;
+
+// the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
+export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });
+
+// the raw textures (128 bytes each, for the transparent objects' overlay) in the 7 aligned 128-byte slots of the 4 pages $e800-$f7ff (offsets 128..1023)
+export const RAW = Array.from({ length: NTEX }, (_, t) => pages[34 + Math.floor(t / 7)] + 128 * (1 + (t % 7)));
+export const hrrawlo = () => RAW.map(a => a & 255);
+export const hrrawhi = () => RAW.map(a => a >> 8);

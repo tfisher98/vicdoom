@@ -19,9 +19,13 @@ if (mode === 'frames' && HR) {
   for (const hit of cps) {
     const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []), m1 = Uint8Array.from(r.checkpoints[hit]?.mem_4000_7e ?? []);
     if (m.length !== 65536 || m1.length !== 0xc000) { fails.push(`no memory image at frame ${hit}`); continue; }
-    const v = await verifyHR(m, m1, S, img);
-    console.log(`frame ${hit}: buffer ${v.base}, ${v.bad} of ${40 * 40} cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall`);
-    if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (bands ${v.bands}; pairs ${v.pairs})`);
+    // the transparent objects of the frame: replay the frame in the emulator and take the calls of _drawColumnTransparent (their arguments come from the objects and the player, which the dump has)
+    const { CPU } = await import('./tools/emu.mjs'); const rm = Uint8Array.from(m), cpu = new CPU(rm), calls = [];
+    cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
+    cpu.run([0x0300], 5e7, c => { if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 }); });
+    const v = await verifyHR(m, m1, S, img, calls);
+    console.log(`frame ${hit}: buffer ${v.base}, ${v.bad} of ${40 * 40} cells differ, ${v.heights.filter(h => h > 0).length} columns with a wall, ${calls.length} transparent object columns`);
+    if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (bands ${v.bands}; pairs ${v.pairs}) ${v.diffs.join('; ')}`);
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
   }
 } else if (mode === 'frames') {

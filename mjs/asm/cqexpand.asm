@@ -122,6 +122,9 @@ cqx_nx:
 	lda cqCOLN
 	cmp #16
 	jne cqx_col
+!ifopt HALFRES=1
+	jsr cqRawCopy	; the transparent objects are drawn from the raw texture: a copy in bank 1, in the page's last 128 bytes
+!endif
 	clc
 	lda cqSRC
 	adc #128

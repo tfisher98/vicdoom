@@ -37,9 +37,6 @@ cqRP = $f9	; the overlay pass
 cqXP = $fb
 cqTY = $fd
 
-!segment CQCHARSET
-!gen hrcharset
-
 !segment CQCODE
 cqH:
 	!fill 80, 0	; height of each column's wall, 0 = none (ceiling and floor only)
@@ -66,10 +63,12 @@ cqShow:
 cqSave:
 	!fill 5, 0	; $d011 $d012 $d016 $d018 and the $dd00 bits of the VIC bank
 
+!segment CQCODE2
 ; the pair loop, 20 rows
 cqDrawPair:
 !gen hrdrawpair
 	rts
+!segment CQCODE
 
 ; the hardware IRQ vector while CR = $7e / $7f (bank 1, no ROM): what the ROM entry ($ff17) does, then the game's handler, whose exit ($ff33) pops the CR saved here
 cqIrqStub:
@@ -180,45 +179,92 @@ cqInit:
 	sta $fffe
 	lda #>cqIrqStub
 	sta $ffff
-	ldx #0
-cqi_c:
-	lda $2800,x
-	sta $4000,x
-	sta $8000,x
-	sta $d000,x
-	lda $2900,x
-	sta $4100,x
-	sta $8100,x
-	sta $d100,x
-	lda $2a00,x
-	sta $4200,x
-	sta $8200,x
-	sta $d200,x
-	lda $2b00,x
-	sta $4300,x
-	sta $8300,x
-	sta $d300,x
-	lda $2c00,x
-	sta $4400,x
-	sta $8400,x
-	sta $d400,x
-	lda $2d00,x
-	sta $4500,x
-	sta $8500,x
-	sta $d500,x
-	lda $2e00,x
-	sta $4600,x
-	sta $8600,x
-	sta $d600,x
-	lda $2f00,x
-	sta $4700,x
-	sta $8700,x
-	sta $d700,x
-	inx
-	bne cqi_c
+	jsr cqInitCS
 	pla
 	sta $ff00
 	plp
+	rts
+
+; the character sets of the three blocks of bank 1 (CR = $7f): glyph c = [U U L L U U L L], U = cqNib[c >> 4], L = cqNib[c & 15]
+cqInitCS:
+	lda #2
+	sta cqCOLN
+cqcs_d:
+	ldx cqCOLN
+	lda cqCsHi,x
+	sta cqDST+1
+	lda #0
+	sta cqDST
+	sta cqR
+cqcs_c:
+	lda cqR
+	lsr
+	lsr
+	lsr
+	lsr
+	tax
+	lda cqNib,x
+	sta cqSH
+	lda cqR
+	and #$0f
+	tax
+	lda cqNib,x
+	ldy #7
+	sta (cqDST),y
+	dey
+	sta (cqDST),y
+	ldy #3
+	sta (cqDST),y
+	dey
+	sta (cqDST),y
+	lda cqSH
+	ldy #5
+	sta (cqDST),y
+	dey
+	sta (cqDST),y
+	ldy #1
+	sta (cqDST),y
+	dey
+	sta (cqDST),y
+	clc
+	lda cqDST
+	adc #8
+	sta cqDST
+	bcc cqcs_n
+	inc cqDST+1
+cqcs_n:
+	inc cqR
+	bne cqcs_c
+	dec cqCOLN
+	bpl cqcs_d
+	rts
+cqNib:
+	!gen hrnib
+cqCsHi:
+	!byte $40, $80, $d0
+
+; the expander's raw texture copy (boot, CR = normal): 128 bytes from (cqSRC) in bank 0 to texture cqTEXN's slot in bank 1 (cqRaw)
+cqRawCopy:
+	ldx cqTEXN
+	lda cqRawHi,x
+	sta cqDST+1
+	lda cqRawLo,x
+	sta cqDST
+	ldy #0
+cqrc_l:
+	lda (cqSRC),y
+	sta cqPIX
+	lda $ff00
+	pha
+	lda #CQ_CFG_B1
+	sta $ff00
+	lda cqPIX
+	sta (cqDST),y
+	pla
+	sta $ff00
+	iny
+	cpy #128
+	bne cqrc_l
 	rts
 
 ; drawColumn, recorded: A = h (a byte), dc_curX (-40..39), dc_texIndex, dc_texI. The column's wall is drawn by _cq_present.
@@ -417,9 +463,236 @@ cqTNX:
 	!gen hrtabnx
 !segment CODE
 
-; the transparent objects: not yet
+; the transparent objects (items, barrels, corpses): one column of a piece of a sprite-sheet texture over the buffer the pair loop has just filled (_cq_present calls _drawTransparentObjects between
+; the pass and the buffer swap). A = h (a byte), dct_curX, dct_texIndex, dct_texI, dct_texYStart, dct_texYEnd (the rows of the piece), dct_curY. The original drawColumnTransparent on the quadrant
+; pages: rows are walked from the floor line up; the texture row starts at half a step (+ the rows cut off by the window when h > HR_HH) and goes on by the step (curY / 16: the rows are half
+; as tall as the original's) until it leaves the piece; colour 0 is transparent, the other values are merged into the char codes of the pages. The work is done with CR = $7e (CQCODE2, shared RAM):
+; the pages and the raw texture (a copy in the page's last 128 bytes) are in bank 1.
 _drawColumnTransparent:
+	cmp #$00
+	beq cqo_none
+	sta cqoHH
+	lda dct_curY+1
+	lsr
+	sta cqoStep+1
+	lda dct_curY
+	ror
+	sta cqoStep
+	ldx #3
+cqo_sh4:
+	lsr cqoStep+1
+	ror cqoStep
+	dex
+	bne cqo_sh4
+	lda dct_texIndex
+	sta cqoTex
+	lda dct_texYStart
+	sta cqoSY
+	clc
+	adc dct_texYEnd
+	sta cqoLim
+	lda dct_texI
+	and #$0f
+	sta cqoTI
+	lda dct_curX
+	clc
+	adc #BV_HW
+	sta cqoX
+	jmp cqOvl
+cqo_none:
 	rts
+
+!segment CQCODE2
+cqOvl:
+	lda $ff00
+	pha
+	lda #CQ_CFG_B1
+	sta $ff00
+	jsr cqOvlRun
+	pla
+	sta $ff00
+	rts
+
+cqOvlRun:
+	lda cqoStep+1
+	lsr
+	sta cqTY+1
+	lda cqoStep
+	ror
+	sta cqTY
+	lda cqoHH
+	cmp #HR_HH+1
+	bcc cqor_noover
+	sec
+	sbc #HR_HH	; the rows cut off by the window: TY += rows * step (a sum past 16 bits draws nothing)
+	sta cqoM
+	lda cqoStep
+	sta cqoS
+	lda cqoStep+1
+	sta cqoS+1
+cqm_l:
+	lsr cqoM
+	bcc cqm_n
+	clc
+	lda cqTY
+	adc cqoS
+	sta cqTY
+	lda cqTY+1
+	adc cqoS+1
+	sta cqTY+1
+	jcs cqor_ret
+cqm_n:
+	lda cqoM
+	beq cqm_done
+	asl cqoS
+	rol cqoS+1
+	jcs cqor_ret
+	jmp cqm_l
+cqm_done:
+	lda #HR_HH
+	sta cqoHH
+cqor_noover:
+	lda cqoHH
+	asl
+	sta cqoRows
+	clc
+	lda cqoHH
+	adc #HR_HH-1
+	sta cqoY	; the bottom pixel row of the column: HR_HH + hh - 1
+	ldx cqoTex	; the raw texture: its slot + 32 (texI >> 2)
+	lda cqoTI
+	and #$0c
+	asl
+	asl
+	asl
+	clc
+	adc cqRawLo,x
+	sta cqXP
+	lda cqRawHi,x
+	adc #0
+	sta cqXP+1
+	lda cqoTI	; which 2 bits of the byte: the mask, and how many pairs to shift down
+	and #$03
+	tay
+	lda cqTm,y
+	sta cqoTm
+	tya
+	eor #$03
+	sta cqoSh
+	lda cqoX
+	lsr
+	clc
+	adc cqBack	; the char column in the page: + 0 or 40, the buffer
+	sta cqoCh
+	lda cqoX
+	and #$01
+	sta cqoXq
+cqor_row:
+	lda cqTY+1
+	clc
+	adc cqoSY
+	jcs cqor_ret
+	cmp cqoLim
+	jcs cqor_ret
+	tay
+	lda (cqXP),y
+	and cqoTm
+	beq cqor_skip	; colour 0: transparent
+	ldx cqoSh
+	beq cqor_nosh
+cqor_sh:
+	lsr
+	lsr
+	dex
+	bne cqor_sh
+cqor_nosh:
+	sta cqoV
+	lda cqoY
+	and #$01
+	asl
+	ora cqoXq
+	sta cqoQ	; the quadrant: column & 1 | (row & 1) << 1
+	asl
+	asl
+	ora cqoV
+	tax
+	lda cqSpread,x
+	sta cqoBits
+	lda cqoY
+	lsr
+	tax
+	lda cqPageHi,x
+	sta cqRP+1
+	lda #0
+	sta cqRP
+	ldy cqoCh
+	ldx cqoQ
+	lda (cqRP),y
+	and cqNotMask,x
+	ora cqoBits
+	sta (cqRP),y
+cqor_skip:
+	clc
+	lda cqTY
+	adc cqoStep
+	sta cqTY
+	lda cqTY+1
+	adc cqoStep+1
+	sta cqTY+1
+	jcs cqor_ret
+	dec cqoY
+	dec cqoRows
+	jne cqor_row
+cqor_ret:
+	rts
+
+cqTm:
+	!byte $c0, $30, $0c, $03
+cqRawLo:
+	!gen hrrawlo
+cqRawHi:
+	!gen hrrawhi
+cqSpread:
+	!gen cqspread
+cqNotMask:
+	!gen cqnotmask
+cqoHH:
+	!fill 1, 0
+cqoStep:
+	!fill 2, 0
+cqoRows:
+	!fill 1, 0
+cqoY:
+	!fill 1, 0
+cqoTm:
+	!fill 1, 0
+cqoSh:
+	!fill 1, 0
+cqoX:
+	!fill 1, 0
+cqoCh:
+	!fill 1, 0
+cqoXq:
+	!fill 1, 0
+cqoSY:
+	!fill 1, 0
+cqoLim:
+	!fill 1, 0
+cqoV:
+	!fill 1, 0
+cqoQ:
+	!fill 1, 0
+cqoBits:
+	!fill 1, 0
+cqoTex:
+	!fill 1, 0
+cqoTI:
+	!fill 1, 0
+cqoM:
+	!fill 1, 0
+cqoS:
+	!fill 2, 0
+!segment CODE
 
 !endif
 !endif
