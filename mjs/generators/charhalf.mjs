@@ -69,3 +69,23 @@ export const hrcharset = () => {
   }
   return out;
 };
+
+// ---- the raster interrupt chain (asm/charhalf.asm cqIrq): one IRQ before every badline we want. The handler reads $d012 (x) and loads $d018 / $dd00 / $d011 / the next compare line from tables indexed
+// by x - 40; each IRQ's entry is repeated for the 4 lines x can have (the IRQ at S runs in line S+1, give or take the DMA of a badline). IRQs: line 40 (frame start: DEN on, the hidden
+// 8-line row at 48 in the illegal mode), 49 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines, VCBASE = 40), 53 + 4j before the badline of band j
+// at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 213 (the HUD rows: not drawn yet, the illegal mode = black).
+export const T0 = 40, TN = 217 - 40;
+const IRQS = [40, 49, ...Array.from({ length: NB }, (_, j) => 53 + 4 * j), 213];
+export const hrIrqTables = () => {
+  const t18 = new Array(TN).fill(d018Of(pages[0])), tdd = new Array(TN).fill(ddOf(pages[0])), t11 = new Array(TN).fill(0x78), tnx = new Array(TN).fill(40);
+  IRQS.forEach((S, n) => {
+    const j = n - 2, band = j >= 0 && j < NB, pg = band ? pages[j] : pages[0], nx = IRQS[(n + 1) % IRQS.length];
+    const v11 = band ? 0x18 | ((56 + 4 * j) & 7) : n === 1 ? 0x7c : 0x78;
+    for (let x = S; x < S + 4; x++) { t18[x - T0] = d018Of(pg); tdd[x - T0] = ddOf(pg); t11[x - T0] = v11; tnx[x - T0] = nx; }
+  });
+  return { t18, tdd, t11, tnx };
+};
+export const hrtab18 = () => hrIrqTables().t18;
+export const hrtabdd = () => hrIrqTables().tdd;
+export const hrtab11 = () => hrIrqTables().t11;
+export const hrtabnx = () => hrIrqTables().tnx;

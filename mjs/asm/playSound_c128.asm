@@ -223,8 +223,16 @@ playSoundIrq_loop2_next:
 	bpl playSoundIrq_loop2
 
 playSoundIrq_end:
+!ifopt HALFRES=1
+	rts	; HALFRES: a subroutine of the display's raster IRQ (charhalf.asm cqIrq, once a frame); playSoundIrqV is the handler by itself
+playSoundIrqV:
+	jsr playSoundIrq
 	asl $D019	; ack vic interrupts
 	jmp irqContinue
+!else
+	asl $D019	; ack vic interrupts
+	jmp irqContinue
+!endif
 
 playSoundIrq_nextEvent:
 
@@ -376,8 +384,13 @@ _playSoundInitialize:	; .proc _playSoundInitialize
 
 	sei
 ; insert into chain
+!ifopt HALFRES=1
+	lda #<playSoundIrqV
+	ldx #>playSoundIrqV
+!else
 	lda #<playSoundIrq
 	ldx #>playSoundIrq
+!endif
 	sta irqVector
 	stx irqVector+1
 

@@ -24,8 +24,9 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
   const port = await freePort();
   const v = await launch([...LAUNCH_FLAGS, '-40col', '-warp', '-remotemonitor', '-remotemonitoraddress', `ip4://127.0.0.1:${port}`, '-autostart', resolve(d64)],
     { hardCapMs: 900000, label: `scenario ${sc.name}` });
+  let mon;
   try {
-    const mon = await textMonitor(port, { replyMs: 300000 });
+    mon = await textMonitor(port, { replyMs: +(process.env.SCREPLY ?? 300000) });
     const RI = addr('_readInput');
     await mon.cmd(`break ${hex(RI)}`);
     if (setup) await setup(mon, addr);
@@ -64,6 +65,11 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
       }
     }
     return { checkpoints: out };
+  } catch (e) {
+    if (process.env.SCDIAG) {       // debugging a stall: a second monitor connection stops the machine where it is
+      try { mon?.close(); await new Promise(r => setTimeout(r, 500)); const m2 = await textMonitor(port, { replyMs: 20000 }); for (const c of (process.env.SCDIAG === '1' ? 'r;m 0314 0315;m d011 d012;m ff00 ff00' : process.env.SCDIAG).split(';')) console.log(`DIAG ${c}:`, (await m2.cmd(c)).trim()); } catch (e2) { console.log('diag failed:', e2.message); }
+    }
+    throw e;
   } finally { v.kill(); }
 }
 
