@@ -225,6 +225,12 @@ _drawWall_L0047:
 	!fill 2, $00
 _drawWall_L0048:
 	!fill 1, $00
+!ifopt CHARQUAD=1
+_dwHole:
+	!fill 1, $00	; drawWall drew nothing because the ray of its first column does not meet it (denom <= 0): the next edge may own that column
+_dwHoleCnt:
+	!fill 1, $00
+!endif
 !ifopt LINWALL=1
 ; LINWALL: the wall's height is a straight line across the columns (1/z is linear in the screen column): its value at the first column, and its step per column, both 8.8.16
 lwOk:
@@ -414,6 +420,10 @@ _drawWall_L038C:
 	jmp _drawWall_L005D
 ; for (curX = x_L; curX != x_R; ++curX) {
 _drawWall_L0069:
+!ifopt CHARQUAD=1
+	lda #$00
+	sta _dwHole
+!endif
 	ldy #$01
 	lda _drawWall_args+1
 	sta _drawWall_L003F
@@ -497,7 +507,15 @@ _drawWall_L0088:
 	bvc _drawWall_L008F
 	eor #$80
 _drawWall_L008F:
+!ifopt CHARQUAD=1
+	bpl _drawWall_Lden1
+	lda #$01
+	sta _dwHole
+	jmp _drawWall_ret
+_drawWall_Lden1:
+!else
 	jmi _drawWall_ret
+!endif
 ; numer = (fastMultiply16x8(y1)<<3) - x1;
 	lda _drawWall_L0036
 	ldx _drawWall_L0036+1
@@ -596,10 +614,14 @@ _drawWall_L00A0:
 	jne _drawWall_Llin	; a line is set: the height and the texture coordinate come from steps, not from a ray and a division
 !endif
 !ifopt CHARQUAD=1
-; numer = 0 (the ray meets the wall's first end): t = 0. div88 takes log2 of it, which never ends for 0 (a latent hang of the original, reached by the finer rays here)
-	lda _drawWall_L0040
-	ora _drawWall_L0040+1
+; numer = 0 (the ray meets the wall's first end): t = 0. div88 takes log2 of it, which never ends for 0 (a latent hang of the original, reached by the finer rays here).
+; numer < 0: the ray meets the wall's line before its start (the column boundaries come from truncated vertex positions): t = 0, not the 255 the unsigned division would make of it
+	lda _drawWall_L0040+1
+	bmi _drawWall_Lz
+	ora _drawWall_L0040
 	bne _drawWall_Lnz
+_drawWall_Lz:
+	lda #$00
 	tax
 	beq _drawWall_Lt
 _drawWall_Lnz:
@@ -1092,10 +1114,13 @@ _texU:
 	bmi _texU_bad
 	ora lwTd
 	beq _texU_bad
-	lda lwTn
-	ora lwTn+1
+	lda lwTn+1
+	bmi _texU_z
+	ora lwTn
 	bne _texU_nz
-	tax	; numer 0: t = 0 (div88 would never return)
+_texU_z:
+	lda #$00	; numer <= 0: t = 0 (div88 would never return for 0)
+	tax
 	beq _texU_t
 _texU_nz:
 	lda lwTn
@@ -2834,11 +2859,24 @@ _drawSpans_L0337:
 	sta _drawWall_args+1
 	lda _drawSpans_L02B3
 	jsr _drawWall
+!ifopt CHARQUAD=1
+; a wall whose first column's ray misses it (denom <= 0) drew nothing: that column is the next edge's (a column of a corridor's far wall stayed empty between two walls). At most 8 in a row.
+	lda _dwHole
+	beq _drawSpans_Lnh
+	inc _dwHoleCnt
+	lda _dwHoleCnt
+	cmp #$08
+	bcc _drawSpans_Lce
+_drawSpans_Lnh:
+	lda #$00
+	sta _dwHoleCnt
+!endif
 ; curX = nextX;
 _drawSpans_L0336:
 	lda _drawSpans_L02B3
 	sta _drawSpans_L02B1
 ; curEdge = nextEdge;
+_drawSpans_Lce:
 	lda _drawSpans_L02B2
 	sta _drawSpans_L02AF
 ; }

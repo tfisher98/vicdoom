@@ -28,7 +28,9 @@ if (mode === 'frames') {
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
   // a second pose (sector 29, x $f3b5, y $09e6, angle 8; a user's snapshot): the wall running down the corridor ends at column 20; its line ran on to column 19 (h=2 between 10 and 9)
   const poses = [{ at: [0xef, 0xf1, 0x5c, 0x02, 0x12], check: H => { const none = H.filter(h => h === 0).length; return none ? `${none} columns have no wall: ${H.join(' ')}` : null; } },
-    { at: [0xb5, 0xf3, 0xe6, 0x09, 0x08], check: H => (H[19] < 8 || H[19] > 12) ? `column 19 has h=${H[19]} between ${H[18]} and ${H[20]}: ${H.slice(12, 24).join(' ')}` : null }];
+    { at: [0xb5, 0xf3, 0xe6, 0x09, 0x08], check: H => (H[19] < 8 || H[19] > 12) ? `column 19 has h=${H[19]} between ${H[18]} and ${H[20]}: ${H.slice(12, 24).join(' ')}` : null },
+    // a third (x $f318, y $08a2, angle 7): the near wall ends at column 23; the edge after it is one column wide and its ray misses it (denom <= 0): column 24 was left empty, the far wall's
+    { at: [0x18, 0xf3, 0xa2, 0x08, 0x07], check: H => (H[24] < 6 || H[24] > 10) ? `column 24 has h=${H[24]} between ${H[23]} and ${H[25]}` : null }];
   for (const p of poses) {
     const [x0, x1, y0, y1, ang] = p.at;
     const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [x0, x1], _playery: [y0, y1], _playera: ang, _playerSector: 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };
