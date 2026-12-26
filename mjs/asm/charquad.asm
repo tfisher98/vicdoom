@@ -484,8 +484,9 @@ cqRow40lo:
 !gen cqrow40lo
 cqRow40hi:
 !gen cqrow40hi
-CQ_NOV = 32	; columns of transparent objects a frame can hold
-CQ_NHDR = 6	; and objects
+CQ_NOV = 80	; columns of transparent objects a frame can hold (one object's columns can be all 80: the close-up of a corpse used up 28 of a list of 32 and a medkit lost its right half)
+CQ_NHDR = 8	; and objects
+!segment LOWCODE2	; the list: the shared low RAM has room here ($1ea8-$1fff), the main RAM and CQCODE have none
 cqOvN:
 	!fill 1, 0
 cqOvO:

@@ -22,6 +22,19 @@ if (mode === 'frames') {
     if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (rows ${v.rows}; pairs ${v.pairs})`);
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
   }
+  // the list of transparent object columns holds a whole row of them (it once held 32: a close corpse used 28 and a medkit lost its right half): record 80 columns of one object through
+  // _drawColumnTransparent in the emulator on the first frame's memory, draw them with _cq_overlay, and the screen must equal the model's
+  {
+    const { CPU } = await import('./tools/emu.mjs');
+    const m = Uint8Array.from(r.checkpoints[cps[0]].mem_0), call = (pc, a) => { const cpu = new CPU(m); cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = a ?? 0; cpu.run([0x0300], 5e7); };
+    m[0xd018] = 0x1a; m[S.cqBack] = 0; m[S.cqOvN] = 0; m[S.cqOvO] = 0;
+    for (let i = 0; i < 80; i++) { m[S.dct_curX] = (i - 40) & 255; m[S.dct_texIndex] = 23; m[S.dct_texI] = i & 15; m[S.dct_texYStart] = 24; m[S.dct_texYEnd] = 8; m[S.dct_curY] = 0x28; m[S.dct_curY + 1] = 0x07; call(S._drawColumnTransparent, 17); }
+    call(S._cq_overlay);
+    const v = await verifyDump(m, S, img);
+    console.log(`list: ${m[S.cqOvN]} columns of ${m[S.cqOvO]} object recorded, ${v.bad} cells differ from the model`);
+    if (m[S.cqOvN] !== 80 || m[S.cqOvO] !== 1) fails.push(`the list holds ${m[S.cqOvN]} columns of ${m[S.cqOvO]} objects, not 80 of 1`);
+    if (v.bad) fails.push(`list test: ${v.bad} cells differ from the model`);
+  }
 } else if (mode === 'pose') {
   // the player put in the corner of level 1 sector 29 (x $f1ef, y $025c, angle $12) where a vertex at y = 2, x = -2738 made the projection wrap (a quotient of 2^15 and over came out of the exp2 with the
   // other sign): the walls of the whole sector vanished (a user's snapshot, d:/retro/vicdoom/glitch.bin). Every column must have a wall.
