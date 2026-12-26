@@ -26,14 +26,18 @@ if (mode === 'frames') {
   // the player put in the corner of level 1 sector 29 (x $f1ef, y $025c, angle $12) where a vertex at y = 2, x = -2738 made the projection wrap (a quotient of 2^15 and over came out of the exp2 with the
   // other sign): the walls of the whole sector vanished (a user's snapshot, d:/retro/vicdoom/glitch.bin). Every column must have a wall.
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
-  const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [0xef, 0xf1], _playery: [0x5c, 0x02], _playera: 0x12, _playerSector: 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };
-  const r = await runScenario(d64, img, sc);
-  const m = Uint8Array.from(r.checkpoints[433]?.mem_0 ?? []);
-  if (m.length !== 65536) fails.push('no memory image');
-  else {
-    const H = Array.from(m.subarray(S.cqH, S.cqH + 80)), none = H.filter(h => h === 0).length;
-    console.log(`pose: ${80 - none} of 80 columns have a wall`);
-    if (none) fails.push(`${none} columns have no wall: ${H.join(' ')}`);
+  // a second pose (sector 29, x $f3b5, y $09e6, angle 8; a user's snapshot): the wall running down the corridor ends at column 20; its line ran on to column 19 (h=2 between 10 and 9)
+  const poses = [{ at: [0xef, 0xf1, 0x5c, 0x02, 0x12], check: H => { const none = H.filter(h => h === 0).length; return none ? `${none} columns have no wall: ${H.join(' ')}` : null; } },
+    { at: [0xb5, 0xf3, 0xe6, 0x09, 0x08], check: H => (H[19] < 8 || H[19] > 12) ? `column 19 has h=${H[19]} between ${H[18]} and ${H[20]}: ${H.slice(12, 24).join(' ')}` : null }];
+  for (const p of poses) {
+    const [x0, x1, y0, y1, ang] = p.at;
+    const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [x0, x1], _playery: [y0, y1], _playera: ang, _playerSector: 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };
+    const r = await runScenario(d64, img, sc);
+    const m = Uint8Array.from(r.checkpoints[433]?.mem_0 ?? []);
+    if (m.length !== 65536) { fails.push('no memory image'); continue; }
+    const H = Array.from(m.subarray(S.cqH, S.cqH + 80)), e = p.check(H);
+    console.log(`pose x=${(x1 << 8 | x0).toString(16)}: ${80 - H.filter(h => h === 0).length} of 80 columns have a wall${e ? ' -- ' + e.slice(0, 80) : ''}`);
+    if (e) fails.push(e);
   }
 } else if (mode === 'levels') {
   const lv = SCENARIOS.levels;

@@ -239,6 +239,8 @@ lwV:
 	!fill 2, $00	; a log (8.8) under construction
 lwR:
 	!fill 3, $00	; exp24's result
+lwWe:
+	!fill 3, $00	; the height at the wall's far end (y1 + dy), 8.16; 0 when that is behind the camera
 !ifopt TEXINT=1
 ; TEXINT: the texture coordinate U = (t>>1)*len (fit 0) or 2t (fit 1), 8.8 steps of 1/32 texel: exact at anchors 4 columns apart, a straight line between
 lwU:
@@ -562,10 +564,24 @@ _drawWall_L009D:
 !ifopt LINWALL=1
 	lda lwOk	; the line steps with every column, drawn or not
 	beq _drawWall_Lnostep
+; ... except past the wall's far end (t >= 1, numer >= denom): the line would run on (a corridor wall's end column came out at h=2 beside h=9 on both sides), the exact
+; computation clamps t to 255, which is the height at the end vertex (lwWe); the texture coordinate holds
+	sec
+	lda _drawWall_L0040
+	sbc _drawWall_L0041
+	lda _drawWall_L0040+1
+	sbc _drawWall_L0041+1
+	bvc _drawWall_Lte
+	eor #$80
+_drawWall_Lte:
+	bpl _drawWall_Lbeyond
 	jsr _linwStep
 !ifopt TEXINT=1
 	jsr _texStep
 !endif
+	jmp _drawWall_Lnostep
+_drawWall_Lbeyond:
+	jsr _linwEnd
 _drawWall_Lnostep:
 !endif
 ; if (testFilled(curX) != 0) continue; // any filled object drawn first should obstruct the wall
@@ -896,6 +912,48 @@ _exp2_24_zero:
 
 ; set the line at this column: curY (L0046) > 0, den (L0041) > 0, dstep (L0043)
 _linwInit:
+; the height at the far end of the wall: what the columns past it get
+	clc
+	lda _drawWall_L0036
+	adc _drawWall_L003C
+	sta lwV
+	lda _drawWall_L0036+1
+	adc _drawWall_L003C+1
+	sta lwV+1
+	bmi _linwInit_noend
+	ora lwV
+	beq _linwInit_noend
+	lda lwV
+	ldx lwV+1
+	jsr log2
+	sta lwV
+	stx lwV+1
+	sec
+	lda #$00
+	sbc lwV
+	sta lwV
+!ifopt BIGVIEW=1
+	lda #$10
+!else
+	lda #$0f
+!endif
+	sbc lwV+1
+	tax
+	lda lwV
+	jsr _exp2_24
+	lda lwR
+	sta lwWe
+	lda lwR+1
+	sta lwWe+1
+	lda lwR+2
+	sta lwWe+2
+	jmp _linwInit_cur
+_linwInit_noend:
+	lda #$00
+	sta lwWe
+	sta lwWe+1
+	sta lwWe+2
+_linwInit_cur:
 	lda _drawWall_L0046
 	ldx _drawWall_L0046+1
 	jsr log2	; log2(curY) - 8, as 8.8
@@ -980,6 +1038,14 @@ _linwInit_flat:
 	rts
 
 ; one column on: lwW +/- lwD, saturating at both ends
+_linwEnd:
+	lda lwWe
+	sta lwW
+	lda lwWe+1
+	sta lwW+1
+	lda lwWe+2
+	sta lwW+2
+	rts
 _linwStep:
 	lda lwDir
 	bne _linwStep_sub
