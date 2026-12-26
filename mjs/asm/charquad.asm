@@ -201,6 +201,7 @@ cqc_h:
 	adc #>CQ_COLDST
 	sta cqPHI,x
 	lda dc_texI
+	and #$0f	; a flipped object steps u below 0 (texI 254, 251, ...): the original wrapped inside its texture pair, here it would run into other textures (a soldier showed a shotgun shell)
 	lsr
 	lsr
 	clc

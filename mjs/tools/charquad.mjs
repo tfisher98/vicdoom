@@ -13,9 +13,9 @@ const [texFile, wallFile, outDir] = process.argv.slice(2);
 if (outDir) mkdirSync(outDir, { recursive: true });
 import { cqColumn, cqStrideRows, cqxlate, cqcharset, CEIL, FLOOR } from '../generators/charquad.mjs';
 const COLS = 80, ROWS = 48, HALF = 24, HMAX = 127, K = 32768, COLBYTES = 51;
-// ---- textures: 26 x (4 groups of 32 rows; a byte is 4 columns, leftmost in the high bits) ----
+// ---- textures: 26 x (4 groups of 32 rows, the BOTTOM row first; a byte is 4 columns, leftmost in the high bits) ----
 const raw = readFileSync(texFile), NTEX = raw.length / 128;
-const tex = Array.from({ length: NTEX }, (_, t) => Array.from({ length: 16 }, (_, c) => Array.from({ length: 32 }, (_, r) => (raw[t * 128 + (c >> 2) * 32 + r] >> (6 - 2 * (c & 3))) & 3)));
+const tex = Array.from({ length: NTEX }, (_, t) => Array.from({ length: 16 }, (_, c) => Array.from({ length: 32 }, (_, r) => (raw[t * 128 + (c >> 2) * 32 + (31 - r)] >> (6 - 2 * (c & 3))) & 3)));
 const colData = tex.map(t => t.map(col => cqColumn(col)));
 const STRIDE = cqStrideRows();
 // ---- the design's loop, one char row of a pair: returns [topCode, bottomCode] ----

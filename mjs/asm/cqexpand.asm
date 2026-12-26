@@ -37,7 +37,10 @@ cqx_col:
 	and #3
 	eor #3
 	sta cqSH	; number of 2-bit right shifts
-	ldy cqBASE
+	lda cqBASE	; the texture is stored bottom row first (the original's drawColumn draws bottom up): read it from the last row
+	clc
+	adc #31
+	tay
 	lda #0
 	sta cqR
 cqx_unp:
@@ -53,7 +56,7 @@ cqx_u1:
 	and #3
 	ldx cqR
 	sta cqPIX,x
-	iny
+	dey
 	inc cqR
 	lda cqR
 	cmp #32
