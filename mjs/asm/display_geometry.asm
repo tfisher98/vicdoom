@@ -102,7 +102,22 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 
 !segment CODE
 
+!ifopt CHARQUAD=1
+; the half-width of an object in columns from its half-height h. The formulas below are the original's: a column twice as wide as a row, h in rows of the same scale. Here the pixels are square
+; (80 columns for the same field of view, h on the original's scale), so the same object is twice as many columns wide.
+_getWidthFromHeight:
+	jsr _getWidthFromHeight_raw
+	asl
+	tay
+	txa
+	rol
+	tax
+	tya
+	rts
+_getWidthFromHeight_raw:
+!else
 _getWidthFromHeight:	; .proc _getWidthFromHeight
+!endif
 
 !segment CODE
 

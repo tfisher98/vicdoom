@@ -22,10 +22,23 @@ if (mode === 'frames') {
     if (v.bad) fails.push(`frame ${hit}: ${v.bad} cells differ from the model (rows ${v.rows}; pairs ${v.pairs})`);
     if (!v.heights.some(h => h > 0)) fails.push(`frame ${hit}: no wall in the view`);
   }
+} else if (mode === 'pose') {
+  // the player put in the corner of level 1 sector 29 (x $f1ef, y $025c, angle $12) where a vertex at y = 2, x = -2738 made the projection wrap (a quotient of 2^15 and over came out of the exp2 with the
+  // other sign): the walls of the whole sector vanished (a user's snapshot, d:/retro/vicdoom/glitch.bin). Every column must have a wall.
+  const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
+  const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [0xef, 0xf1], _playery: [0x5c, 0x02], _playera: 0x12, _playerSector: 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };
+  const r = await runScenario(d64, img, sc);
+  const m = Uint8Array.from(r.checkpoints[433]?.mem_0 ?? []);
+  if (m.length !== 65536) fails.push('no memory image');
+  else {
+    const H = Array.from(m.subarray(S.cqH, S.cqH + 80)), none = H.filter(h => h === 0).length;
+    console.log(`pose: ${80 - none} of 80 columns have a wall`);
+    if (none) fails.push(`${none} columns have no wall: ${H.join(' ')}`);
+  }
 } else if (mode === 'levels') {
   const lv = SCENARIOS.levels;
   try { await runScenario(d64, img, { ...lv, checkpoints: [] }); console.log(`${lv.hits} frames through the summary screens and the loads of levels 2-9`); }
   catch (e) { fails.push(e.message); }
-} else { console.error('usage: test-charquad.mjs frames|levels <d64> <imgDir>'); process.exit(2); }
+} else { console.error('usage: test-charquad.mjs frames|levels|pose <d64> <imgDir>'); process.exit(2); }
 console.log(fails.length ? 'FAIL ' + fails.join('; ') : 'PASS');
 process.exit(fails.length ? 1 : 0);

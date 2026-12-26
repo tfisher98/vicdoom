@@ -328,7 +328,22 @@ _leftShift4ThenDiv_pispos:
 	sbc tmp+1
 	tax
 	tya
+!ifopt SLOPE64=1
+; a quotient of 2^15 and over (a vertex near the camera plane, far to the side) would wrap into the other sign: a vertex at y=2, x=-2738 came out at +63 and the walls of its sector vanished.
+; Saturate at $7fff instead (the caller clamps to the char range anyway). The original's shift of 4 has the same hole at a ratio of 2048.
+	cpx #7	; exp2 returns 2^(v+8): v >= 7 is 2^15 and over
+	bcc _leftShift4ThenDiv_ok
+	cpx #$80
+	bcs _leftShift4ThenDiv_ok
+	lda #$ff
+	ldx #$7f
+	bne _leftShift4ThenDiv_sat
+_leftShift4ThenDiv_ok:
 	jsr exp2
+_leftShift4ThenDiv_sat:
+!else
+	jsr exp2
+!endif
 
 	ldy tmps
 	cpy #0
