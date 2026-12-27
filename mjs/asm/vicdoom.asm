@@ -672,6 +672,9 @@ _doEdgeSpecial_ret:
 	rts
 			; .endproc
 
+!ifopt HALFRES=1
+; HALFRES: the player's push-out is asm/hrpush.asm
+!else
 ; ---------------------------------------------------------------
 ; unsigned char __near__ __fastcall__ push_out_from_edge (unsigned char)
 ; ---------------------------------------------------------------
@@ -1512,6 +1515,7 @@ _push_out_from_edge_L019C:
 
 			; .endproc
 
+!endif
 ; ---------------------------------------------------------------
 ; int __near__ getPlayerX (void)
 ; ---------------------------------------------------------------
@@ -1566,6 +1570,9 @@ _getCurSector:	; .proc _getCurSector
 
 			; .endproc
 
+!ifopt HALFRES=1
+; HALFRES: the player's push-out is asm/hrpush.asm
+!else
 ; ---------------------------------------------------------------
 ; unsigned char __near__ oldPlayerInFrontOfEdge (unsigned char)
 ; ---------------------------------------------------------------
@@ -2038,6 +2045,7 @@ _push_out_L0290:
 
 			; .endproc
 
+!endif
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ addExplodingBarrel (unsigned char)
 ; ---------------------------------------------------------------

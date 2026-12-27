@@ -1201,6 +1201,9 @@ mapAsm_u7:
 			; .endproc	;_transformSectorToScreenSpace
 
 
+!ifopt HALFRES=1
+; HALFRES: the player's push-out (asm/hrpush.asm) does not use the old overlap test
+!else
 __curSector:
 	!byte 0
 thisEdgeIndex:
@@ -1350,6 +1353,7 @@ _playerOverlapsEdge_top_overlap:
 
 
 
+!endif
 !segment BSS
 ; _getEdgeIndex: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _getEdgeIndex_args:

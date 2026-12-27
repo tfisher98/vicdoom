@@ -27,3 +27,6 @@ const curYOf = h => Math.min(32767, Math.round(curYK / (h + 0.5)));
 const curYn = 128;     // h is 0..127; the BIGVIEW build (h to 255) reads h/2 and halves it
 export const curYlo = () => Array.from({ length: curYn }, (_, h) => curYOf(h) & 255);
 export const curYhi = () => Array.from({ length: curYn }, (_, h) => curYOf(h) >> 8);
+
+// hyplog[k], k = 0..191: 128 * log2(1 + 2^(-2d)), d = (4k + 2)/256 octaves -- log2(hypot(a, b)) - log2(max(a, b)) in 1/256 octaves, for two magnitudes whose logs are 4k/256 apart (hrpush.asm: the length of a vector from the logs of its parts)
+export const hyplog = () => Array.from({ length: 192 }, (_, k) => Math.round(128 * Math.log2(1 + 2 ** (-2 * (4 * k + 2) / 256))));
