@@ -4093,6 +4093,9 @@ _main_L06B1:
 ; pauseMapTimer();
 _main_L05EE:
 	jsr _pauseMapTimer
+!ifopt HALFRES=1
+	jsr _cq_leave	; the end of the level loads music from the disk: the raster IRQ chain would write $dd00 over the KERNAL's serial bus bits
+!endif
 ; if (!clev)
 	lda _clev
 	bne _main_L06D3
