@@ -1,0 +1,283 @@
+; hrmove -- HALFRES=1: the objects' collision test (try_move of src/p_enemy.c), by hand. Where would an object be after a step of (dx, dy) raw units: the sector it ends up in, or $ff when the step would run into a wall.
+; Called by P_TryMove (a monster's step: P_Move; a fireball's: A_Fly) with the step in _try_move_args+2, +3 (dx) and A, X (dy); the object is objIndex.
+; The numbers are the old code's, test for test (tools/movetest.mjs plays 190,000 steps from both and compares the results): for each edge of the object's sector, in order,
+;   height   = hi16(px * ey) - hi16(py * ex)      the new position (px, py from the edge's start, raw units) against the edge's line: about (distance in units) * (length in units)
+;   if height < len (within one unit of the line, or behind it) and the step goes towards the edge (hi16(dx * ey) - hi16(dy * ex) <= 0):
+;     distance = hi16(px * ex) + hi16(py * ey)    along the edge, times its length; len2 = len * len
+;     an open portal with distance in (len, len2 - len): the sector across if height <= 0 (the step crosses it), else the object's own (a first match returns at once)
+;     else the edge is a wall (or a door that is shut, or a portal's extent beyond the middle) with distance in (-len, len2 + len): the step is blocked, and the walk goes on over the other edges (a portal later may still win)
+; (hi16 = what fastMultiply16x8 returns: the product's bits 8..23, give or take one: the routine does not carry out of the low byte, so the same routine is used.)
+; What is different from the cc65 code: no calls to the getters (the sector's vertices, edges and neighbours are read through pointers), the first test is the height (the second a product of the step, only
+; for the edges within a unit), the edge's end is the next edge's start, the multiplier setups are shared where the products allow it.
+!ifopt HALFRES=1
+
+!segment BSS
+mvI:
+	!fill 1, 0	; the edge
+mvN:
+	!fill 1, 0	; the sector's number of edges
+mvCur:
+	!fill 1, 0	; the object's sector
+mvRet:
+	!fill 1, 0	; what to return when no edge says otherwise: the sector, or $ff once a wall is in the way
+mvLen:
+	!fill 1, 0	; the edge's length (units)
+mvV1x:
+	!fill 1, 0	; the edge's start (units); the end of this edge is the start of the next
+mvV1y:
+	!fill 1, 0
+mvNx:
+	!fill 1, 0
+mvNy:
+	!fill 1, 0
+mvEx:
+	!fill 1, 0	; the edge's vector (units, signed bytes)
+mvEy:
+	!fill 1, 0
+mvTx:
+	!fill 2, 0	; the object's new position
+mvTy:
+	!fill 2, 0
+mvPx:
+	!fill 2, 0	; and from the edge's start
+mvPy:
+	!fill 2, 0
+mvH:
+	!fill 2, 0	; height
+mvQ:
+	!fill 2, 0	; distance
+mvL2:
+	!fill 2, 0	; len * len
+
+!segment CODE
+
+_try_move:
+	sta _try_move_args
+	stx _try_move_args+1
+	clc
+	ldy _objIndex
+	adc objYlo,y	; the new position: the object's plus the step
+	sta mvTy
+	txa
+	adc objYhi,y
+	sta mvTy+1
+	lda _try_move_args+2
+	clc
+	adc objXlo,y
+	sta mvTx
+	lda _try_move_args+3
+	adc objXhi,y
+	sta mvTx+1
+	lda objSec,y
+	sta mvCur
+	sta mvRet
+	tax
+	lda secNumVerts,x
+	sta mvN
+	lda secBaseLo,x	; the sector's slots: vertices, edges, the sector across
+	clc
+	adc #<slotVert
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotVert
+	sta ptr1+1
+	lda secBaseLo,x
+	clc
+	adc #<slotEdge
+	sta ptr2
+	lda secBaseHi,x
+	adc #>slotEdge
+	sta ptr2+1
+	lda secBaseLo,x
+	clc
+	adc #<slotOther
+	sta ptr3
+	lda secBaseHi,x
+	adc #>slotOther
+	sta ptr3+1
+	ldy #0
+	sty mvI
+	lda (ptr1),y
+	tax
+	lda vertX,x
+	sta mvV1x
+	lda vertY,x
+	sta mvV1y
+mvLoop:
+	ldy mvI	; the edge's end: the next vertex
+	iny
+	cpy mvN
+	bcc mvE1
+	ldy #0
+mvE1:
+	lda (ptr1),y
+	tax
+	lda vertX,x
+	sta mvNx
+	sec
+	sbc mvV1x
+	sta mvEx
+	lda vertY,x
+	sta mvNy
+	sec
+	sbc mvV1y
+	sta mvEy
+	lda mvTx	; the new position from the edge's start: the low byte is the position's, the high byte minus the start's (units)
+	sta mvPx
+	lda mvTx+1
+	sec
+	sbc mvV1x
+	sta mvPx+1
+	lda mvTy
+	sta mvPy
+	lda mvTy+1
+	sec
+	sbc mvV1y
+	sta mvPy+1
+	lda mvEx	; height = hi16(px * ey) - hi16(py * ex)
+	jsr _fastMultiplySetup16x8
+	lda mvPy
+	ldx mvPy+1
+	jsr _fastMultiply16x8
+	sta mvH
+	stx mvH+1
+	lda mvEy
+	jsr _fastMultiplySetup16x8
+	lda mvPx
+	ldx mvPx+1
+	jsr _fastMultiply16x8
+	sec
+	sbc mvH
+	sta mvH
+	txa
+	sbc mvH+1
+	sta mvH+1
+	ldy mvI	; the edge's length (units)
+	lda (ptr2),y
+	tax
+	lda edgeLen,x
+	sta mvLen
+	lda mvH	; height < len ?
+	cmp mvLen
+	lda mvH+1
+	sbc #0
+	jpl mvNext
+	lda _try_move_args+2	; the step towards the edge: hi16(dx * ey) - hi16(dy * ex) <= 0 (ey is still the multiplier)
+	ldx _try_move_args+3
+	jsr _fastMultiply16x8
+	sta mvQ
+	stx mvQ+1
+	lda mvEx
+	jsr _fastMultiplySetup16x8
+	lda _try_move_args
+	ldx _try_move_args+1
+	jsr _fastMultiply16x8
+	sta tmp1
+	stx tmp2
+	lda mvQ
+	sec
+	sbc tmp1
+	sta mvQ
+	lda mvQ+1
+	sbc tmp2
+	bmi mvToward
+	ora mvQ
+	jne mvNext
+mvToward:
+	lda mvPx	; distance = hi16(px * ex) + hi16(py * ey) (ex is still the multiplier)
+	ldx mvPx+1
+	jsr _fastMultiply16x8
+	sta mvQ
+	stx mvQ+1
+	lda mvEy
+	jsr _fastMultiplySetup16x8
+	lda mvPy
+	ldx mvPy+1
+	jsr _fastMultiply16x8
+	clc
+	adc mvQ
+	sta mvQ
+	txa
+	adc mvQ+1
+	sta mvQ+1
+	lda mvLen	; len2 = len * len
+	jsr _fastMultiplySetup8x8
+	lda mvLen
+	jsr _fastMultiply8x8
+	sta mvL2
+	stx mvL2+1
+	ldy mvI	; an open portal: the sector across, not a wall and not a door that is shut
+	lda (ptr3),y
+	cmp #$ff
+	beq mvWall
+	lda (ptr2),y
+	tax
+	lda doorStatus,x
+	and #$0f
+	bne mvWall
+	lda mvLen	; distance > len
+	cmp mvQ
+	lda #0
+	sbc mvQ+1
+	bpl mvWall
+	lda mvL2	; distance < len2 - len
+	sec
+	sbc mvLen
+	sta tmp1
+	lda mvL2+1
+	sbc #0
+	sta tmp2
+	lda mvQ
+	cmp tmp1
+	lda mvQ+1
+	sbc tmp2
+	bpl mvWall
+	ldx #0	; within the portal: across it when the step crosses its line (height <= 0), else the object's own sector
+	lda mvH+1
+	bmi mvAcross
+	ora mvH
+	bne mvOwn
+mvAcross:
+	lda (ptr3),y
+	rts
+mvOwn:
+	lda mvCur
+	rts
+mvWall:
+	lda mvQ	; distance > -len
+	clc
+	adc mvLen
+	sta tmp1
+	lda mvQ+1
+	adc #0
+	bmi mvNext
+	ora tmp1
+	beq mvNext
+	lda mvL2	; distance < len2 + len
+	clc
+	adc mvLen
+	sta tmp1
+	lda mvL2+1
+	adc #0
+	sta tmp2
+	lda mvQ
+	cmp tmp1
+	lda mvQ+1
+	sbc tmp2
+	bpl mvNext
+	lda #$ff
+	sta mvRet
+mvNext:
+	lda mvNx
+	sta mvV1x
+	lda mvNy
+	sta mvV1y
+	inc mvI
+	lda mvI
+	cmp mvN
+	jcc mvLoop
+	ldx #0
+	lda mvRet
+	rts
+
+!endif

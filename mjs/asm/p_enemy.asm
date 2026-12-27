@@ -1634,6 +1634,9 @@ _P_CheckMissileRange_L0192:
 
 !segment CODE
 
+!ifopt HALFRES=1
+; _try_move: by hand, asm/hrmove.asm
+!else
 _try_move:	; .proc _try_move
 
 !segment BSS
@@ -2034,6 +2037,7 @@ _try_move_L01BA:
 	rts
 
 			; .endproc
+!endif
 
 ; ---------------------------------------------------------------
 ; unsigned char __near__ __fastcall__ P_TryMove (int, int)
