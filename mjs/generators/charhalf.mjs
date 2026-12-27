@@ -71,24 +71,24 @@ export const hrcharset = () => {
 };
 
 // ---- the raster interrupt chain (asm/charhalf.asm cqIrq): one IRQ before every badline we want. The handler reads $d012 (x) and loads $d018 / $dd00 / $d011 / the next compare line from tables indexed
-// by x - 40; each IRQ's entry is repeated for the 4 lines x can have (the IRQ at S runs in line S+1, give or take the DMA of a badline). IRQs: line 40 (frame start: DEN on, the hidden
-// 8-line row at 48 in the illegal mode), 49 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines, VCBASE = 40), 53 + 4j before the badline of band j
-// at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 213 (the HUD rows: not drawn yet, the illegal mode = black).
-export const T0 = 40, TN = 217 - 40;
-const IRQS = [40, 49, ...Array.from({ length: NB }, (_, j) => 53 + 4 * j), 213];
+// by the line the IRQ was set for, S (it reads $d012 = S: the handler is entered at most 7 + 7 cycles into the line, and the lines of the chain are no badlines); the next IRQ is 4 lines on (sbx), so the
+// chain is uniform: IRQs at 45 (frame start: DEN on, the hidden 8-line row at 48 in the illegal mode), 49 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines,
+// VCBASE = 40), 53 + 4j before the badline of band j at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 213 (the HUD rows: not drawn yet, the illegal mode = black; the frame's last: next is 45).
+// The entry of IRQ S is at S - T0 (the handler indexes by S + 4).
+export const T0 = 45, TN = 213 - 45 + 1;
+const IRQS = [45, 49, ...Array.from({ length: NB }, (_, j) => 53 + 4 * j), 213];
 export const hrIrqTables = () => {
-  const t18 = new Array(TN).fill(d018Of(pages[0])), tdd = new Array(TN).fill(ddOf(pages[0])), t11 = new Array(TN).fill(0x78), tnx = new Array(TN).fill(40);
+  const t18 = new Array(TN).fill(d018Of(pages[0])), tdd = new Array(TN).fill(ddOf(pages[0])), t11 = new Array(TN).fill(0x78);
   IRQS.forEach((S, n) => {
-    const j = n - 2, band = j >= 0 && j < NB, pg = band ? pages[j] : pages[0], nx = IRQS[(n + 1) % IRQS.length];
-    const v11 = band ? 0x18 | ((56 + 4 * j) & 7) : n === 1 ? 0x7c : 0x78;
-    for (let x = S; x < S + 4; x++) { t18[x - T0] = d018Of(pg); tdd[x - T0] = ddOf(pg); t11[x - T0] = v11; tnx[x - T0] = nx; }
+    const j = n - 2, band = j >= 0 && j < NB, pg = band ? pages[j] : pages[0];
+    t18[S - T0] = d018Of(pg); tdd[S - T0] = ddOf(pg);
+    t11[S - T0] = band ? 0x18 | ((56 + 4 * j) & 7) : n === 1 ? 0x7c : 0x78;
   });
-  return { t18, tdd, t11, tnx };
+  return { t18, tdd, t11 };
 };
 export const hrtab18 = () => hrIrqTables().t18;
 export const hrtabdd = () => hrIrqTables().tdd;
 export const hrtab11 = () => hrIrqTables().t11;
-export const hrtabnx = () => hrIrqTables().tnx;
 
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
 export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });
