@@ -396,16 +396,15 @@ _cq_leave:
 
 !segment LOWCODE2	; CR = 0 in an IRQ: BASIC's ROM is over $4000-$bfff, so the handler is in the shared low RAM
 ; the raster IRQ (the vector at $0314, CR = 0): one a band. x = the raster line the handler runs in: the IRQ was set for line S, it runs in S+1 (S..S+3 with a badline's DMA)
+; $d018 and $dd00 change the page and the VIC block: both stores go back to back in the line's blank time (the g-accesses of a line end at cycle 55, the next line's start at 15; the entry takes 40-47 cycles
+; after the IRQ edge). A store that lands in the g-accesses fetches the first characters of that line from a half-changed address (the left edge flickered); the loads come first, the nop keeps the earliest store past cycle 55
 cqIrq:
 	ldx $d012
-	cpx #40
-	bcc cqi_ex
-	cpx #217
-	bcs cqi_ex
 	lda cqT18-40,x
+	ldy cqTDD-40,x
+	nop
 	sta $d018
-	lda cqTDD-40,x
-	sta $dd00
+	sty $dd00
 	lda cqT11-40,x
 	sta $d011
 	lda cqTNX-40,x
@@ -416,10 +415,6 @@ cqIrq:
 	bcs cqi_x
 	jsr cqFrame
 cqi_x:
-	jmp $ff33
-cqi_ex:
-	lda #$ff
-	sta $d019
 	jmp $ff33
 
 ; line 40, the frame: the buffer to show (buffer 1: the first row of 8 lines runs on to its end, VCBASE = 40; buffer 0: a badline at 52 keeps it at 0), then the game's tick
