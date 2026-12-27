@@ -59,16 +59,37 @@ _get_key_count:	; .proc _get_key_count
 
 ; A - bank to load into (0 = bank0 ram; 1 = bank1 ram)
 _load_bank:	; .proc _load_bank
+!ifopt HALFRES=1
+	pha
+	jsr kernal_mode
+	pla
+!endif
 ; SETBNK : A = i/o bank (0-15); X = filename bank (0-15)
 ; updates ZP values C6, C7 for bank info
 	ldx #0	; FNBANK
 	jmp SETBNK
 			; .endproc
 
+!ifopt HALFRES=1
+; every KERNAL call is made in the KERNAL mode: the game mode (the quadrant display's, no ROM, IRQ by the hardware vector) is left first. The loads were once made at the end of a level with the raster
+; IRQ chain running, which wrote $dd00 over the serial bus bits (a hang). A, X, Y are clobbered when the game mode was on
+kernal_mode:
+	bit cqActive
+	bpl kernal_mode_ok
+	jmp _cq_leave
+kernal_mode_ok:
+	rts
+!endif
+
 ; params: filename, length of filename
 ; A - length of fname
 ; TOS - fname
 _load_file:	; .proc _load_file
+!ifopt HALFRES=1
+	pha
+	jsr kernal_mode
+	pla
+!endif
 	pha
 	lax _load_file_args
 	lda _load_file_args+1

@@ -12,6 +12,7 @@ NB_PAGES = BV_ROWS
 TN_HR = 177
 CQ_CFG_B1 = $7e
 CQ_CFG_B1W = $7f	; the same without I/O: RAM at $d000-$dfff
+CQ_CFG_GAME = $3e	; bank 0, I/O, no ROM at all (the KERNAL mode is $0e: the KERNAL ROM over $c000-$ffff)
 CQ_TEXSRC = $a000
 cqPIX = $2700	; the expander's work area (shared RAM, above the IRQ tables)
 cqTUA = $2720
@@ -61,7 +62,7 @@ cqPageHi:
 cqShow:
 	!fill 1, 0	; the buffer the display shows (latched by the frame IRQ)
 cqSave:
-	!fill 5, 0	; $d011 $d012 $d016 $d018 and the $dd00 bits of the VIC bank
+	!fill 6, 0	; $d011 $d012 $d016 $d018, the $dd00 bits of the VIC bank, and the CR of the KERNAL mode
 
 !segment CQCODE2
 ; the pair loop, 20 rows
@@ -349,12 +350,21 @@ cqe_d:
 	sta $d012
 	lda #$ff
 	sta $d019
+; the game mode: the KERNAL ROM is switched off (CR $3e: RAM everywhere, I/O on), the IRQ and NMI vectors are read from the RAM at $fffa-$ffff of the bank the CPU is in. The KERNAL mode ($0314,
+; the ROM entry) stays what it was for the loads and the text screens; _cq_leave and the loaders (_load_file, _load_bank) go back to it.
+	lda #<cqRti
+	sta $fffa
+	lda #>cqRti
+	sta $fffb
 	lda #<cqIrq
-	sta $0314
-	lda #>cqIrq
-	sta $0315
+	ldx #>cqIrq
+	jsr cqSetIrq
 	lda #1
 	sta $d01a
+	lda $ff00
+	sta cqSave+5
+	lda #CQ_CFG_GAME
+	sta $ff00
 	plp
 cqe_done:
 	rts
@@ -367,10 +377,11 @@ _cq_leave:
 	sei
 	lda #0
 	sta cqActive
-	lda #<playSoundIrqV
-	sta $0314
-	lda #>playSoundIrqV
-	sta $0315
+	lda cqSave+5
+	sta $ff00	; the KERNAL mode: its ROM is back, and the IRQ goes by the ROM entry to $0314 (playSoundIrqV)
+	lda #<cqIrqStub
+	ldx #>cqIrqStub
+	jsr cqSetIrq	; bank 1's vector (the boot's passes, with the ROM entry's work done by the stub)
 	lda $d506
 	and #$bf
 	sta $d506
@@ -394,30 +405,60 @@ _cq_leave:
 	plp
 	jmp _clearScreen	; the colours and text of the menu
 
-!segment LOWCODE2	; CR = 0 in an IRQ: BASIC's ROM is over $4000-$bfff, so the handler is in the shared low RAM
-; the raster IRQ (the vector at $0314, CR = 0): one a band. x = the raster line the handler runs in: the IRQ was set for line S, it runs in S+1 (S..S+3 with a badline's DMA)
-; $d018 and $dd00 change the page and the VIC block: both stores go back to back in the line's blank time (the g-accesses of a line end at cycle 55, the next line's start at 15; the entry takes 40-47 cycles
-; after the IRQ edge). A store that lands in the g-accesses fetches the first characters of that line from a half-changed address (the left edge flickered); the loads come first, the nop keeps the earliest store past cycle 55
+!segment LOWCODE2	; the handler runs with the CR it interrupted (the draw pass's $7e too): in the bottom 16K, which both banks share
+; the hardware IRQ vectors of both banks' RAM (the game mode has no ROM, so $fffe/f are read from the bank the CPU is in): A/X = the handler. The caller has interrupts off. Clobbers A, Y
+cqSetIrq:
+	sta $fffe
+	stx $ffff
+	ldy $ff00
+	pha
+	lda #CQ_CFG_B1W
+	sta $ff00
+	pla
+	sta $fffe
+	stx $ffff
+	sty $ff00
+	rts
+
+; the raster IRQ, straight from the vector (7 cycles of entry, then this handler: first instruction at cycle 8-15 of line S): one a band, S = the line it was set for ($d012 is S here, it cannot have moved on).
+; The loads and the other stores come first; then the three that matter go back to back after cycle 55 of line S, where the g-accesses of the line have ended and the next line's start at 15:
+; $d018 and $dd00 (the page and the VIC block) and $d011 (YSCROLL = the next band's badline; the mode bits: in the middle of a line the part of the line after the store would be in the new mode, and
+; the hidden rows above the view, in the illegal mode, showed a few cells of the character rows). The stores are at cycle 56-63, 60-67 and 64-71 (NTSC: line 65 cycles): the last in cycle 6 of the next line
 cqIrq:
+	sta cqSA
+	stx cqSX
+	sty cqSY
 	ldx $d012
+	lda cqTNX-40,x
+	sta $d012
+	lda #$ff
+	sta $d019
 	lda cqT18-40,x
 	ldy cqTDD-40,x
+	nop
+	nop
 	nop
 	sta $d018
 	sty $dd00
 	lda cqT11-40,x
 	sta $d011
-	lda cqTNX-40,x
-	sta $d012
-	lda #$ff
-	sta $d019
-	cpx #44
-	bcs cqi_x
-	jsr cqFrame
+	cpx #213
+	bcc cqi_x
+	jsr cqFrame	; the last IRQ of the frame (the hud rows' line): the game's tick; the display needs nothing for 5000 cycles
 cqi_x:
-	jmp $ff33
+	ldy cqSY
+	ldx cqSX
+	lda cqSA
+	rti
+cqSA:
+	!byte 0
+cqSX:
+	!byte 0
+cqSY:
+	!byte 0
 
-; line 40, the frame: the buffer to show (buffer 1: the first row of 8 lines runs on to its end, VCBASE = 40; buffer 0: a badline at 52 keeps it at 0), then the game's tick
+; the end of the frame: the buffer to show in the next one (buffer 1: the first row of 8 lines runs on to its end, VCBASE = 40; buffer 0: a badline at 52 keeps it at 0), then the game's tick. It is not at
+; the start of the frame: the tick takes a good part of a frame, which made the IRQs for line 49 and 53 late (the first rows of the view were wrong)
 cqFrame:
 	lda #$7c
 	ldy cqShow

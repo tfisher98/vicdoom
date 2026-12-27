@@ -110,7 +110,7 @@
    "kind": "asm",
    "module": "core_system",
    "argBytes": null,
-   "callers": 3,
+   "callers": 4,
    "converted": false
   },
   {
@@ -127,14 +127,6 @@
    "module": "core_system",
    "argBytes": null,
    "callers": 5,
-   "converted": false
-  },
-  {
-   "name": "_get_key_pressed",
-   "kind": "asm",
-   "module": "core_system",
-   "argBytes": null,
-   "callers": 0,
    "converted": false
   },
   {
