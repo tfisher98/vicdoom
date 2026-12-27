@@ -4,7 +4,7 @@ import * as math0 from './math.mjs';
 import * as cq from './charquad.mjs';
 import * as hr from './charhalf.mjs';
 const math = { ...math0, cqstride: cq.cqstride, cqxlate: cq.cqxlate, cqcharset: cq.cqcharset, cqpktu: cq.cqpktu, cqpktl: cq.cqpktl, cqpkbu: cq.cqpkbu, cqpkbl: cq.cqpkbl, cqexpandloops: cq.cqexpandloops, cqdrawpair: cq.cqdrawpair, cqflip: cq.cqflip, cqspread: cq.cqspread, cqnotmask: cq.cqnotmask, cqrow40lo: cq.cqrow40lo, cqrow40hi: cq.cqrow40hi,
-  hrdrawpair: hr.hrdrawpair, hrtexpage: hr.hrtexpage, hrcollo: hr.hrcollo, hrcolhi: hr.hrcolhi, hrpagehi: hr.hrpagehi, hrcharset: hr.hrcharset, hrnib: hr.hrnib, hrrawlo: hr.hrrawlo, hrrawhi: hr.hrrawhi, hrtab18: hr.hrtab18, hrtabdd: hr.hrtabdd, hrtab11: hr.hrtab11 };
+  hrdrawpair: hr.hrdrawpair, hrtexpage: hr.hrtexpage, hrcollo: hr.hrcollo, hrcolhi: hr.hrcolhi, hrpagehi: hr.hrpagehi, hrcharset: hr.hrcharset, hrnib: hr.hrnib, hrrawlo: hr.hrrawlo, hrrawhi: hr.hrrawhi, hrtab: hr.hrtab };
 
 export const bytes = (vals, per = 16) => {
   const out = [];

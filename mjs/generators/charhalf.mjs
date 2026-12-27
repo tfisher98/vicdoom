@@ -2,19 +2,19 @@
 // reads 40 bytes: the first 40 (buffer 0) or the next 40 (buffer 1) -- see tools/vicspike4.mjs. The rest of the page is free: the textures, the stride tables and xlate live in it.
 //
 // Bank 1 (the VIC reads it with $d506 bit 6; its four 16K blocks, with the character sets at the offsets below). Pages in the order of their addresses:
-//   block 1 $4000: charset $4000-$47ff, band pages $4800-$7fff (14)      block 2 $8000: charset $8000-$87ff, band pages $8800-$bfff (14)
+//   block 1 $4000: band pages $4000-$4fff (4), charset $5000-$57ff, band pages $5800-$7fff (10)      block 2 $8000: the same at $8000/$9000/$9800
 //   block 3 $c000: band pages $c000-$cfff (4), charset $d000-$d7ff, ($d800-$dfff is I/O for the CPU), band pages $e000-$ffff (8).  40 band pages.
-// Data in the pages' free bytes (offset 80 up): the textures' columns in the first 26 of the 40 pages with room (24 from $4800, then $e000, $e400), the stride rows and xlate (page aligned,
+// Data in the pages' free bytes (offset 80 up): the textures' columns in the first 26 of the 40 pages with room (24 from $4000, then $e000, $e400), the stride rows and xlate (page aligned,
 // 256 bytes each at offsets 256, 512, 768) in the 8 pages $b000-$cfff, which the disk file PCQDATA fills in one load.
 
 export const NB = 40, R = NB / 2, NTEX = 26, HMAX = 256;
 const pages = [];
-for (let p = 2; p < 16; p++) pages.push(0x4000 + 0x400 * p);
-for (let p = 2; p < 16; p++) pages.push(0x8000 + 0x400 * p);
+for (let p = 0; p < 16; p++) if (p < 4 || p > 5) pages.push(0x4000 + 0x400 * p);
+for (let p = 0; p < 16; p++) if (p < 4 || p > 5) pages.push(0x8000 + 0x400 * p);
 for (let p = 0; p < 4; p++) pages.push(0xc000 + 0x400 * p);
 for (let p = 8; p < 16; p++) pages.push(0xc000 + 0x400 * p);
 export const BAND_PAGE = pages;                                           // address of the page of band j for j = index of the page (the bands use them in this order)
-export const CHARSETS = [0x4000, 0x8000, 0xd000];                         // blocks 1, 2, 3
+export const CHARSETS = [0x5000, 0x9000, 0xd000];                         // blocks 1, 2, 3
 export const csOf = a => CHARSETS[((a >> 14) & 3) - 1];
 export const d018Of = a => (((a >> 10) & 15) << 4) | ((((csOf(a) & 0x3fff) >> 11) & 7) << 1);
 export const ddOf = a => 3 - ((a >> 14) & 3);                              // $dd00 bits 0-1 (inverted)
@@ -72,11 +72,11 @@ export const hrcharset = () => {
 
 // ---- the raster interrupt chain (asm/charhalf.asm cqIrq): one IRQ before every badline we want. The handler reads $d012 (x) and loads $d018 / $dd00 / $d011 / the next compare line from tables indexed
 // by the line the IRQ was set for, S (it reads $d012 = S: the handler is entered at most 7 + 7 cycles into the line, and the lines of the chain are no badlines); the next IRQ is 4 lines on (sbx), so the
-// chain is uniform: IRQs at 45 (frame start: DEN on, the hidden 8-line row at 48 in the illegal mode), 49 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines,
-// VCBASE = 40), 53 + 4j before the badline of band j at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 213 (the HUD rows: not drawn yet, the illegal mode = black; the frame's last: next is 45).
-// The entry of IRQ S is at S - T0 (the handler indexes by S + 4).
-export const T0 = 45, TN = 213 - 45 + 1;
-const IRQS = [45, 49, ...Array.from({ length: NB }, (_, j) => 53 + 4 * j), 213];
+// chain is uniform: IRQs at 47 (frame start: DEN on, the hidden 8-line row at 48 in the illegal mode), 51 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines,
+// VCBASE = 40), 55 + 4j, the line before the badline of band j at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 215 (the HUD rows: not drawn yet, the illegal mode = black; the frame's last: next is 47).
+// The entry of IRQ S is at S - T0 (the handler indexes by S + 4; the stores land at the start of the next line).
+export const T0 = 47, TN = 215 - 47 + 1;
+const IRQS = [47, 51, ...Array.from({ length: NB }, (_, j) => 55 + 4 * j), 215];
 export const hrIrqTables = () => {
   const t18 = new Array(TN).fill(d018Of(pages[0])), tdd = new Array(TN).fill(ddOf(pages[0])), t11 = new Array(TN).fill(0x78);
   IRQS.forEach((S, n) => {
@@ -86,9 +86,9 @@ export const hrIrqTables = () => {
   });
   return { t18, tdd, t11 };
 };
-export const hrtab18 = () => hrIrqTables().t18;
-export const hrtabdd = () => hrIrqTables().tdd;
-export const hrtab11 = () => hrIrqTables().t11;
+// the three tables interleaved in one page (the handler's X = S + 4, S = 47, 51, ...: stride 4): the entry of IRQ S at S + 4 is , +1 , +2 ; the array starts at a page, so
+// 'lda tab,x' / 'lda tab+1,x' / 'lda tab+2,x' never cross a page. The last IRQ (215) is read with X = S: tab+4, tab+5, tab+6
+export const hrtab = () => { const t = hrIrqTables(), a = new Array(256).fill(0); IRQS.forEach(S => { const p = S + 4; a[p] = t.t18[S - T0]; a[p + 1] = t.tdd[S - T0]; a[p + 2] = t.t11[S - T0]; }); return a.slice(0, 224); };
 
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
 export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });

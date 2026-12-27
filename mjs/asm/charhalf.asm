@@ -9,7 +9,7 @@
 
 CQ_NTEX = 26
 NB_PAGES = BV_ROWS
-TN_HR = 169
+TN_HR = 224
 CQ_CFG_B1 = $7e
 CQ_CFG_B1W = $7f	; the same without I/O: RAM at $d000-$dfff
 CQ_CFG_GAME = $3e	; bank 0, I/O, no ROM at all (the KERNAL mode is $0e: the KERNAL ROM over $c000-$ffff)
@@ -242,7 +242,7 @@ cqcs_n:
 cqNib:
 	!gen hrnib
 cqCsHi:
-	!byte $40, $80, $d0
+	!byte $50, $90, $d0
 
 ; the expander's raw texture copy (boot, CR = normal): 128 bytes from (cqSRC) in bank 0 to texture cqTEXN's slot in bank 1 (cqRaw)
 cqRawCopy:
@@ -334,19 +334,23 @@ cqe_c:
 	ora #$40	; the VIC reads bank 1
 	sta $d506
 ; the $dd00 table gets the other bits of the register
-	ldx #TN_HR
+	ldx #51	; the entries of the IRQs 47, 51, ... 215 (X = S + 4), $dd00 at +1
 cqe_d:
-	lda cqTDD-1,x
+	lda cqTab+1,x
 	and #$03
 	ora cqSave+4
-	sta cqTDD-1,x
-	dex
+	sta cqTab+1,x
+	inx
+	inx
+	inx
+	inx
+	cpx #TN_HR - 1
 	bne cqe_d
 	lda #0
 	sta cqShow
 	lda #$78
 	sta $d011
-	lda #45
+	lda #47
 	sta $d012
 	lda #$ff
 	sta $d019
@@ -420,42 +424,46 @@ cqSetIrq:
 	sty $ff00
 	rts
 
-; the raster IRQ, straight from the vector (7 cycles of entry, then this handler: its first instruction at cycle 8-15 of line S): one a band, S = the line it was set for, 62 cycles with the entry. The
-; $d012 read is at about cycle 30, so it reads S; the next IRQ is S + 4 (sbx), and X = S + 4 indexes the tables (the entry of IRQ S is at S - 45 = X - 49: generators/charhalf.mjs). The three stores
-; follow one another from about cycle 37: $d011 sets the next badline (YSCROLL), $d018 and $dd00 change the character set's page and the VIC block, which only the c-accesses of the next badline see
-; (the glyph data is the same in the three blocks, so the g-accesses of the lines in between do not care). A and X are saved in the code (irqa, irqx), Y is not used
+; the raster IRQ, straight from the vector (7 cycles of entry, then this handler: its first instruction at cycle 8-15 of line S): one a band. S = the line before the band's badline (55 + 4j for band j), and
+; the IRQ is 69 cycles with the entry. The $d012 read is at about cycle 30, so it reads S; the next IRQ is S + 4 (sbx), and X = S + 4 indexes the tables (the entry of IRQ S is at S - 47 = X - 51:
+; generators/charhalf.mjs). The handler's n-th cycle is cycle n + 8..15 of the line. The character set is at the same offset ($1000) in the three blocks of the VIC's memory, and its glyphs are the same,
+; so $d018 and $dd00 (the page of the next band and its block, seen by the c-accesses of the badline at S + 1) may change in the middle of a line: the stores are at n = 36 and 44 = cycles 45-59. $d011
+; is last, at n = 52 = cycles 61-67: YSCROLL for the badline of S + 1 and, in the first band, the switch from the hidden rows' illegal mode to text, which has to be between two lines (start of line 56).
+; A and X are saved in the code (irqa, irqx), Y is not used (the last IRQ saves it for the tick)
 cqIrq:
 	asl $d019	; the raster flag: the read-modify-write writes the value back first
 	sta irqa+1
 	stx irqx+1
 	lax $d012
-	cpx #213
+	cpx #215
 	bcs cqLast
 	sbx #252	; X = S + 4
 	stx $d012
-	lda cqT11-49,x
-	sta $d011
-	lda cqT18-49,x
+	lda cqTab,x
 	sta $d018
-	lda cqTDD-49,x
+	lda cqTab+1,x
 	sta $dd00
+	lda cqTab+2,x
+	sta $d011
 irqx:
 	ldx #0
 irqa:
 	lda #0
 	rti
 
-; the last IRQ of the frame (line 213: the hud rows' line, X = A = $d012): the next one is the frame's first, at line 45; the game's tick. The display needs nothing for 5000 cycles. Y is saved here
+; the last IRQ of the frame (line 215, below the view: X = A = $d012): the same stores (the illegal mode: black below the bands), the next IRQ is the frame's first, at line 47; the game's tick. The
+; display needs nothing for 5000 cycles
 cqLast:
 	sty cqSY
-	lda #45
+	lda #47
 	sta $d012
-	lda cqT11-45,x
-	sta $d011
-	lda cqT18-45,x
+	lda cqTab+4,x
 	sta $d018
-	lda cqTDD-45,x
+	lda cqTab+5,x
 	sta $dd00
+	lda cqTab+6,x
+	nop
+	sta $d011
 	jsr cqFrame
 	ldy cqSY
 	jmp irqx
@@ -463,14 +471,14 @@ cqSY:
 	!byte 0
 
 ; the end of the frame: the buffer to show in the next one (buffer 1: the first row of 8 lines runs on to its end, VCBASE = 40; buffer 0: a badline at 52 keeps it at 0), then the game's tick. It is not at
-; the start of the frame: the tick takes a good part of a frame, which made the IRQs for line 49 and 53 late (the first rows of the view were wrong)
+; the start of the frame: the tick takes a good part of a frame, which made the IRQs of the first bands late (the first rows of the view were wrong)
 cqFrame:
 	lda #$7c
 	ldy cqShow
 	beq cqf_0
 	lda #$78
 cqf_0:
-	sta cqT11+4	; the entry of IRQ 49
+	sta cqTab+57	; the $d011 entry of IRQ 51 (51 + 4 + 2)
 	jmp playSoundIrq
 !segment CODE
 
@@ -491,12 +499,8 @@ cq_name:
 	!byte $50, $43, $51, $44, $41, $54, $41, 0	; PCQDATA
 
 !segment HRTABS
-cqT18:
-	!gen hrtab18
-cqTDD:
-	!gen hrtabdd
-cqT11:
-	!gen hrtab11
+cqTab:
+	!gen hrtab
 !segment CODE
 
 ; the transparent objects (items, barrels, corpses): one column of a piece of a sprite-sheet texture over the buffer the pair loop has just filled (_cq_present calls _drawTransparentObjects between
