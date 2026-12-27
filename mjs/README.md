@@ -246,3 +246,15 @@ Tested off the machine by `tools/pushtest.mjs` (580 recorded cases, `tests/pushc
 | frames outside the sector's polygon | 145 | 0 |
 | a slide's speed along the wall (ratio to the free motion) | 1.000 | 1.000 (worst 0.959) |
 | the player's closest approach | 1.395 units | 1.988 units |
+
+## The objects' collision by hand (HALFRES): `asm/hrmove.asm`
+
+`try_move` (src/p_enemy.c) says where an object would be after a step: the sector it ends up in, or $ff when the step runs into a wall. It is called by `P_TryMove` for a monster's chase step (`P_Move`) and for each fireball every frame (`A_Fly`), so a room of awake monsters runs it several times a frame. The cc65 version called a getter for every vertex, edge, length and neighbour of every edge of the sector, and did its 16-bit sums through the C runtime: 6,000 cycles a call, of which less than a third was the multiplies.
+
+The new one is the same algorithm, test for test, and gives the same answer in every case: `tools/movetest.mjs` plays 192,360 steps (random points of every sector of levels 1-8 and points 0..1.5 units off each edge, the monsters' steps (speed 2..12 times the 8 directions) and free ones up to 2 units, 20% of the cases with half of the doors shut) from the cc65 code (`tests/oldmove.asm`, assembled over a dump of the build's memory as `tools/pushpatch.mjs` does for the player) and from `asm/hrmove.asm` and compares the results. The old code's `fastMultiply16x8` is not exact (it does not carry out of the low byte: up to one more than the product's bits 8..23), and it decides borderline cases, so the new code uses the same routine; an exact product changes 2.6% of these (mostly steps along a wall) and was not taken.
+
+- **No getters.** The sector's vertex, edge and "sector across" arrays are read through three pointers; an edge's end is the next edge's start (carried over).
+- **The cheap test first.** The old order was: the step goes towards the edge (two products), then the new position is within a unit of its line (two more), then the extents. The tests are ANDed, so the height test (`height < len`) goes first and the step test only for the edges within a unit (about 16% of the edges): the two products per edge for the others are saved.
+- **Zero multipliers.** A product by 0 is 0 (checked: the routine returns exactly 0), and 66% of the edges of the levels are axis-aligned (`ex` or `ey` is 0): their other product is skipped. A setup is done where a product is, the stages no longer rely on the multiplier left by the one before.
+- **Measured** (emulator cycles a call, the 192,360 steps, whose points are biased to the edges: more edges are close than for a monster in the middle of a room): 5,998 -> 2,362 (-60.6%); VICE's are about 1.38 times those. The code is 619 bytes (the cc65 version 706 and 24 bytes of static locals).
+- **What a faster test does not change:** the old code has no radius: an object is a point, with a margin of a unit in front of the edges it walks towards; the first open portal that matches ends the walk, a wall seen earlier does not; the extents of a portal are those of the edge, those of a wall a little more. All as before.

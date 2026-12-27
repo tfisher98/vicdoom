@@ -35,12 +35,8 @@ mvEx:
 mvEy:
 	!fill 1, 0
 mvTx:
-	!fill 2, 0	; the object's new position
+	!fill 2, 0	; the object's new position (raw)
 mvTy:
-	!fill 2, 0
-mvPx:
-	!fill 2, 0	; and from the edge's start
-mvPy:
 	!fill 2, 0
 mvH:
 	!fill 2, 0	; height
@@ -122,29 +118,32 @@ mvE1:
 	sec
 	sbc mvV1y
 	sta mvEy
-	lda mvTx	; the new position from the edge's start: the low byte is the position's, the high byte minus the start's (units)
-	sta mvPx
-	lda mvTx+1
-	sec
-	sbc mvV1x
-	sta mvPx+1
-	lda mvTy
-	sta mvPy
+	; height = hi16(px * ey) - hi16(py * ex), px, py: the new position from the edge's start (the low byte is the position's, the high byte minus the start's, in units).
+	; A product with a multiplier of 0 is 0, and most edges are axis-aligned: their other product is skipped.
+	lda mvEx
+	beq mvHz1
+	jsr _fastMultiplySetup16x8
 	lda mvTy+1
 	sec
 	sbc mvV1y
-	sta mvPy+1
-	lda mvEx	; height = hi16(px * ey) - hi16(py * ex)
-	jsr _fastMultiplySetup16x8
-	lda mvPy
-	ldx mvPy+1
+	tax
+	lda mvTy
 	jsr _fastMultiply16x8
 	sta mvH
 	stx mvH+1
+	jmp mvH2
+mvHz1:
+	sta mvH
+	sta mvH+1
+mvH2:
 	lda mvEy
+	beq mvHz2
 	jsr _fastMultiplySetup16x8
-	lda mvPx
-	ldx mvPx+1
+	lda mvTx+1
+	sec
+	sbc mvV1x
+	tax
+	lda mvTx
 	jsr _fastMultiply16x8
 	sec
 	sbc mvH
@@ -152,6 +151,15 @@ mvE1:
 	txa
 	sbc mvH+1
 	sta mvH+1
+	jmp mvH3
+mvHz2:
+	sec
+	sbc mvH
+	sta mvH
+	lda #0
+	sbc mvH+1
+	sta mvH+1
+mvH3:
 	ldy mvI	; the edge's length (units)
 	lda (ptr2),y
 	tax
@@ -162,12 +170,22 @@ mvE1:
 	lda mvH+1
 	sbc #0
 	jpl mvNext
-	lda _try_move_args+2	; the step towards the edge: hi16(dx * ey) - hi16(dy * ex) <= 0 (ey is still the multiplier)
+	; the step towards the edge: hi16(dx * ey) - hi16(dy * ex) <= 0
+	lda mvEy
+	beq mvDz1
+	jsr _fastMultiplySetup16x8
+	lda _try_move_args+2
 	ldx _try_move_args+3
 	jsr _fastMultiply16x8
 	sta mvQ
 	stx mvQ+1
+	jmp mvD2
+mvDz1:
+	sta mvQ
+	sta mvQ+1
+mvD2:
 	lda mvEx
+	beq mvD3
 	jsr _fastMultiplySetup16x8
 	lda _try_move_args
 	ldx _try_move_args+1
@@ -180,19 +198,38 @@ mvE1:
 	sta mvQ
 	lda mvQ+1
 	sbc tmp2
+	jmp mvD4
+mvD3:
+	lda mvQ+1
+mvD4:
 	bmi mvToward
 	ora mvQ
 	jne mvNext
 mvToward:
-	lda mvPx	; distance = hi16(px * ex) + hi16(py * ey) (ex is still the multiplier)
-	ldx mvPx+1
+	lda mvEx	; distance = hi16(px * ex) + hi16(py * ey)
+	beq mvS1z
+	jsr _fastMultiplySetup16x8
+	lda mvTx+1
+	sec
+	sbc mvV1x
+	tax
+	lda mvTx
 	jsr _fastMultiply16x8
 	sta mvQ
 	stx mvQ+1
+	jmp mvS2
+mvS1z:
+	sta mvQ
+	sta mvQ+1
+mvS2:
 	lda mvEy
+	beq mvS3
 	jsr _fastMultiplySetup16x8
-	lda mvPy
-	ldx mvPy+1
+	lda mvTy+1
+	sec
+	sbc mvV1y
+	tax
+	lda mvTy
 	jsr _fastMultiply16x8
 	clc
 	adc mvQ
@@ -200,6 +237,7 @@ mvToward:
 	txa
 	adc mvQ+1
 	sta mvQ+1
+mvS3:
 	lda mvLen	; len2 = len * len
 	jsr _fastMultiplySetup8x8
 	lda mvLen
