@@ -1,6 +1,6 @@
 ; core_system  (translated from core_system.s by ca65tr.mjs)
-; exports: _scan_keyboard _clear_keyboard_buffer _get_key_count _get_key_pressed _load_bank _load_file _waitForRaster _install_nmi_handler updateInput _readInput _getControlKeys _getNumKeys
-; imports: sp sreg KEY_COUNT keys ctrlKeys numkeys KEYD
+; exports: _scan_keyboard _clear_keyboard_buffer _get_key_count _load_bank _load_file _waitForRaster _install_nmi_handler updateInput _readInput _getControlKeys _getNumKeys
+; imports: sp sreg KEY_COUNT keys ctrlKeys numkeys
 
 !segment CODE
 
@@ -10,18 +10,43 @@
 
 !segment LOWCODE2
 
+; "a key was pressed": the text screens only ask whether a key has gone down since the last clear (KEY_COUNT <> 0), never which one. All the columns (and the C128's extra lines) are selected and
+; the rows read; KEY_COUNT = 1 on the change from no key to a key down, so a key held from before does not count until it is let go and pressed again. The direction registers are the ones
+; updateInput sets (columns out on $dc01, rows in on $dc00); the IRQ's updateInput also selects columns, so the scan is not interrupted. Clobbers A, X; Y kept.
 _scan_keyboard:	; .proc _scan_keyboard
-;; direction registers : 1 is read/write
-;; kernal scan routine assumes direction set as follows. our ctrlkey scan routine uses rows/columns switched
-	lda #$ff
-	sta $dc02
+	php
+	sei
 	lda #$00
-	sta $dc03
-
-	jmp SCNKEY	; $ff9f
+	sta $dc02
+	ldx #$ff
+	stx $dc03
+	sta $dc01	; every column
+	lda #$f8
+	sta $d02f	; the extra lines K0-K2 (numeric pad, cursor keys, ...)
+	lda $dc00
+	stx $d02f
+	stx $dc01
+	cmp #$ff
+	beq scan_keyboard_up
+	lda keyHeld
+	bne scan_keyboard_done
+	lda #$01
+	sta KEY_COUNT	; $d0
+	sta keyHeld
+	bne scan_keyboard_done
+scan_keyboard_up:
+	lda #$00
+	sta keyHeld
+scan_keyboard_done:
+	plp
+	rts
+keyHeld:
+	!byte 0
 			; .endproc
 
+; the count to 0, and a key that is down now does not count until it is let go (A, X clobbered)
 _clear_keyboard_buffer:	; .proc _clear_keyboard_buffer
+	jsr _scan_keyboard
 	lda #0
 	sta KEY_COUNT	; $d0
 	rts
@@ -29,11 +54,6 @@ _clear_keyboard_buffer:	; .proc _clear_keyboard_buffer
 
 _get_key_count:	; .proc _get_key_count
 	lda KEY_COUNT	; $d0
-	rts
-			; .endproc
-
-_get_key_pressed:	; .proc _get_key_pressed
-	lda KEYD	; $34a
 	rts
 			; .endproc
 
