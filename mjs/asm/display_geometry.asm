@@ -1825,7 +1825,11 @@ _drawObject_L018C:
 	jmp _drawObject_L018A
 
 _drawObject_ret:
+!ifopt HALFRES=1
+	jmp cqoFlush	; the object's last column may be waiting for its partner
+!else
 	rts
+!endif
 			; .endproc
 
 ; ---------------------------------------------------------------

@@ -11,22 +11,233 @@
 !ifopt CHARQUAD=1
 !segment CQCODE
 
+!ifopt HALFRES=1
+; HALFRES: the walls' textures (all but the sheets that are not walls: hrskip), then the transparent objects' sets (texture numbers 26..): the pieces of the sheets, re-anchored (generators/charhalf.mjs),
+; packed in the same way. A column's 32 pixels are made in cqPIX (top row first), cqx_tail packs and stores them.
 _cq_expand:
 	lda #<CQ_TEXSRC
 	sta cqSRC
 	lda #>CQ_TEXSRC
 	sta cqSRC+1
-!ifopt HALFRES=1
-	lda #0	; HALFRES: texture t, column c go to hrtexpage[t] + hrcol[c] (a page with room in bank 1)
+	lda #0
 	sta cqTEXN
+cqx_tex:
+	ldx cqTEXN
+	lda cqSkip,x
+	bne cqx_skip
+	lda #0
+	sta cqCOLN
+cqx_col:
+; the column's 32 pixels: byte (col>>2)*32 + r, pixel col&3 counted from the high bits
+	lda cqCOLN
+	and #$0c
+	asl
+	asl
+	asl
+	sta cqBASE
+	lda cqCOLN
+	and #3
+	eor #3
+	sta cqSH	; number of 2-bit right shifts
+	lda cqBASE	; the texture is stored bottom row first (the original's drawColumn draws bottom up): read it from the last row
+	clc
+	adc #31
+	tay
+	lda #0
+	sta cqR
+cqx_unp:
+	lda (cqSRC),y
+	ldx cqSH
+	beq cqx_u1
+cqx_u0:
+	lsr
+	lsr
+	dex
+	bne cqx_u0
+cqx_u1:
+	and #3
+	ldx cqR
+	sta cqPIX,x
+	dey
+	inc cqR
+	lda cqR
+	cmp #32
+	bne cqx_unp
+	jsr cqx_tail
+	inc cqCOLN
+	lda cqCOLN
+	cmp #16
+	jne cqx_col
+cqx_skip:
+	clc
+	lda cqSRC
+	adc #128
+	sta cqSRC
+	bcc cqx_s
+	inc cqSRC+1
+cqx_s:
+	inc cqTEXN
+	lda cqTEXN
+	cmp #CQ_NTEX
+	jne cqx_tex
+; the sets: texture 26 + s, column c: the bottom-stored piece 2 s upright from the texture's row 31 up, the top-stored piece 2 s + 1 upside down from row 0 down (a piece's rows from its first row sy up)
+	lda #CQ_NTEX
+	sta cqTEXN
+cqxs_set:
+	lda #0
+	sta cqCOLN
+cqxs_col:
+	ldx #31
+	lda #0
+cqxs_z:
+	sta cqPIX,x
+	dex
+	bpl cqxs_z
+	lda cqTEXN
+	sec
+	sbc #CQ_NTEX
+	asl
+	sta cqBASE	; the piece: 2 s, then 2 s + 1
+cqxs_half:
+	ldx cqBASE
+	lda cqCOLN
+	cmp cqPW,x
+	bcs cqxs_nh	; no such column in the piece
+	and #$0c
+	asl
+	asl
+	asl	; (col >> 2) * 32
+	clc
+	adc cqPSY,x
+	clc
+	adc cqPSL,x
+	sta cqSRC2
+	lda cqPSH,x
+	adc #0
+	sta cqSRC2+1
+	lda cqCOLN
+	and #3
+	eor #3
+	sta cqSH
+	lda cqPHT,x
+	sta cqR	; the rows to go
+	lda cqBASE
+	and #1
+	beq cqxs_b
+	lda #0	; top-stored: upside down, the first row at the top
+	ldx #1
+	bne cqxs_g
+cqxs_b:
+	lda #31	; bottom-stored: upright, the first row at the bottom
+	ldx #$ff
+cqxs_g:
+	sta cqxIDX
+	stx cqxDLT
+	ldy #0
+cqxs_r:
+	lda (cqSRC2),y
+	ldx cqSH
+	beq cqxs_s1
+cqxs_s0:
+	lsr
+	lsr
+	dex
+	bne cqxs_s0
+cqxs_s1:
+	and #3
+	ldx cqxIDX
+	sta cqPIX,x
+	txa
+	clc
+	adc cqxDLT
+	sta cqxIDX
+	iny
+	dec cqR
+	bne cqxs_r
+cqxs_nh:
+	inc cqBASE
+	lda cqBASE
+	and #1
+	bne cqxs_half	; the second half of the set
+	jsr cqx_tail
+	inc cqCOLN
+	lda cqCOLN
+	cmp #16
+	jne cqxs_col
+	inc cqTEXN
+	lda cqTEXN
+	cmp #CQ_NTEX + CQ_NSET
+	jne cqxs_set
+	rts
+
+; the four views of the column in cqPIX, the 51 bytes, into bank 1 (burst) at the page of texture cqTEXN and the column offset of cqCOLN
+cqx_tail:
+	ldx #31
+cqx_d:
+	ldy cqPIX,x
+	lda cqPKTU,y
+	sta cqTUA,x
+	lda cqPKTL,y
+	sta cqTLA,x
+	lda cqPKBU,y
+	sta cqBUA,x
+	lda cqPKBL,y
+	sta cqBLA,x
+	dex
+	bpl cqx_d
+!gen cqexpandloops
+	ldx cqTEXN
+	ldy cqCOLN
+	lda cqColLo,y
+	sta cqDST
+	lda cqTexPage,x
+	clc
+	adc cqColHi,y
+	sta cqDST+1
+	lda $ff00
+	pha
+	lda #CQ_CFG_B1
+	sta $ff00
+	ldy #50
+cqx_cp:
+	lda cqOUT,y
+	sta (cqDST),y
+	dey
+	bpl cqx_cp
+	pla
+	sta $ff00
+	rts
+
+cqSkip:
+!gen hrskip
+cqPSL:
+!gen hrpsl
+cqPSH:
+!gen hrpsh
+cqPSY:
+!gen hrpsy
+cqPHT:
+!gen hrpht
+cqPW:
+!gen hrpw
+cqBlank:
+!gen hrblank
+cqxIDX:
+	!fill 1, 0
+cqxDLT:
+	!fill 1, 0
 !else
+_cq_expand:
+	lda #<CQ_TEXSRC
+	sta cqSRC
+	lda #>CQ_TEXSRC
+	sta cqSRC+1
 	lda #<CQ_COLDST
 	sta cqDST
 	lda #>CQ_COLDST
 	sta cqDST+1
 	lda #CQ_NTEX
 	sta cqTEXN
-!endif
 cqx_tex:
 	lda #0
 	sta cqCOLN
@@ -85,16 +296,6 @@ cqx_d:
 ; into bank 1 (burst), then on to the next column
 
 
-!ifopt HALFRES=1
-	ldx cqTEXN
-	ldy cqCOLN
-	lda cqColLo,y
-	sta cqDST
-	lda cqTexPage,x
-	clc
-	adc cqColHi,y
-	sta cqDST+1
-!endif
 	lda $ff00
 	pha
 	lda #CQ_CFG_B1
@@ -108,8 +309,6 @@ cqx_cp:
 	pla
 	sta $ff00
 
-!ifopt HALFRES=1
-!else
 	clc
 	lda cqDST
 	adc #64	; a column has a 64-byte slot (51 used): a texture is 4 pages, column c at +64 c
@@ -117,14 +316,10 @@ cqx_cp:
 	bcc cqx_nx
 	inc cqDST+1
 cqx_nx:
-!endif
 	inc cqCOLN
 	lda cqCOLN
 	cmp #16
 	jne cqx_col
-!ifopt HALFRES=1
-	jsr cqRawCopy	; the transparent objects are drawn from the raw texture: a copy in bank 1, in the page's last 128 bytes
-!endif
 	clc
 	lda cqSRC
 	adc #128
@@ -132,16 +327,11 @@ cqx_nx:
 	bcc cqx_s
 	inc cqSRC+1
 cqx_s:
-!ifopt HALFRES=1
-	inc cqTEXN
-	lda cqTEXN
-	cmp #CQ_NTEX
-	jne cqx_tex
-!else
 	dec cqTEXN
 	jne cqx_tex
-!endif
 	rts
+
+!endif
 
 cqPKTU:
 !gen cqpktu

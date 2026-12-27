@@ -42,6 +42,7 @@ export const hrDataImage = (xlate) => {
   const img = new Uint8Array(0x2000), rows = hrStrideRows();
   rows.forEach((r, k) => img.set(r, slotAddr(k) - 0xb000));
   img.set(xlate, XLATE - 0xb000);
+  const o = hrObjTables(); img.set(o.mask, MASKT - 0xb000); img.set(o.xltop, XLTOP - 0xb000); img.set(o.xlbot, XLBOT - 0xb000);
   return img;
 };
 export const DATA_ADDR = 0xb000;
@@ -56,7 +57,7 @@ export const hrdrawpair = () => {
     `\tlda ${XLATE},x`, `cqxb${k}:`, `\tora #0`, `\tsta ${pages[R + k]},y`);
   return L;
 };
-export const hrtexpage = () => TEXPAGES.map(a => a >> 8);
+export const hrtexpage = () => OBJPAGES.map(a => a >> 8);
 export const hrcollo = () => COLOFF.map(o => o & 255);
 export const hrcolhi = () => COLOFF.map(o => o >> 8);
 export const hrpagehi = () => pages.map(a => a >> 8);
@@ -93,7 +94,112 @@ export const hrtab = () => { const t = hrIrqTables(), a = new Array(256).fill(0)
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
 export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });
 
-// the raw textures (128 bytes each, for the transparent objects' overlay) in the 7 aligned 128-byte slots of the 4 pages $e800-$f7ff (offsets 128..1023)
-export const RAW = Array.from({ length: NTEX }, (_, t) => pages[34 + Math.floor(t / 7)] + 128 * (1 + (t % 7)));
-export const hrrawlo = () => RAW.map(a => a & 255);
-export const hrrawhi = () => RAW.map(a => a >> 8);
+
+// ---- the transparent objects (items, barrels, corpses, lamps) -- the wall storage format, with partial-height textures --------------------------------------------------------------------------------
+// Every object stands on the floor: its piece of a sprite sheet (sheet t, rows sy .. sy + ht - 1 counted from the bottom of the sheet, width w columns) is drawn from the floor line up at the wall's scale
+// (32 texture rows = 2 h pixel rows), so a piece of at most 16 rows is entirely below the horizon: it only touches the lower page of each row pair. Such pieces are stored RE-ANCHORED, 16 rows at most,
+// in one half of a texture of the wall format (the same 3 x 17 byte columns, the same stride tables):
+//   half 0 (bottom-stored): the piece upright, its bottom row at the texture's row 31 (bottom view: the odd bits of the column bytes, the lower page of a wall's row pair);
+//   half 1 (top-stored):    the piece upside down, its bottom row at the texture's row 0 (top view: the even bits; the lower page shows it upright).
+// A texture holds one piece in each half, so the 16 unique pieces of the 22 transparent object types are 8 textures (the object sets, texture numbers 26..33); type 26 (a full-height sheet) is the wall texture 25.
+// The object sets are made at boot from the sheets (asm/cqexpand.asm). The pages of the sheets 19 20 22 23 24, which are not walls (walls use 0..7, enemies 8..18, type 13 the sheet 21), and 3 of the pages
+// that held the raw copies, are the sets' pages.
+export const NSET = 8;
+const T_TEX = [8, 11, 14, 17, 11, 22, 22, 23, 23, 23, 23, 23, 24, 21, 24, 22, 20, 23, 22, 20, 20, 20, 20, 19, 20, 19, 25];    // enemy.asm texFrameTexture, the original
+const T_SY = [0, 0, 0, 0, 0, 8, 0, 8, 24, 24, 16, 16, 16, 0, 0, 16, 24, 0, 24, 0, 0, 8, 16, 0, 24, 16, 0];                       // texFrameStartY (from the bottom of the sheet)
+const T_HT = [0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 16, 0, 16, 4, 8, 8, 8, 8, 8, 8, 8, 16, 8, 16, 32];                              // texFrameHeight
+const T_W = [0, 0, 0, 0, 0, 16, 16, 16, 8, 8, 8, 8, 16, 0, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];                   // texFrameWidth (8: the left 8 columns of the sheet are used: the startX of the original is not applied)
+export const OBJ_TYPES = Array.from({ length: 27 }, (_, i) => i).filter(i => T_HT[i] > 0 && i !== 13);                              // the transparent ones
+export const OBJ_FULL = 26;
+// the unique pieces, in the order of their first type; piece p is in set p >> 1, half p & 1
+export const PIECES = [], PIECE_OF = {};
+for (const ty of OBJ_TYPES) {
+  if (T_HT[ty] > 16) continue;
+  const key = [T_TEX[ty], T_SY[ty], T_HT[ty], T_W[ty]].join(','); let p = PIECES.findIndex(q => q.key === key);
+  if (p < 0) { p = PIECES.length; PIECES.push({ key, t: T_TEX[ty], sy: T_SY[ty], ht: T_HT[ty], w: T_W[ty] }); }
+  PIECE_OF[ty] = p;
+}
+if (PIECES.length > 2 * NSET) throw new Error(`${PIECES.length} pieces, ${2 * NSET} halves`);
+export const SETPAGES = [pages[19], pages[20], pages[22], pages[23], pages[32], pages[34], pages[35], pages[36]];
+export const NOWALL = [19, 20, 22, 23, 24];                                                                                       // the sheets whose pages are the first sets': not expanded as walls
+export const OBJPAGES = [...TEXPAGES, ...SETPAGES];                                                                                // page of texture t, t = 26 + set for the sets
+export const BLANK = pages[37] + 80;                                                                                                // 51 zero bytes: the missing partner of a lone column
+// per type: the texture (the set texture 26 + s, or 25), the half code (0 bottom-stored, 16 top-stored, as the sy of a sheet piece) and the height; the original values for the other types
+export const objTex = ty => OBJ_FULL === ty ? 25 : PIECE_OF[ty] !== undefined ? 26 + (PIECE_OF[ty] >> 1) : T_TEX[ty];
+export const objHalf = ty => PIECE_OF[ty] !== undefined ? (PIECE_OF[ty] & 1) * 16 : T_SY[ty];
+export const hrtftex = () => Array.from({ length: 27 }, (_, ty) => objTex(ty));
+export const hrtfsy = () => Array.from({ length: 27 }, (_, ty) => objHalf(ty));
+// the pixel column (32 values, top row first) of set s, column c, from the sheets' pixels tex[t][col][row top first]
+export const setPixels = (tex, s, c) => {
+  const px = new Array(32).fill(0);
+  for (let half = 0; half < 2; half++) {
+    const pc = PIECES[2 * s + half]; if (!pc || c >= pc.w) continue;
+    for (let r = 0; r < pc.ht; r++) { const v = tex[pc.t][c][31 - (pc.sy + r)]; px[half === 0 ? 31 - r : r] = v; }
+  }
+  return px;
+};
+
+// the tables of the object drawing, in the table pages with the stride rows and xlate (slots R + 1..R + 3, page aligned): MASKT[code] = 11 for every pixel pair of the code that is not 00 (the pixels that are
+// drawn), XLTOP[v] = (v << 1) & $aa (a column's top bits to the left pixels' positions), XLBOT[v] = v & $aa (its bottom bits: already there)
+export const MASKT = slotAddr(R + 1), XLTOP = slotAddr(R + 2), XLBOT = slotAddr(R + 3);
+export const maskOf = c => { let m = 0; for (const [h, l] of [[7, 5], [6, 4], [3, 1], [2, 0]]) if (((c >> h) | (c >> l)) & 1) m |= (1 << h) | (1 << l); return m; };
+export const hrObjTables = () => ({ mask: Array.from({ length: 256 }, (_, c) => maskOf(c)), xltop: Array.from({ length: 256 }, (_, v) => (v << 1) & 0xaa), xlbot: Array.from({ length: 256 }, (_, v) => v & 0xaa) });
+
+// the unrolled pair rows, R of them, label cqo<v><k> at the start of row k and cqo<v><R> at the end. The pair of columns (cqTCA), (cqTCB) with the height cqH1, the char column cqCOL; the cell: eor / and mask / eor
+// merges the pixels of the code that are not 00 over the old ones. v = b: lower page from the bottom view (47 cycles), t: lower page from the top view (45), f: both pages (84)
+const rowPage = k => pages[R + k], rowTop = k => pages[R - 1 - k];
+const mergeAt = (pg) => [`\teor ${pg},y`, `\tand ${MASKT},x`, `\teor ${pg},y`, `\tsta ${pg},y`];
+export const hrobjbot = () => {
+  const L = [];
+  for (let k = 0; k < R; k++) L.push(`cqob${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCA),y`, `\tlda (cqTCB),y`, `\tlsr`, `\tand #$55`, `\tora ${XLBOT},x`, `\ttax`, `\tldy cqCOL`, ...mergeAt(rowPage(k)));
+  L.push(`cqob${R}:`, `\trts`);
+  return L;
+};
+export const hrobjtop = () => {
+  const L = [];
+  for (let k = 0; k < R; k++) L.push(`cqot${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCA),y`, `\tlda (cqTCB),y`, `\tand #$55`, `\tora ${XLTOP},x`, `\ttax`, `\tldy cqCOL`, ...mergeAt(rowPage(k)));
+  L.push(`cqot${R}:`, `\trts`);
+  return L;
+};
+export const hrobjfull = () => {
+  const L = [];
+  for (let k = 0; k < R; k++) L.push(`cqof${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqfb${k}+1`, `\tasl`, `\tsax cqft${k}+1`, `\tlda (cqTCB),y`, `\tsta cqfx${k}+1`,
+    `\tand #$55`, `cqft${k}:`, `\tora #0`, `\ttax`, `\tldy cqCOL`, ...mergeAt(rowTop(k)), `cqfx${k}:`, `\tlda ${XLATE}`, `cqfb${k}:`, `\tora #0`, `\ttax`, ...mergeAt(rowPage(k)));
+  L.push(`cqof${R}:`, `\trts`);
+  return L;
+};
+// The routines are assembled here (tools/asm.mjs) into the 3 free pages of bank 1 ( .. : the first 80 bytes of a page are the band's screen, the vectors are at $fffa): the disk file PCQOBJ, loaded into
+// bank 1 at boot, holds them. Page $f400: the blank column (51 zero bytes) and the bottom view routine; page $f800: the top view routine and the first 6 rows of the full one, which goes on in page $fc00 (a jmp) up to row 16, and from $ff05 (rows 17-19) (the MMU registers are at $ff00-$ff04: a jmp over them).
+// The draw runs with CR = $7e, and the code is only ever executed from there.
+import { assemble } from '../tools/asm.mjs';
+export const OBJ_ADDR = 0xf450;
+let objImg = null;
+export const hrObjImage = () => {
+  if (objImg) return objImg;
+  const full = hrobjfull(), rowLen = full.indexOf('cqof1:');
+  const split = full.indexOf('cqof6:'), split2 = full.indexOf('cqof17:');
+  const lines = ['cqH1 = $f9', 'cqCOL = $fb', 'cqTCA = $fc', 'cqTCB = $fe',
+    '* = ' + OBJ_ADDR, '	!fill 51, 0', ...hrobjbot(), ...full.slice(split2),      // page $f400: the blank column, the bottom view routine and the last 3 rows of the full one
+    '* = ' + (pages[38] + 80), ...hrobjtop(), ...full.slice(0, split), '	jmp cqof6',
+    '* = ' + (pages[39] + 80), ...full.slice(split, split2), '	jmp cqof17'];       // the file must not reach $ff00-$ff04: they are the MMU's registers, in every bank
+  const r = assemble(lines);
+  const img = new Uint8Array(r.hi - OBJ_ADDR); for (let i = 0; i < img.length; i++) img[i] = r.mem[OBJ_ADDR + i];
+  objImg = { img, labels: r.labels, rowLen }; return objImg;
+};
+if (BLANK !== OBJ_ADDR) throw new Error('the blank column is at ' + BLANK.toString(16));
+const entryTab = (v, hi) => { const { labels } = hrObjImage(); return Array.from({ length: R + 1 }, (_, k) => { const n = labels.get('cqo' + v + k); const a = typeof n === 'object' ? n.v : n; return hi ? a >> 8 : a & 255; }); };
+export const hrobjebl = () => entryTab('b', 0), hrobjebh = () => entryTab('b', 1), hrobjetl = () => entryTab('t', 0), hrobjeth = () => entryTab('t', 1), hrobjefl = () => entryTab('f', 0), hrobjefh = () => entryTab('f', 1);
+
+// the boot expander's tables (asm/cqexpand.asm): the sheets that are not walls, and per piece (index p = 2 set + half): the sheet's address in bank 0 (CQ_TEXSRC + 128 t), the first row, the rows, the columns
+const SRC0 = 0xa000;
+export const hrskip = () => Array.from({ length: NTEX }, (_, t) => NOWALL.includes(t) ? 1 : 0);
+export const hrpsl = () => Array.from({ length: 2 * NSET }, (_, p) => PIECES[p] ? (SRC0 + 128 * PIECES[p].t) & 255 : 0);
+export const hrpsh = () => Array.from({ length: 2 * NSET }, (_, p) => PIECES[p] ? (SRC0 + 128 * PIECES[p].t) >> 8 : 0);
+export const hrpsy = () => Array.from({ length: 2 * NSET }, (_, p) => PIECES[p]?.sy ?? 0);
+export const hrpht = () => Array.from({ length: 2 * NSET }, (_, p) => PIECES[p]?.ht ?? 0);
+export const hrpw = () => Array.from({ length: 2 * NSET }, (_, p) => PIECES[p]?.w ?? 0);
+export const hrblank = () => [BLANK & 255, BLANK >> 8];
+// the entry tables for the dispatcher: [v * (R + 1) + k], v = 0 bottom view, 1 top view, 2 full
+export const hrobjel = () => [...hrobjebl(), ...hrobjetl(), ...hrobjefl()];
+export const hrobjeh = () => [...hrobjebh(), ...hrobjeth(), ...hrobjefh()];
+export const objHt = ty => T_HT[ty], objW = ty => T_W[ty];

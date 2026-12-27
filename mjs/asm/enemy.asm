@@ -362,10 +362,15 @@ _setMobjTimeout:
 
 
 texFrameTexture:
+!ifopt HALFRES=1
+; the object sets (generators/charhalf.mjs): the transparent types draw from the textures 26.. of the wall format
+!gen hrtftex
+!else
 	!byte 8, 11, 14, 17, 11, 22, 22, 23
 	!byte 23, 23, 23, 23, 24, 21, 24, 22
 	!byte 20, 23, 22, 20, 20, 20, 20, 19
 	!byte 20, 19, 25
+!endif
 
 texFrameWidthScale:
 	!byte 5, 5, 3, 3, 5, 5, 5, 5
@@ -375,10 +380,15 @@ texFrameWidthScale:
 
 ; from the bottom of the texture
 texFrameStartY:
+!ifopt HALFRES=1
+; HALFRES: 0 = the piece is stored in the bottom half of its texture, 16 = in the top half
+!gen hrtfsy
+!else
 	!byte 0, 0, 0, 0, 0, 8, 0, 8
 	!byte 24, 24, 16, 16, 16, 0, 0, 16
 	!byte 24, 0, 24, 0, 0, 8, 16, 0
 	!byte 24, 16, 0
+!endif
 
 texFrameHeight:
 	!byte 0, 0, 0, 0, 0, 8, 8, 8

@@ -8,6 +8,8 @@
 !ifopt HALFRES=1
 
 CQ_NTEX = 26
+CQ_NSET = 8
+CQ_R = BV_ROWS / 2	; the char rows above (and below) the horizon
 NB_PAGES = BV_ROWS
 TN_HR = 224
 CQ_CFG_B1 = $7e
@@ -29,14 +31,13 @@ cqTCA = $fc	; 2 bytes
 cqTCB = $fe	; 2 bytes
 cqSRC = $f9	; the expander: 2 bytes
 cqDST = $fb	; 2 bytes
+cqSRC2 = $fb	; the expander: 2 bytes (the pieces' source)
 cqCOLN = $fd
 cqTEXN = $fe
 cqR = $ff
 cqBASE = $f7
 cqSH = $ee
 cqRP = $f9	; the overlay pass
-cqXP = $fb
-cqTY = $fd
 
 !segment CQCODE
 cqH:
@@ -244,30 +245,6 @@ cqNib:
 cqCsHi:
 	!byte $50, $90, $d0
 
-; the expander's raw texture copy (boot, CR = normal): 128 bytes from (cqSRC) in bank 0 to texture cqTEXN's slot in bank 1 (cqRaw)
-cqRawCopy:
-	ldx cqTEXN
-	lda cqRawHi,x
-	sta cqDST+1
-	lda cqRawLo,x
-	sta cqDST
-	ldy #0
-cqrc_l:
-	lda (cqSRC),y
-	sta cqPIX
-	lda $ff00
-	pha
-	lda #CQ_CFG_B1
-	sta $ff00
-	lda cqPIX
-	sta (cqDST),y
-	pla
-	sta $ff00
-	iny
-	cpy #128
-	bne cqrc_l
-	rts
-
 ; drawColumn, recorded: A = h (a byte), dc_curX (-40..39), dc_texIndex, dc_texI. The column's wall is drawn by _cq_present.
 !segment CODE
 _drawColumn:
@@ -421,10 +398,15 @@ _cq_boot:
 	lda #<cq_name
 	ldx #>cq_name
 	jsr _load_data_file
+	lda #<cq_name2
+	ldx #>cq_name2
+	jsr _load_data_file
 	lda #0
 	jsr _load_bank
 	jsr cqInit
 	jmp _cq_expand
+cq_name2:
+	!byte $50, $43, $51, $4f, $42, $4a, 0	; PCQOBJ
 cq_name:
 	!byte $50, $43, $51, $44, $41, $54, $41, 0	; PCQDATA
 
@@ -633,235 +615,274 @@ _cq_leave:
 
 !segment CODE
 
-; the transparent objects (items, barrels, corpses): one column of a piece of a sprite-sheet texture over the buffer the pair loop has just filled (_cq_present calls _drawTransparentObjects between
-; the pass and the buffer swap). A = h (a byte), dct_curX, dct_texIndex, dct_texI, dct_texYStart, dct_texYEnd (the rows of the piece), dct_curY. The original drawColumnTransparent on the quadrant
-; pages: rows are walked from the floor line up; the texture row starts at half a step (+ the rows cut off by the window when h > HR_HH) and goes on by the step (curY / 16: the rows are half
-; as tall as the original's) until it leaves the piece; colour 0 is transparent, the other values are merged into the char codes of the pages. The work is done with CR = $7e (CQCODE2, shared RAM):
-; the pages and the raw texture (a copy in the page's last 128 bytes) are in bank 1.
+!segment CQCODE2
+
+; the transparent objects (items, barrels, corpses, lamps): one column of an object over the buffer the pair loop has just filled (_cq_present calls _drawTransparentObjects between the pass and the
+; buffer swap). A = h (a byte, the same for all the columns of an object), dct_curX, dct_texIndex (the texture of the wall format: a set 26.., or 25 for the full-height one), dct_texYStart (the half: 0
+; bottom-stored, 16 top-stored), dct_texYEnd (the rows of the piece), dct_texI. The wall's column format and stride tables: the object is a column of the wall's height, of which only the lower page of each
+; char row is drawn (ht <= 16: it stands on the floor) or both (ht 32), over what is there where the object has colours other than 0 (generators/charhalf.mjs, the routines in bank 1: PCQOBJ).
+; Two columns make a char: the even one waits for its partner (the next column of the same object), a lone one is drawn with a blank partner; cqoFlush (_drawObject_ret) draws the one that is waiting.
 _drawColumnTransparent:
-	cmp #$00
-	beq cqo_none
-	sta cqoHH
-	lda dct_curY+1
-	lsr
-	sta cqoStep+1
-	lda dct_curY
-	ror
-	sta cqoStep
-	ldx #3
-cqo_sh4:
-	lsr cqoStep+1
-	ror cqoStep
-	dex
-	bne cqo_sh4
-	lda dct_texIndex
-	sta cqoTex
-	lda dct_texYStart
-	sta cqoSY
-	clc
-	adc dct_texYEnd
-	sta cqoLim
-	lda dct_texI
-	and #$0f
-	sta cqoTI
+	cmp #0
+	beq cqo_rts
+	sta cqoH
 	lda dct_curX
 	clc
 	adc #BV_HW
 	sta cqoX
-	jmp cqOvl
-cqo_none:
+	lda dct_texI
+	and #$0f
+	tay
+	ldx dct_texIndex
+	lda cqColLo,y
+	sta cqoL
+	lda cqTexPage,x
+	clc
+	adc cqColHi,y
+	sta cqoPg
+	lda dct_texYEnd
+	sta cqoHt
+	ldx #2	; the routine: 0 bottom view, 1 top view, 2 both pages
+	cmp #32
+	bcs cqo_v
+	ldx #0
+	lda dct_texYStart
+	cmp #16
+	bcc cqo_v
+	inx
+cqo_v:
+	stx cqoV
+	lda cqoX
+	lsr
+	bcs cqo_odd
+; an even column: what waits is drawn alone, this one waits
+	jsr cqoFlush
+	lda cqoX
+	sta cqpX
+	lda cqoL
+	sta cqpL
+	lda cqoPg
+	sta cqpPg
+	lda cqoH
+	sta cqpH
+	lda cqoHt
+	sta cqpHt
+	lda cqoV
+	sta cqpV
+cqo_rts:
+	rts
+; an odd column: the pair with the one that waits (the same object: the column before, the same height and routine), or alone
+cqo_odd:
+	lda cqpX
+	bmi cqo_alone
+	clc
+	adc #1
+	cmp cqoX
+	bne cqo_alone
+	lda cqpH
+	cmp cqoH
+	bne cqo_alone
+	lda cqpHt
+	cmp cqoHt
+	bne cqo_alone
+	lda cqpV
+	cmp cqoV
+	bne cqo_alone
+	lda cqpL
+	sta cqTCA
+	lda cqpPg
+	sta cqTCA+1
+	lda cqoL
+	sta cqTCB
+	lda cqoPg
+	sta cqTCB+1
+	lda #$ff
+	sta cqpX
+	jmp cqoDraw
+cqo_alone:
+	jsr cqoFlush
+	lda cqBlank
+	sta cqTCA
+	lda cqBlank+1
+	sta cqTCA+1
+	lda cqoL
+	sta cqTCB
+	lda cqoPg
+	sta cqTCB+1
+	jmp cqoDraw
+
+; the column that waits, alone (its partner is blank); nothing waits afterwards. Called at the end of an object, and by the columns
+cqoFlush:
+	lda cqpX
+	bmi cqf_rts
+	lda cqpL
+	sta cqTCA
+	lda cqpPg
+	sta cqTCA+1
+	lda cqBlank
+	sta cqTCB
+	lda cqBlank+1
+	sta cqTCB+1
+	lda cqoH
+	pha
+	lda cqoHt
+	pha
+	lda cqoV
+	pha
+	lda cqoX
+	pha
+	lda cqpH
+	sta cqoH
+	lda cqpHt
+	sta cqoHt
+	lda cqpV
+	sta cqoV
+	lda cqpX
+	sta cqoX
+	lda #$ff
+	sta cqpX
+	jsr cqoDraw
+	pla
+	sta cqoX
+	pla
+	sta cqoV
+	pla
+	sta cqoHt
+	pla
+	sta cqoH
+cqf_rts:
 	rts
 
-!segment CQCODE2
-cqOvl:
+; draw the pair (cqTCA), (cqTCB) of the char column cqoX >> 1 with the routine cqoV, height cqoH, piece rows cqoHt: the rows k0 .. k1 only. k1 = the last row with a wall's pixels (2 k < h); k0 = the first
+; row the piece reaches (it stands on the floor: its top is h (16 - ht) / 16 pixel rows below the horizon, k = half of that, less 1: a char row holds two pixels of different texture rows). The routine is
+; entered at the row k0 and stops at an rts put over the first byte of the row k1 + 1 (restored afterwards: every row starts with ldx zp, $a6)
+cqoDraw:
+	lda cqoH
+	sta cqH1
+	lda cqoX
+	lsr
+	clc
+	adc cqBack
+	sta cqCOL
+	lda cqoH
+	sec
+	sbc #1
+	lsr
+	cmp #CQ_R
+	bcc cqod_a
+	lda #CQ_R-1
+cqod_a:
+	sta cqoK1
+	ldx #0
+	lda cqoHt
+	cmp #16
+	bcs cqod_b
+	lda cqoH
+	lsr
+	lsr
+	sta cqoT	; h / 4
+	lda cqoHt
+	cmp #8
+	bcs cqod_c
+	lda cqoH	; 4 rows: h * 12 / 32 = h / 4 + h / 8
+	lsr
+	lsr
+	lsr
+	clc
+	adc cqoT
+	sta cqoT
+cqod_c:
+	ldx cqoT
+	beq cqod_b
+	dex
+cqod_b:
+	cpx cqoK1
+	beq cqod_go
+	bcc cqod_go
+	rts	; the piece is below the last row
+cqod_go:
+	stx cqoK0
+	ldy cqoV
+	lda cqVoff,y
+	sta cqoT
+	clc
+	adc cqoK0
+	tay
+	lda cqObjEL,y
+	sta cqoJmp+1
+	lda cqObjEH,y
+	sta cqoJmp+2
+	lda #<cqoDummy
+	ldx #>cqoDummy
+	ldy cqoK1
+	cpy #CQ_R-1
+	beq cqod_p	; the last row ends with an rts
+	lda cqoT
+	clc
+	adc cqoK1
+	tay
+	lda cqObjEL+1,y
+	ldx cqObjEH+1,y
+cqod_p:
+	sta cqoPat+1
+	sta cqoRes+1
+	stx cqoPat+2
+	stx cqoRes+2
 	lda $ff00
 	pha
 	lda #CQ_CFG_B1
 	sta $ff00
-	jsr cqOvlRun
+	lda #$60
+cqoPat:
+	sta cqoDummy
+	jsr cqoJmp
+	lda #$a6
+cqoRes:
+	sta cqoDummy
 	pla
 	sta $ff00
 	rts
-
-cqOvlRun:
-	lda cqoStep+1
-	lsr
-	sta cqTY+1
-	lda cqoStep
-	ror
-	sta cqTY
-	lda cqoHH
-	cmp #HR_HH+1
-	bcc cqor_noover
-	sec
-	sbc #HR_HH	; the rows cut off by the window: TY += rows * step (a sum past 16 bits draws nothing)
-	sta cqoM
-	lda cqoStep
-	sta cqoS
-	lda cqoStep+1
-	sta cqoS+1
-cqm_l:
-	lsr cqoM
-	bcc cqm_n
-	clc
-	lda cqTY
-	adc cqoS
-	sta cqTY
-	lda cqTY+1
-	adc cqoS+1
-	sta cqTY+1
-	jcs cqor_ret
-cqm_n:
-	lda cqoM
-	beq cqm_done
-	asl cqoS
-	rol cqoS+1
-	jcs cqor_ret
-	jmp cqm_l
-cqm_done:
-	lda #HR_HH
-	sta cqoHH
-cqor_noover:
-	lda cqoHH
-	asl
-	sta cqoRows
-	clc
-	lda cqoHH
-	adc #HR_HH-1
-	sta cqoY	; the bottom pixel row of the column: HR_HH + hh - 1
-	ldx cqoTex	; the raw texture: its slot + 32 (texI >> 2)
-	lda cqoTI
-	and #$0c
-	asl
-	asl
-	asl
-	clc
-	adc cqRawLo,x
-	sta cqXP
-	lda cqRawHi,x
-	adc #0
-	sta cqXP+1
-	lda cqoTI	; which 2 bits of the byte: the mask, and how many pairs to shift down
-	and #$03
-	tay
-	lda cqTm,y
-	sta cqoTm
-	tya
-	eor #$03
-	sta cqoSh
-	lda cqoX
-	lsr
-	clc
-	adc cqBack	; the char column in the page: + 0 or 40, the buffer
-	sta cqoCh
-	lda cqoX
-	and #$01
-	sta cqoXq
-cqor_row:
-	lda cqTY+1
-	clc
-	adc cqoSY
-	jcs cqor_ret
-	cmp cqoLim
-	jcs cqor_ret
-	tay
-	lda (cqXP),y
-	and cqoTm
-	beq cqor_skip	; colour 0: transparent
-	ldx cqoSh
-	beq cqor_nosh
-cqor_sh:
-	lsr
-	lsr
-	dex
-	bne cqor_sh
-cqor_nosh:
-	sta cqoV
-	lda cqoY
-	and #$01
-	asl
-	ora cqoXq
-	sta cqoQ	; the quadrant: column & 1 | (row & 1) << 1
-	asl
-	asl
-	ora cqoV
-	tax
-	lda cqSpread,x
-	sta cqoBits
-	lda cqoY
-	lsr
-	tax
-	lda cqPageHi,x
-	sta cqRP+1
-	lda #0
-	sta cqRP
-	ldy cqoCh
-	ldx cqoQ
-	lda (cqRP),y
-	and cqNotMask,x
-	ora cqoBits
-	sta (cqRP),y
-cqor_skip:
-	clc
-	lda cqTY
-	adc cqoStep
-	sta cqTY
-	lda cqTY+1
-	adc cqoStep+1
-	sta cqTY+1
-	jcs cqor_ret
-	dec cqoY
-	dec cqoRows
-	jne cqor_row
-cqor_ret:
-	rts
-
-cqTm:
-	!byte $c0, $30, $0c, $03
-cqRawLo:
-	!gen hrrawlo
-cqRawHi:
-	!gen hrrawhi
-cqSpread:
-	!gen cqspread
-cqNotMask:
-	!gen cqnotmask
-cqoHH:
+cqoJmp:
+	jmp cqoDummy
+cqVoff:
+	!byte 0, CQ_R+1, 2*(CQ_R+1)
+cqObjEL:
+!gen hrobjel
+cqObjEH:
+!gen hrobjeh
+cqpX:
+	!byte $ff	; the even column that waits: its screen column (a negative number: none), its column's address, height, piece rows, routine
+cqpL:
 	!fill 1, 0
-cqoStep:
-	!fill 2, 0
-cqoRows:
+cqpPg:
 	!fill 1, 0
-cqoY:
+cqpH:
 	!fill 1, 0
-cqoTm:
+cqpHt:
 	!fill 1, 0
-cqoSh:
+cqpV:
+	!fill 1, 0
+cqoH:
 	!fill 1, 0
 cqoX:
 	!fill 1, 0
-cqoCh:
+cqoL:
 	!fill 1, 0
-cqoXq:
+cqoPg:
 	!fill 1, 0
-cqoSY:
-	!fill 1, 0
-cqoLim:
+cqoHt:
 	!fill 1, 0
 cqoV:
 	!fill 1, 0
-cqoQ:
+cqoK0:
 	!fill 1, 0
-cqoBits:
+cqoK1:
 	!fill 1, 0
-cqoTex:
+cqoT:
 	!fill 1, 0
-cqoTI:
+cqoDummy:
 	!fill 1, 0
-cqoM:
-	!fill 1, 0
-cqoS:
-	!fill 2, 0
+!segment CODE
 !segment CODE
 
 !endif

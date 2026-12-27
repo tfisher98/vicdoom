@@ -38,7 +38,7 @@ if (mode === 'frames' && HR) {
         cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) cr = w; else if (q >= 0x4000 && (cr & 0x40)) b1[q] = w; else mm[q] = w; };
         mm[S.cqBack] = v.base; for (let j = 0; j < NB; j++) b1.set(v.codes0[j], BAND_PAGE[j] + v.base);
         mm[S.dct_curX] = (c.x - 40) & 255; mm[S.dct_texIndex] = c.tex; mm[S.dct_texI] = c.ti; mm[S.dct_texYStart] = c.sy; mm[S.dct_texYEnd] = c.ht; mm[S.dct_curY] = c.curY & 255; mm[S.dct_curY + 1] = c.curY >> 8;
-        cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._drawColumnTransparent; cpu.a = c.h; cpu.run([0x0300], 5e7);
+        cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._drawColumnTransparent; cpu.a = c.h; cpu.run([0x0300], 5e7); cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S.cqoFlush; cpu.run([0x0300], 5e7);
         const cd = v.codes0.map(r => Uint8Array.from(r)); overlayColumnHR(cd, c); let n = 0; for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (b1[BAND_PAGE[j] + v.base + i] !== cd[j][i]) n++;
         if (n) console.log('  call', k, JSON.stringify(c), n, 'cells differ');
       });
@@ -55,17 +55,29 @@ if (mode === 'frames' && HR) {
     let cr = 0x0e; const cpu = new CPU(m0);
     cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : a >= 0x4000 && (cr & 0x40) ? m1[a] : m0[a]; };
     cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a >= 0x4000 && (cr & 0x40)) m1[a] = v; else m0[a] = v; };
-    const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; cpu.run([0x0300], 5e7); };
+    const trace = []; const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; trace.length = 0; try { cpu.run([0x0300], 5e7, c => { trace.push(c.pc); if (trace.length > 60) trace.shift(); }); } catch (e) { console.log('call failed:', e.message, 'trace', trace.map(p => p.toString(16)).join(' '), 'start', pc.toString(16), 'A', aa); throw e; } };
     m0[S.cqBack] = 0;     // the code draws into columns 0..39
     const codes = Array.from({ length: NB }, (_, j) => Array.from(m1.subarray(BAND_PAGE[j], BAND_PAGE[j] + 40)));
     let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
-    for (let k = 0; k < 80; k++) {
-      const ht = [4, 8, 16, 32][rnd(4)], sy = ht === 32 ? 0 : rnd(Math.floor((32 - ht) / 8) + 1) * 8, h = 1 + rnd(255), a = { x: rnd(80), h, tex: rnd(26), ti: rnd(16), sy, ht, curY: Math.min(65535, Math.floor(65536 / h)) };
-      m0[S.dct_curX] = (a.x - 40) & 255; m0[S.dct_texIndex] = a.tex; m0[S.dct_texI] = a.ti; m0[S.dct_texYStart] = sy; m0[S.dct_texYEnd] = ht; m0[S.dct_curY] = a.curY & 255; m0[S.dct_curY + 1] = a.curY >> 8;
-      call(S._drawColumnTransparent, h); overlayColumnHR(codes, a);
+    const { OBJ_TYPES, objTex, objHalf, objHt, objW, OBJPAGES, COLOFF: CO, BLANK } = await import('./generators/charhalf.mjs'); const { objColumn, initModel } = await import('./tools/hrcheck.mjs'); await initModel(img);
+    // the object sets (textures 26..33) and the blank column as the boot made them
+    let setBad = 0; for (let s = 0; s < 8; s++) for (let c = 0; c < 16; c++) { const want = objColumn(26 + s, c), at = OBJPAGES[26 + s] + CO[c]; for (let i = 0; i < 51; i++) if (m1[at + i] !== want[i]) setBad++; }
+    for (let i = 0; i < 51; i++) if (m1[BLANK + i] !== 0) setBad++;
+    console.log(`object sets: ${setBad} bytes differ from the model`); if (setBad) fails.push(`the object sets: ${setBad} bytes differ from the model`);
+    // 120 objects: a type (the pieces' halves, heights and the full one), a height 1..255, 1 to 9 consecutive columns (now and then one left out: a lone column), each column a call, the flush at the end of the object
+    for (let k = 0; k < 120; k++) {
+      const ty = OBJ_TYPES[rnd(OBJ_TYPES.length)], h = 1 + rnd(255), tex = objTex(ty), sy = objHalf(ty), ht = objHt(ty), w = objW(ty) || 16;
+      let x = rnd(80); const n = 1 + rnd(9);
+      for (let j = 0; j < n && x < 80; j++, x++) {
+        if (j > 0 && rnd(6) === 0) continue;
+        const a = { x, h, tex, ti: rnd(w), sy, ht };
+        m0[S.dct_curX] = (a.x - 40) & 255; m0[S.dct_texIndex] = a.tex; m0[S.dct_texI] = a.ti; m0[S.dct_texYStart] = sy; m0[S.dct_texYEnd] = ht;
+        call(S._drawColumnTransparent, h); overlayColumnHR(codes, a);
+      }
+      call(S.cqoFlush);
     }
     let bad = 0; for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (m1[BAND_PAGE[j] + i] !== codes[j][i]) bad++;
-    console.log(`drawColumnTransparent: 80 random columns, ${bad} cells differ from the model`);
+    console.log(`drawColumnTransparent: 120 random objects, ${bad} cells differ from the model`);
     if (bad) fails.push(`drawColumnTransparent: ${bad} cells differ from the model`);
   }
 } else if (mode === 'frames') {

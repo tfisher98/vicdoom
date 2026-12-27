@@ -3,8 +3,9 @@
 // equal the bytes of the band pages: band j's page, column i + the buffer's 0 or 40. The buffer is the one drawn last (cqBack has been toggled since).
 import { BAND_PAGE, TEXPAGES, COLOFF, hrStrideRows, R, NB } from '../generators/charhalf.mjs';
 let Q = null; const STR = hrStrideRows();
+export const initModel = async img => { if (!Q) { process.argv = [process.argv[0], process.argv[1], `${img}/textures`]; process.env.CQ_LIB = '1'; Q = await import('./charquad.mjs'); } };
 export const verifyHR = async (m0, m1, S, img, overlays = []) => {
-  if (!Q) { process.argv = [process.argv[0], process.argv[1], `${img}/textures`]; process.env.CQ_LIB = '1'; Q = await import('./charquad.mjs'); }
+  await initModel(img);
   const byAddr = new Map(); TEXPAGES.forEach((p, t) => COLOFF.forEach((o, c) => byAddr.set(p + o, Q.colData[t]?.[c])));
   const base = m0[S.cqBack] ^ 40;
   const codes = Array.from({ length: NB }, () => new Uint8Array(40));
@@ -22,18 +23,23 @@ export const verifyHR = async (m0, m1, S, img, overlays = []) => {
   for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (m1[BAND_PAGE[j] - 0x4000 + base + i] !== codes[j][i]) { bad++; bands.add(j); pairs.add(i); if (diffs.length < 8) diffs.push(`band ${j} col ${i}: got ${m1[BAND_PAGE[j] - 0x4000 + base + i]} want ${codes[j][i]}`); }
   return { base, bad, diffs, codes0, bands: [...bands], pairs: [...pairs], unk, heights: Array.from({ length: 80 }, (_, c) => H(c)) };
 };
-// one column of a transparent object over the char codes (the model of asm/charhalf.asm _drawColumnTransparent): pixel by pixel from the original textures (bottom row first), colour 0 transparent.
-// a = { x: screen column 0..79, h, tex, ti: texture column 0..15, sy: first texture row, ht: rows of the piece, curY }; codes[band][char column]
-const QPOS = [[7, 5], [6, 4], [3, 1], [2, 0]], HH = 40;
+// one column of a transparent object over the char codes (the model of asm/charhalf.asm _drawColumnTransparent): the object's column of the wall format (a set 26.. or a wall texture: 51 bytes), the wall's
+// stride row of the height h for each char row k; ht 32: both pages of the row pair as a wall's, ht <= 16 stands on the floor: the lower page only, from the bottom view (sy 0) or the top view (sy 16). The
+// code's pixels that are not 00 replace those of the char; the other column of the pair contributes nothing. a = { x: screen column 0..79, h, tex, ti: column 0..15, sy: the half (0 / 16), ht }; codes[band][char column]
+import { cqColumn } from '../generators/charquad.mjs';
+import { setPixels, maskOf, NSET } from '../generators/charhalf.mjs';
+const objCache = new Map();
+export const objColumn = (tex, c) => {
+  const key = tex * 16 + c; if (objCache.has(key)) return objCache.get(key);
+  const col = tex >= 26 ? cqColumn(setPixels(Q.tex, tex - 26, c)) : Q.colData[tex][c]; objCache.set(key, col); return col;
+};
 export const overlayColumnHR = (codes, a) => {
-  const { x, h, tex, ti, sy, ht } = a, step = a.curY >> 4;
-  if (!h) return;
-  const hh = Math.min(h, HH); let ty = (step >> 1) + (h > HH ? (h - HH) * step : 0);
-  for (let i = 0, y = HH + hh - 1; i < 2 * hh; i++, y--) {
-    if (ty > 65535) break;
-    const t = sy + (ty >> 8); if (t >= sy + ht) break;
-    const v = Q.tex[tex]?.[ti & 15]?.[31 - t];
-    if (v) { const q = (x & 1) | ((y & 1) << 1), [H, L] = QPOS[q], cell = codes[y >> 1][x >> 1]; codes[y >> 1][x >> 1] = (cell & ~((1 << H) | (1 << L))) | ((v >> 1) << H) | ((v & 1) << L); }
-    ty += step;
+  const { x, h, tex, ti, sy, ht } = a; if (!h) return;
+  const col = objColumn(tex, ti & 15), i = x >> 1, side = x & 1, put = (band, code) => { const m = maskOf(code), cell = codes[band][i]; codes[band][i] = (cell & ~m) | (code & m); };
+  for (let k = 0; k < R; k++) {
+    const v = col[STR[k][h]], aa = side ? 0 : v, bb = side ? v : 0;
+    if (ht >= 32) { put(R - 1 - k, (bb & 0x55) | ((aa << 1) & 0xaa)); put(R + k, ((bb >> 1) & 0x55) | (aa & 0xaa)); }
+    else if (sy >= 16) put(R + k, (bb & 0x55) | ((aa << 1) & 0xaa));
+    else put(R + k, ((bb >> 1) & 0x55) | (aa & 0xaa));
   }
 };
