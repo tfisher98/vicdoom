@@ -8,10 +8,11 @@ const syms = JSON.parse(readFileSync(resolve(img, 'syms.json'), 'utf8'));
 const sc = { ...SCENARIOS.level1, name: 'hrmsg', hits: 521, checkpoints: [] };
 process.env.VICE_EXTRA = `-exitscreenshotvicii ${resolve(out).split(String.fromCharCode(92)).join('/')}`;
 const STUB = 0x2720, ASC = s => [...s].map(c => c.charCodeAt(0)).concat(0);
-const str = [ASC('YOU NEED A'), ASC('TO OPEN THIS DOOR!'), ASC('ABSOLUTE 24')], strAt = [];
+const str = [ASC('TO OPEN THIS DOOR!'), ASC('GREEN'), ASC('ABSOLUTE 24')], strAt = [];
 let p = STUB + 0x50; for (const s of str) { strAt.push(p); p += s.length; }
 const call = (x, y, k) => [0xa9, x, 0x20, syms.pusha & 255, syms.pusha >> 8, 0xa9, y, 0x20, syms.pusha & 255, syms.pusha >> 8, 0xa9, strAt[k] & 255, 0xa2, strAt[k] >> 8, 0x20, syms._cputsxy & 255, syms._cputsxy >> 8];
-const code = [0xa9, 7, 0x20, syms._textcolor & 255, syms._textcolor >> 8, ...call(2, 16, 0), ...call(2, 17, 1), ...call(24, 18, 2), 0x4c, syms._readInput & 255, syms._readInput >> 8];
+const callAt = (x, y, a) => [0xa9, x, 0x20, syms.pusha & 255, syms.pusha >> 8, 0xa9, y, 0x20, syms.pusha & 255, syms.pusha >> 8, 0xa9, a & 255, 0xa2, a >> 8, 0x20, syms._cputsxy & 255, syms._cputsxy >> 8];
+const code = [0xa9, 7, 0x20, syms._textcolor & 255, syms._textcolor >> 8, ...callAt(1, 16, syms.cqMsgKey), ...call(2, 17, 0), ...call(8, 16, 1), ...call(24, 18, 2), 0x4c, syms._readInput & 255, syms._readInput >> 8];
 try {
   await runScenario(d64, img, sc, { onHit: async (h, mon) => {
     if (h === 500) {

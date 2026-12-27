@@ -3968,8 +3968,13 @@ _main_L065E:
 	jsr pusha
 	lda #$10
 	jsr pusha
+!ifopt HALFRES=1
+	lda #<cqMsgKey	; the HUD's right half is 20 columns: "need a       key"
+	ldx #>cqMsgKey
+!else
 	lda #<(vicdoom__L0001+433)
 	ldx #>(vicdoom__L0001+433)
+!endif
 	jsr _cputsxy
 ; cputsxy(2, 17, "to open this door!");
 	lda #$02
@@ -3986,7 +3991,11 @@ _main_L065E:
 ; --prop;
 	dec _main_L0682
 ; cputsxy(12, 16, keyCardNames[prop]);
+!ifopt HALFRES=1
+	lda #$08
+!else
 	lda #$0C
+!endif
 	jsr pusha
 	lda #$10
 	jsr pusha

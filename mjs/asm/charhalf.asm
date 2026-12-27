@@ -482,6 +482,8 @@ cqt_n:
 	bcc cqt_l
 cqt_d:
 	rts
+cqMsgKey:	; "NEED A       KEY": the colour name goes in at column 7
+	!byte $4e, $45, $45, $44, $20, $41, $20, $20, $20, $20, $20, $20, $20, $4b, $45, $59, 0
 cqRowLo:
 	!byte $28, $50, $78	; the HUD's rows in the text screen: $0400 + 40 * 1, 2, 3
 cqPX:
