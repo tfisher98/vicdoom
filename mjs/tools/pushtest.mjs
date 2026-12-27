@@ -168,6 +168,7 @@ function play(rig, c, tab) {
 function judge(rig, c, fr) {
   const G = rig.geo; rig.pokes = c.kind === 'door' ? [[rig.S.doorStatus + c.gedge, 1]] : c.kind === 'gate' ? [[rig.S.doorStatus + c.gedge, 0]] : [];
   const _ = null, out = { id: c.id, kind: c.kind, level: c.level, frames: fr.length, cycles: fr.reduce((s, f) => s + f.cycles, 0) / fr.length, maxCycles: Math.max(...fr.map(f => f.cycles)) };
+  out.dg = fr.reduce((h, f) => (Math.imul(h, 31) + f.x * 7 + f.y * 13 + f.sector) >>> 0, 0);      // a digest of every frame's position and sector: a change that must not alter the results leaves it as it was
   let minClear = Infinity, outside = 0, below = 0;
   for (const f of fr) {
     const sec = G.sectors[f.sector]; if (!sec) { outside++; continue; }
@@ -258,6 +259,7 @@ function report(res) {
   const co = res.filter(x => x.kind === 'corner'); if (co.length) console.log(`\ncorners: ${co.length} cases, final clearance min ${Math.min(...co.map(x => x.cornerClear))} mean ${f(mean(co.map(x => x.cornerClear)), 3)}, jitter in the last 10 frames: worst ${Math.max(...co.map(x => x.jitter))} raw, mean ${f(mean(co.map(x => x.jitter)), 1)}`);
   const pi = res.filter(x => x.kind === 'pillar'); if (pi.length) console.log(`pillars: ${pi.length} cases, closest to the vertex ${Math.min(...pi.map(x => x.vertexClear))} units, largest step ${Math.max(...pi.map(x => x.maxStep))}, reversing frames ${pi.reduce((s, x) => s + x.reversals, 0)}`);
   const dr = res.filter(x => x.kind === 'door'); if (dr.length) console.log(`closed doors: ${dr.length} cases, crossed ${dr.filter(x => x.crossed).length}, closest to the door ${Math.min(...dr.map(x => x.doorClear))} units`);
+  console.log('digest of all frames:', res.reduce((h, x) => (h + x.dg) >>> 0, 0).toString(16), '  cycles/frame, all cases:', (res.reduce((s, x) => s + x.cycles * x.frames, 0) / res.reduce((s, x) => s + x.frames, 0)).toFixed(0));
   const ga = res.filter(x => x.kind === 'gate'); if (ga.length) console.log(`gates (narrow doorways walked straight through): ${ga.length} cases, crossed ${ga.filter(x => x.crossed).length}`);
   const po = res.filter(x => x.kind === 'portal'); if (po.length) console.log(`portals: ${po.length} cases, crossed ${po.filter(x => x.crossed).length}`);
 }

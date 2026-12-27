@@ -10,7 +10,7 @@ const acc = new Map(); let frames = 0, total = 0;
 const rigs = new Map();
 for (const c of cases) {
   if (c.kind === 'fuzz') continue;
-  let rig = rigs.get(c.level); if (!rig) { rig = openRig(img, dumps, c.level, '0', true); rig.tab = rig.sinTable(); const base = Uint8Array.from(readFileSync(`${dumps}/${c.level}.0.bin`)); rig.labels = patchPush(img, base).labels; rig.addrs = Object.entries(rig.labels).filter(([k, v]) => v >= 0x4e53 && v < 0x5800).map(([k, v]) => [v, k]).sort((a, b) => a[0] - b[0]); rigs.set(c.level, rig); }
+  let rig = rigs.get(c.level); if (!rig) { rig = openRig(img, dumps, c.level, '0', true); rig.tab = rig.sinTable(); const base = Uint8Array.from(readFileSync(`${dumps}/${c.level}.0.bin`)); rig.labels = patchPush(img, base).labels; rig.addrs = Object.entries(rig.labels).filter(([k, v]) => v >= rig.labels._push_out && v < rig.labels._push_out + 0x1000 && !/^(PP_|pp[A-Z][a-z]*[0-9A-Z]*$)/.test('') ).map(([k, v]) => [v, k]).sort((a, b) => a[0] - b[0]); rigs.set(c.level, rig); }
   const S = rig.S, tab = rig.tab; let st = { x: c.x, y: c.y, sector: c.sector };
   const names = [[S._fastMultiplySetup16x8e24, 'multSetup'], [S._fastMultiply16x8e24, 'mult16x8'], [S.log2, 'log2'], [S.exp2, 'exp2'], [S._doEdgeSpecial, 'doEdgeSpecial']];
   const nameOf = pc => { for (const [a, n] of names) if (pc >= a && pc < a + (n === 'doEdgeSpecial' ? 0x78 : n === 'multSetup' ? 20 : n === 'mult16x8' ? 120 : 80)) return n; let best = null; for (const [a, n] of rig.addrs) { if (a <= pc) best = n; else break; } return best; };
