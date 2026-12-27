@@ -335,13 +335,16 @@ cqg_colorFace:
 ; convert to yellow (7) or cyan (3)
 	tay
 	lda faceColor,y
+!ifopt HALFRES=1
+	sta cqFaceCol	; the face's top row is set by the raster IRQ (its colour RAM cells are the view's)
+!endif
 	ldx #5
 display_screen_u6:
 	ldy faceOff,x
 	sta facecolorstart,y
 	dex
 !ifopt HALFRES=1
-	cpx #1	; not the first row (faceOff 0, 1): its colour RAM cells are the view's
+	cpx #1	; not the first row (faceOff 0, 1): cqFaceCol
 	bne display_screen_u6
 !else
 	bpl display_screen_u6

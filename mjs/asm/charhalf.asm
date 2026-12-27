@@ -9,7 +9,7 @@
 
 CQ_NTEX = 26
 NB_PAGES = BV_ROWS
-TN_HR = 228
+TN_HR = 224
 CQ_CFG_B1 = $7e
 CQ_CFG_B1W = $7f	; the same without I/O: RAM at $d000-$dfff
 CQ_CFG_GAME = $3e	; bank 0, I/O, no ROM at all (the KERNAL mode is $0e: the KERNAL ROM over $c000-$ffff)
@@ -319,7 +319,7 @@ cqIrq:
 	sta irqa+1
 	stx irqx+1
 	lax $d012
-	cpx #223
+	cpx #219
 	bcs cqLast
 	sbx #252	; X = S + 4
 	stx $d012
@@ -335,15 +335,26 @@ irqa:
 	lda #0
 	rti
 
-; the last two IRQs of the frame (X = A = $d012). Line 223 (the black dummy row 216-223 ends): the HUD: three rows of hires text from the text screen at $0400 and the font at $2000, which the VIC reads from bank 0
-; ($d506 bit 6 off, $dd00 = 3), YSCROLL 0, so the badlines are at 224, 232, 240 (and 248, a blank row: the window ends at 250). The same stores as the others, $d011 last in the window between the lines
-; (n = 59 = cycles 68-74); $d016 (hires) and $d506 are in the black rows. The game's tick is here, and the next IRQ is at 251. Line 251 (the bottom border): the view's $d016 and $d506 again, the next IRQ is
-; the frame's first, at line 47. The dummy row: at 216 a badline (the IRQ 215), and at 220 one only in buffer 1 (the IRQ 219; cqFrame): buffer 0's row of 8 lines is a complete row, VCBASE 0 -> 40, buffer 1's
-; two rows of 4 are not, VCBASE stays 40: in both the HUD's first row reads the cells 40-79 of the screen and the colour RAM (the colour RAM of that row is the view's: light blue text)
+; the last three IRQs of the frame (X = A = $d012; the chain: ... 211, 215, then these). The rows 216-223 are a dummy row (black, the illegal mode) that makes VCBASE 40 in both buffers: at 216 a badline
+; (IRQ 215), and at 220 one only in buffer 1 (cqB219: the IRQ 219's $d011, which cqFrame sets): buffer 0's row of 8 lines is a complete row, VCBASE 0 -> 40, buffer 1's two rows of 4 are not, VCBASE stays 40.
+; The HUD's first row (line 224) then reads the cells 40-79 of the text screen and the colour RAM (the view's: the colour of that row is light blue, except the two cells of the face, which are set here).
+; Line 219: $d011 (YSCROLL for 220) first, in the window between the lines, then the HUD's set-up in the black rows: matrix $0400 and character set $2000 ($d018), the VIC's bank 0 ($dd00 and $d506 bit 6 off),
+; hires ($d016), the face's colour. Line 223: $d011 = text mode with YSCROLL 0 (badlines at 224, 232, 240 and 248, a blank row: the window ends at 250), in the window; the game's tick, and the next IRQ is at 251.
+; Line 251 (the bottom border): the view's $d016, $d506 and the face's cells again, the next IRQ is the frame's first, at line 47
 cqLast:
 	cpx #251
 	bcs cqLast2
-	lda #$19	; matrix $0400, character set $2000
+	cpx #223
+	bcs cqHud2
+	lda cqB219
+	ldx #223
+	stx $d012
+	sty cqSY
+	ldy cqFaceCol
+	sta $d011
+	sty $d832	; the face's top row: the colour RAM cells 50 and 51 (40 + 10, 11)
+	sty $d833
+	lda #$19
 	sta $d018
 	lda cqHudDD
 	sta $dd00
@@ -351,11 +362,14 @@ cqLast:
 	sta $d016
 	lda #$07
 	sta $d506
+	ldy cqSY
+	jmp irqx
+cqHud2:
 	lda #$18
-	sta $d011
+	ldx #251
+	stx $d012
 	sty cqSY
-	lda #251
-	sta $d012
+	sta $d011
 	jsr cqFrame
 	ldy cqSY
 	jmp irqx
@@ -364,6 +378,9 @@ cqLast2:
 	sta $d016
 	lda #$47
 	sta $d506
+	lda #$0e
+	sta $d832
+	sta $d833
 	lda #47
 	sta $d012
 	jmp irqx
@@ -373,6 +390,10 @@ cqHudDD:
 	!byte 0
 cqCtr:	; the column printCentered centres on: 20, in the HUD's right half 30
 	!byte 20
+cqFaceCol:	; the face's colour (colorFace)
+	!byte 7
+cqB219:	; the $d011 of the IRQ 219
+	!byte $78
 
 ; the end of the frame: the buffer to show in the next one (buffer 1: the first row of 8 lines runs on to its end, VCBASE = 40; buffer 0: a badline at 52 keeps it at 0), then the game's tick. It is not at
 ; the start of the frame: the tick takes a good part of a frame, which made the IRQs of the first bands late (the first rows of the view were wrong)
@@ -385,7 +406,7 @@ cqFrame:
 	ldx #$7c
 cqf_0:
 	sta cqTab+57	; the $d011 entry of IRQ 51 (51 + 4 + 2)
-	stx cqTab+225	; and of IRQ 219 (219 + 4 + 2)
+	stx cqB219
 	jmp playSoundIrq
 !segment CODE
 
