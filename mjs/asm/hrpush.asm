@@ -528,6 +528,33 @@ ppEvC:
 	clc
 	rts
 ppEv2:
+	; the logs of |ex|, |ey| and the length
+	lda evex
+	bpl ppBx
+	eor #$ff
+	clc
+	adc #1
+ppBx:
+	jsr ppLog8
+	sta evLx
+	stx evLx+1
+	lda evey
+	bpl ppBy
+	eor #$ff
+	clc
+	adc #1
+ppBy:
+	jsr ppLog8
+	sta evLy
+	stx evLy+1
+	jsr ppHyp
+	lda evMode
+	bne ppEv3
+	jsr ppDist	; a wall: its distance from the line first (|H| / len): beyond 512 there is nothing to push, whatever the ends
+	lda evS+1
+	cmp #>PP_RIN
+	jcs ppNoTouch
+ppEv3:
 	; D = px*ex + py*ey: along the edge, times its length (the multiplier ex is still set up for px)
 	lda evpx
 	ldx evpx+1
@@ -550,26 +577,6 @@ ppEv2:
 	lda sreg
 	adc evD+2
 	sta evD+2
-	; the logs of |ex|, |ey| and the length
-	lda evex
-	bpl ppBx
-	eor #$ff
-	clc
-	adc #1
-ppBx:
-	jsr ppLog8
-	sta evLx
-	stx evLx+1
-	lda evey
-	bpl ppBy
-	eor #$ff
-	clc
-	adc #1
-ppBy:
-	jsr ppLog8
-	sta evLy
-	stx evLy+1
-	jsr ppHyp
 	lda evD+2	; before the edge's start: its first vertex
 	jmi ppVert1
 	ora evD+1
@@ -602,6 +609,7 @@ ppEvX:
 	bmi ppFace
 	jmp ppVert2
 
+
 ; the point is beside the edge: a portal counts as crossed (H < 0 was tested), a wall is pushed from
 ppFace:
 	lda evMode
@@ -609,6 +617,69 @@ ppFace:
 	sec
 	rts
 ppFaceW:
+	lda evNeg
+	bmi ppBehind
+	; in front: touching when d < 512
+	lda #<PP_ROUT	; s = 516 - d
+	sec
+	sbc evS
+	sta evS
+	lda #>PP_ROUT
+	sbc evS+1
+	sta evS+1
+	jmp ppNormal
+ppBehind:
+	; behind the line, between its ends: pushed back only when the player was in front of it before this frame's move
+	jsr ppOldFront
+	jcc ppNoTouch
+	lda evS	; s = 516 + d, at most 1023
+	clc
+	adc #<PP_ROUT
+	sta evS
+	lda evS+1
+	adc #>PP_ROUT
+	sta evS+1
+	cmp #4
+	bcc ppNormal
+	lda #$ff
+	sta evS
+	lda #3
+	sta evS+1
+ppNormal:
+	; the unit normal (ey, -ex) / len in s.7: exp2(L(|e.|) - L(len)) / 2, at most 127
+	lda evLy
+	sta tmp1
+	lda evLy+1
+	sta tmp2
+	jsr ppUnit
+	sta evQx
+	lda evey
+	bpl ppQxp
+	lda #0
+	sec
+	sbc evQx
+	sta evQx
+ppQxp:
+	lda evLx
+	sta tmp1
+	lda evLx+1
+	sta tmp2
+	jsr ppUnit
+	sta evQy
+	lda evex	; -ex: the sign flips
+	bmi ppQyp
+	lda #0
+	sec
+	sbc evQy
+	sta evQy
+ppQyp:
+	jmp ppApply
+ppNoTouch:
+	clc
+	rts
+
+; ---- ppDist: evS = |H| / len (unsigned, raw), evNeg = the sign of H: the distance from the line, from the exact H and the length's log
+ppDist:
 	lda evH+2	; |H| (24 bits, in evM), its sign in evNeg
 	sta evNeg
 	bpl ppHp
@@ -669,68 +740,6 @@ ppHd:
 ppHz:
 	sta evS	; d (unsigned, raw)
 	stx evS+1
-	lda evNeg
-	bmi ppBehind
-	; in front: touching when d < 512
-	lda evS+1
-	cmp #>PP_RIN
-	jcs ppNoTouch
-	lda #<PP_ROUT	; s = 516 - d
-	sec
-	sbc evS
-	sta evS
-	lda #>PP_ROUT
-	sbc evS+1
-	sta evS+1
-	jmp ppNormal
-ppBehind:
-	; behind the line, between its ends: pushed back only when the player was in front of it before this frame's move
-	jsr ppOldFront
-	jcc ppNoTouch
-	lda evS	; s = 516 + d, at most 1023
-	clc
-	adc #<PP_ROUT
-	sta evS
-	lda evS+1
-	adc #>PP_ROUT
-	sta evS+1
-	cmp #4
-	bcc ppNormal
-	lda #$ff
-	sta evS
-	lda #3
-	sta evS+1
-ppNormal:
-	; the unit normal (ey, -ex) / len in s.7: exp2(L(|e.|) - L(len)) / 2, at most 127
-	lda evLy
-	sta tmp1
-	lda evLy+1
-	sta tmp2
-	jsr ppUnit
-	sta evQx
-	lda evey
-	bpl ppQxp
-	lda #0
-	sec
-	sbc evQx
-	sta evQx
-ppQxp:
-	lda evLx
-	sta tmp1
-	lda evLx+1
-	sta tmp2
-	jsr ppUnit
-	sta evQy
-	lda evex	; -ex: the sign flips
-	bmi ppQyp
-	lda #0
-	sec
-	sbc evQy
-	sta evQy
-ppQyp:
-	jmp ppApply
-ppNoTouch:
-	clc
 	rts
 
 ; ---- ppUnit: tmp2:tmp1 = L(|component|), (the length is in evLn): A = 127 * |component| / len (0..127); 0 for a component of 0 ($8000)
