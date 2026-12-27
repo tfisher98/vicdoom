@@ -1,0 +1,1140 @@
+; hrwalls -- HALFRES=1 (with CHARQUAD=1 LINWALL=1): the portal walk and the walls, rewritten by hand from src/display_geometry.c (drawSpans, ffeis, drawDoor, drawWall), not the cc65 output.
+;
+; The numbers are the old code's (the replays of tools/scenereplay.mjs must equal the old build's, column for column); what changed is how they are held and walked:
+;   * the sectors' edges are flat struct-of-arrays slots (mapAsm.asm _mapConvert): the walk reads `lda slotEdge,y` / `lda slotOther,y` with Y the local index (the loads' operands are set to the sector's first slot once per sector), no getEdgeIndex call
+;   * every variable is the size of its range: columns are bytes (the screen column + 40, 0..80, in the wall loop; a signed -40..40 on the span stack), edges, sectors and local indices are bytes (a slot number is not: 258 slots in the biggest level),
+;     the transformed vertices are 16-bit, the wall's ray numbers are 16-bit (numer, denom, and their steps dy >> 5 (-2048..2047)), the texture coordinate U is 8.8 in 16 bits (t is a byte)
+;   * ffeis reads one depth class per vertex (xfvertCls: 0 behind the camera, 1 on its plane, 2 in front), not a 16-bit compare of its y
+;   * the column loop does no calls in the steady state: the height line and the texture coordinate step in place, and the column's cells (cqH, filled, the texture pointer) are stored inline
+;     (what drawColumn does)
+; Types of the walk: a screen x is a signed byte (the span's columns -40..40, a vertex's -64..63); every difference of two of them is within +-104, so a plain sbc with its N flag is the signed compare.
+!ifopt HALFRES=1
+
+!segment BSS
+_dwHole:
+	!fill 1, 0	; drawWall drew nothing because the ray of its first column does not meet it (denom <= 0): the next edge may own that column
+_dwHoleCnt:
+	!fill 1, 0
+
+; the span walk
+hsTop:
+	!fill 1, 0	; the span stack's top, -1 .. 10
+hsSec:
+	!fill 1, 0	; the sector being walked
+hsXL:
+	!fill 1, 0	; its span, columns (signed)
+hsXR:
+	!fill 1, 0
+hsN:
+	!fill 1, 0	; its number of edges
+hsCurI:
+	!fill 1, 0	; the current edge: its local index (the transformed vertices' index and the edge arrays')
+hsNxtI:
+	!fill 1, 0	; the next edge's
+hsCurX:
+	!fill 1, 0	; the column the walk is at (signed)
+hsNxtX:
+	!fill 1, 0	; the column the current edge ends at
+hsG:
+	!fill 1, 0	; the current edge's global index
+hsThat:
+	!fill 1, 0	; the sector across it, $ff for a wall
+
+; the wall
+dwTex:
+	!fill 1, 0	; the edge's texture byte
+dwTexIdx:
+	!fill 1, 0	; the texture (0..7)
+dwFit:
+	!fill 1, 0	; 0: texture coordinate from the wall's length, 1: from t only (techwall, switch, door), 2: a jamb (texI fixed)
+dwJamb:
+	!fill 1, 0	; a jamb's texI
+dwPage:
+	!fill 1, 0	; the texture's page in bank 1 (cqTexPage)
+dwLen:
+	!fill 1, 0	; the edge's length
+dwCL:
+	!fill 1, 0	; the wall's first column + 40, and the one past its last: 0..80
+dwCR:
+	!fill 1, 0
+dwC:
+	!fill 1, 0	; the column being drawn + 40
+dwX1:
+	!fill 2, 0	; the first vertex in view space, and the edge's vector
+dwY1:
+	!fill 2, 0
+dwY2:
+	!fill 2, 0
+dwDx:
+	!fill 2, 0
+dwDy:
+	!fill 2, 0
+dwNum:
+	!fill 2, 0	; the ray's numer and denom at the current column, their steps per column
+dwDen:
+	!fill 2, 0
+dwNst:
+	!fill 2, 0
+dwDst:
+	!fill 2, 0
+dwCurY:
+	!fill 2, 0	; the depth at the column the line is set from
+dwT:
+	!fill 1, 0	; t = numer / denom as a byte, 255 at the far end
+dwT0:
+	!fill 2, 0	; scratch
+; the height line: its value 8.16 in 24 bits (hwW+2 = the rows), |step| per column, its direction, the height at the far end
+hwOk:
+	!fill 1, 0	; 0: no line yet (the next column with a depth sets it), 1: hwW steps
+hwDir:
+	!fill 1, 0	; 0: the height grows to the right, 1: it falls
+hwW:
+	!fill 3, 0
+hwD:
+	!fill 3, 0
+hwWe:
+	!fill 3, 0	; the height at the wall's far end (y1 + dy), 8.16; 0 when that is behind the camera
+hwV:
+	!fill 2, 0	; a log (8.8) under construction
+hwR:
+	!fill 3, 0	; exp2_24's result
+; the texture coordinate U (8.8 steps of 1/32 texel): exact at anchors 4 columns apart, a straight line between
+dwU:
+	!fill 2, 0	; at the current column
+dwdU:
+	!fill 2, 0	; its step per column (signed)
+dwUb:
+	!fill 2, 0	; at the next anchor
+dwCnt:
+	!fill 1, 0	; columns since the anchor
+dwEx:
+	!fill 1, 0	; 1: the next anchor is past the wall's far end: exact U in every column
+dwTn:
+	!fill 2, 0	; numer and denom to take U of
+dwTd:
+	!fill 2, 0
+
+!segment CODE
+
+; ---------------------------------------------------------------
+; void drawSpans(void): the portal walk. The stack holds the sectors still to draw with the columns they are seen through. A sector: its objects, its vertices to the screen, the edge that
+; covers the span's first column, then the edges one after the other across the span: a wall is drawn, a portal pushes the sector behind it with the columns the edge covers, a closed door is drawn
+; and covers its columns
+; ---------------------------------------------------------------
+_drawSpans:
+	lda #$00
+	sta hsTop
+	lda _playerSector
+	sta _spanStackSec
+	lda #(256-BV_HW)
+	sta _spanStackL
+	lda #BV_HW
+	sta _spanStackR
+	jsr _preTransformSectors
+hsPop:
+	ldy hsTop
+	bpl hsGo
+	rts
+hsGo:
+	lda _spanStackSec,y
+	sta hsSec
+	lda _spanStackL,y
+	sta hsXL
+	lda _spanStackR,y
+	sta hsXR
+	dec hsTop
+	lda hsSec
+	sta _drawObjectsInSector_args+2
+	lda hsXL
+	sta _drawObjectsInSector_args+1
+	lda hsXR
+	jsr _drawObjectsInSector
+	lda hsSec
+	jsr _transformSectorToScreenSpace
+; the sector's slots: the two loads of the edge walk take their operands (the sector's first slot + the array) from here
+	ldx hsSec
+	lda secNumVerts,x
+	sta hsN
+	clc
+	lda secBaseLo,x
+	adc #<slotEdge
+	sta hsEdgeLd+1
+	lda secBaseHi,x
+	adc #>slotEdge
+	sta hsEdgeLd+2
+	clc
+	lda secBaseLo,x
+	adc #<slotOther
+	sta hsOtherLd+1
+	lda secBaseHi,x
+	adc #>slotOther
+	sta hsOtherLd+2
+; ffeis: the first edge (local index in Y) that covers the span's first column, none: the sector is behind
+	ldy #0
+	cpx _playerSector
+	bne hsFfO
+; in the sector the player is in: the edges that clip the camera plane are taken as facing the player
+hsFfP:
+	cpy hsN
+	jcs hsPop
+	tya
+	tax
+	inx
+	cpx hsN
+	bne hsFfP1
+	ldx #0
+hsFfP1:
+	lda xfvertScreenX,x	; sx2 > xL ?
+	sec
+	sbc hsXL
+	beq hsFfP2
+	bmi hsFfP2
+	lda xfvertScreenX,y	; sx1 <= xL, or ty1 <= 0 and ty2 > 0: this edge
+	sec
+	sbc hsXL
+	beq hsFound
+	bmi hsFound
+	lda xfvertCls,y
+	cmp #2
+	bcs hsFfPn
+	lda xfvertCls,x
+	cmp #2
+	beq hsFound
+	bne hsFfPn
+hsFfP2:
+	lda xfvertScreenX,y	; sx2 <= xL: sx1 <= xL and ty1 > 0 and ty2 <= 0
+	sec
+	sbc hsXL
+	beq hsFfP3
+	bpl hsFfPn
+hsFfP3:
+	lda xfvertCls,y
+	cmp #2
+	bne hsFfPn
+	lda xfvertCls,x
+	cmp #2
+	bcc hsFound
+hsFfPn:
+	iny
+	bne hsFfP
+; any other sector: sx1 <= xL, sx2 > xL and one of the ends not behind the camera
+hsFfO:
+	cpy hsN
+	jcs hsPop
+	tya
+	tax
+	inx
+	cpx hsN
+	bne hsFfO1
+	ldx #0
+hsFfO1:
+	lda xfvertScreenX,y
+	sec
+	sbc hsXL
+	beq hsFfO2
+	bpl hsFfOn
+hsFfO2:
+	lda xfvertScreenX,x
+	sec
+	sbc hsXL
+	beq hsFfOn
+	bmi hsFfOn
+	lda xfvertCls,y
+	bne hsFound
+	lda xfvertCls,x
+	bne hsFound
+hsFfOn:
+	iny
+	bne hsFfO
+hsFound:
+	sty hsCurI
+	lda hsXL
+	sta hsCurX
+; the edges across the span
+hsWalk:
+	lda hsCurX
+	cmp hsXR
+	jeq hsPop
+	ldy hsCurI	; the next edge: the next of the sector, the first after the last
+	iny
+	cpy hsN
+	bne hsW2
+	ldy #0
+hsW2:
+	sty hsNxtI
+	lda xfvertScreenX,y	; where it ends: its start screen column, kept inside [curX, xR]
+	sta hsNxtX
+	sec
+	sbc hsCurX
+	bmi hsUseR
+	lda hsNxtX
+	sec
+	sbc hsXR
+	beq hsXok
+	bmi hsXok
+hsUseR:
+	lda hsXR
+	sta hsNxtX
+hsXok:
+	ldy hsCurI
+hsEdgeLd:
+	lda slotEdge,y
+	sta hsG
+hsOtherLd:
+	lda slotOther,y
+	sta hsThat
+	cmp #$ff
+	jeq hsWallEdge
+; a portal
+	ldy hsG
+	lda edgeTex,y
+	and #$c0
+	cmp #$40
+	bne hsPush
+	tya	; a door
+	jsr _automap_sawEdge
+	ldy hsG
+	lda doorStatus,y
+	and #$0f
+	beq hsPush	; open: the sector behind it is seen through the span
+	jsr hsAtCenter	; closed: it is a wall (the item at the centre of the view, if it covers it)
+	bcc hsDoor1
+	lda #$01
+	sta _typeAtCenterOfView
+	lda hsG
+	sta _itemAtCenterOfView
+hsDoor1:
+	jsr hsDrawWall
+	lda hsNxtX
+	sta hsCurX
+hsPush:
+	lda hsCurX	; the sector behind, seen through [curX, nextX), if anything of the span is left
+	sec
+	sbc hsNxtX
+	bpl hsAdv
+	ldy hsTop	; push while the top is below 10: the new top (top is -1 .. 10) is below 11
+	iny
+	cpy #11
+	bcs hsOvf
+	sty hsTop
+	lda hsThat
+	sta _spanStackSec,y
+	lda hsCurX
+	sta _spanStackL,y
+	lda hsNxtX
+	sta _spanStackR,y
+	jmp hsAdv
+hsOvf:
+	lda hsThat
+	sta _print2DigitNumToScreen_args
+	ldx #$04
+	lda #$c8
+	jsr _print2DigitNumToScreen
+	jmp hsAdv
+; a wall (or a switch)
+hsWallEdge:
+	ldy hsG
+	lda edgeTex,y
+	and #$c0
+	cmp #$c0
+	bne hsWall1
+	jsr hsAtCenter
+	bcc hsWall1
+	lda #$03
+	sta _typeAtCenterOfView
+	lda hsG
+	sta _itemAtCenterOfView
+hsWall1:
+	lda hsG
+	jsr _automap_sawEdge
+	jsr hsDrawWall
+; a wall whose first column's ray misses it (denom <= 0) drew nothing: that column is the next edge's (a column of a corridor's far wall stayed empty between two walls). At most 8 in a row.
+	lda _dwHole
+	beq hsNoHole
+	inc _dwHoleCnt
+	lda _dwHoleCnt
+	cmp #$08
+	bcc hsAdv2
+hsNoHole:
+	lda #$00
+	sta _dwHoleCnt
+hsAdv:
+	lda hsNxtX
+	sta hsCurX
+hsAdv2:
+	lda hsNxtI
+	sta hsCurI
+	jmp hsWalk
+
+; carry set: the edge [curX, nextX) covers the centre of the view (curX <= 0, nextX > 0) and the centre column is still empty
+hsAtCenter:
+	lda hsCurX
+	bmi hsAc1
+	bne hsAcNo
+hsAc1:
+	lda hsNxtX
+	bmi hsAcNo
+	beq hsAcNo
+	lda filled+BV_HW
+	bne hsAcNo
+	sec
+	rts
+hsAcNo:
+	clc
+	rts
+
+; ---------------------------------------------------------------
+; void drawWall: the edge hsCurS (local vertices hsCurI -> hsNxtI) over the columns [hsCurX, hsNxtX). Per column the ray through the column meets the wall at t = numer / denom (both
+; step by a constant a column), which gives the depth and the texture coordinate. The height is w = K / depth, a straight line across the wall (1/z is linear in the column): set at the
+; first column with a depth, then one 24-bit add a column. The texture coordinate is exact every 4 columns and a straight line between.
+; ---------------------------------------------------------------
+hsDrawWall:
+	ldy hsG
+	lda edgeTex,y
+	sta dwTex
+	lda edgeLen,y
+	sta dwLen
+	ldx hsCurI
+	ldy hsNxtI
+	lda xfvertXlo,x
+	sta dwX1
+	lda xfvertXhi,x
+	sta dwX1+1
+	lda xfvertYlo,x
+	sta dwY1
+	lda xfvertYhi,x
+	sta dwY1+1
+	sec
+	lda xfvertXlo,y
+	sbc dwX1
+	sta dwDx
+	lda xfvertXhi,y
+	sbc dwX1+1
+	sta dwDx+1
+	sec
+	lda xfvertYlo,y
+	sta dwY2
+	sbc dwY1
+	sta dwDy
+	lda xfvertYhi,y
+	sta dwY2+1
+	sbc dwY1+1
+	sta dwDy+1
+; the texture: a jamb's is fixed, the others' column comes from the wall's length (fit 0) or t (fit 1: techwall 2, switch 5, door 6)
+	lda dwTex
+	and #$c0
+	cmp #$80
+	bne hwNotJamb
+	lda dwTex
+	and #$38
+	lsr
+	lsr
+	lsr
+	sta dwJamb
+	lda #$07
+	sta dwTexIdx
+	lda #$02
+	bne hwFit
+hwNotJamb:
+	lda dwTex
+	and #$07
+	sta dwTexIdx
+	cmp #$02
+	beq hwFit1
+	cmp #$05
+	beq hwFit1
+	cmp #$06
+	beq hwFit1
+	lda #$00
+	beq hwFit
+hwFit1:
+	lda #$01
+hwFit:
+	sta dwFit
+	ldy dwTexIdx
+	lda cqTexPage,y
+	sta dwPage
+; the columns, +40: not the ones an object or a nearer wall already holds, at either end
+	lda hsCurX
+	clc
+	adc #BV_HW
+	sta dwCL
+	lda hsNxtX
+	clc
+	adc #BV_HW
+	sta dwCR
+hwTrimL:
+	lda dwCL
+	cmp dwCR
+	beq hwTrimR
+	ldx dwCL
+	lda filled,x
+	beq hwTrimR
+	inc dwCL
+	bne hwTrimL
+hwTrimR:
+	lda dwCL
+	cmp dwCR
+	beq hwTrimDone
+	ldx dwCR
+	dex
+	lda filled,x
+	beq hwTrimDone
+	stx dwCR
+	bne hwTrimR
+hwTrimDone:
+	lda #$00
+	sta _dwHole
+	sta hwOk
+	lda dwCL
+	sta dwC
+hwLoop:
+	lda dwC
+	cmp dwCR
+	beq hwRet
+	cmp dwCL
+	beq hwFirst
+; a later column: the ray's numbers step; none of this wall left when denom is not above 0
+	sec
+	lda dwDen
+	sbc dwDst
+	sta dwDen
+	lda dwDen+1
+	sbc dwDst+1
+	sta dwDen+1
+	bmi hwRet
+	ora dwDen
+	beq hwRet
+	clc
+	lda dwNum
+	adc dwNst
+	sta dwNum
+	lda dwNum+1
+	adc dwNst+1
+	sta dwNum+1
+	ldx dwC	; no line yet: an empty column starts it
+	lda filled,x
+	bne hwNext
+	jmp hwInit
+hwNext:
+	inc dwC
+	jmp hwLoop
+hwRet:
+	rts
+; the first column: the ray's numbers from the wall's vector: with m = 2 x + 3 (x the column, -40..40), denom = dx - (dy * m >> 8) << 2, numer = (y1 * m >> 8) << 2 - x1, the steps dy >> 5 and y1 >> 5
+hwFirst:
+	asl
+	sec
+	sbc #77
+	jsr _fastMultiplySetup16x8
+	lda dwDy
+	ldx dwDy+1
+	jsr _fastMultiply16x8
+	sta dwT0
+	stx dwT0+1
+	asl dwT0
+	rol dwT0+1
+	asl dwT0
+	rol dwT0+1
+	sec
+	lda dwDx
+	sbc dwT0
+	sta dwDen
+	lda dwDx+1
+	sbc dwT0+1
+	sta dwDen+1
+	jmi hwHole
+	ora dwDen
+	jeq hwHole
+	lda dwY1
+	ldx dwY1+1
+	jsr _fastMultiply16x8
+	sta dwT0
+	stx dwT0+1
+	asl dwT0
+	rol dwT0+1
+	asl dwT0
+	rol dwT0+1
+	sec
+	lda dwT0
+	sbc dwX1
+	sta dwNum
+	lda dwT0+1
+	sbc dwX1+1
+	sta dwNum+1
+	lda dwDy
+	sta dwT0
+	lda dwDy+1
+	sta dwT0+1
+	ldy #$05
+hwSh1:
+	lda dwT0+1
+	cmp #$80
+	ror dwT0+1
+	ror dwT0
+	dey
+	bne hwSh1
+	lda dwT0
+	sta dwDst
+	lda dwT0+1
+	sta dwDst+1
+	lda dwY1
+	sta dwT0
+	lda dwY1+1
+	sta dwT0+1
+	ldy #$05
+hwSh2:
+	lda dwT0+1
+	cmp #$80
+	ror dwT0+1
+	ror dwT0
+	dey
+	bne hwSh2
+	lda dwT0
+	sta dwNst
+	lda dwT0+1
+	sta dwNst+1
+	jmp hwInit
+hwHole:
+	lda #$01
+	sta _dwHole
+	rts
+
+; the column has no line yet and is empty: t = numer / denom (0 if numer is not above 0, at most 255), the depth there curY = (dy * (t >> 1) >> 8) << 1 + y1; none: nothing drawn
+hwInit:
+	lda dwNum+1
+	bmi hwTz
+	ora dwNum
+	bne hwTnz
+hwTz:
+	lda #$00
+	tax
+	beq hwTt
+hwTnz:
+	lda dwNum
+	ldx dwNum+1
+	sta _div88_args
+	stx _div88_args+1
+	lda dwDen
+	ldx dwDen+1
+	jsr _div88
+hwTt:
+	cpx #$00
+	beq hwT8
+	lda #$ff
+hwT8:
+	sta dwT
+	lsr
+	jsr _fastMultiplySetup16x8
+	lda dwDy
+	ldx dwDy+1
+	jsr _fastMultiply16x8
+	sta dwT0
+	stx dwT0+1
+	asl dwT0
+	rol dwT0+1
+	clc
+	lda dwT0
+	adc dwY1
+	sta dwCurY
+	lda dwT0+1
+	adc dwY1+1
+	sta dwCurY+1
+	ora dwCurY
+	jeq hwNext	; depth 0: this column is skipped
+	jsr hwLinwInit
+	jsr hwTexInit
+; draw the column, then the rest of the wall with the line stepping
+	jsr hwDrawSlow
+	inc dwC
+; ---- the steady state: the line is set ----
+hwLine:
+	lda dwC
+	cmp dwCR
+	bne hwL0
+hwLRet:
+	rts
+hwL0:
+	sec
+	lda dwDen
+	sbc dwDst
+	sta dwDen
+	lda dwDen+1
+	sbc dwDst+1
+	sta dwDen+1
+	bmi hwLRet
+	ora dwDen
+	beq hwLRet
+	clc
+	lda dwNum
+	adc dwNst
+	sta dwNum
+	lda dwNum+1
+	adc dwNst+1
+	sta dwNum+1
+; past the wall's far end (numer >= denom): the height stays that of the end vertex, the texture coordinate holds
+	sec
+	lda dwNum
+	sbc dwDen
+	lda dwNum+1
+	sbc dwDen+1
+	bvc hwL1
+	eor #$80
+hwL1:
+	bpl hwBeyond
+	lda hwDir
+	bne hwSub
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwStepped
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwStepped
+hwSub:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwStepped
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwStepped:
+	inc dwCnt	; the texture coordinate steps with the line
+	lda dwEx
+	bne hwFilled
+	clc
+	lda dwU
+	adc dwdU
+	sta dwU
+	lda dwU+1
+	adc dwdU+1
+	sta dwU+1
+	jmp hwFilled
+hwBeyond:
+	lda hwWe
+	sta hwW
+	lda hwWe+1
+	sta hwW+1
+	lda hwWe+2
+	sta hwW+2
+hwFilled:
+	ldx dwC	; an object or a nearer wall holds it: stepped, not drawn
+	lda filled,x
+	bne hwLineNext
+	lda dwFit
+	cmp #$02
+	beq hwLJamb
+	lda dwEx
+	bne hwLSlow
+	lda dwCnt
+	cmp #$04
+	bcs hwLSlow
+	lda dwU+1	; texI = (U >> 5) & 15
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	jmp hwLStore
+hwLSlow:
+	jsr hwTexCol
+	and #$0f
+	tay
+	ldx dwC
+	jmp hwLStore
+hwLJamb:
+	ldy dwJamb
+hwLStore:
+	lda hwW+2	; the column: its height, taken, and the pointer to its texture column (drawColumn)
+	sta cqH,x
+	sta filled,x
+	lda dwPage
+	clc
+	adc cqColHi,y
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+hwLineNext:
+	inc dwC
+	jmp hwLine
+
+; draw the current column (X, Y not kept): texI by the slow path
+hwDrawSlow:
+	lda dwFit
+	cmp #$02
+	bne hwDs1
+	ldy dwJamb
+	jmp hwDs2
+hwDs1:
+	jsr hwTexCol
+	and #$0f
+	tay
+hwDs2:
+	ldx dwC
+	lda hwW+2
+	sta cqH,x
+	sta filled,x
+	lda dwPage
+	clc
+	adc cqColHi,y
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+	rts
+
+; ---------------------------------------------------------------
+; the height line. 1/z is linear in the screen column, so h = K / curY is a straight line across a wall: hwW at this column, hwD per column. The line's slope follows from the column's own
+; numbers, w = K / curY and den (the ray's denominator, which steps by dstep a column and is proportional to w):    dw = -w * dstep / den
+; two logs and an exp, once a wall; the columns after it are one 24-bit add.
+; ---------------------------------------------------------------
+
+; (256 + exp2tab[A]) << X as 24 bits in hwR (X signed; saturates past 15, 0 below -24). With the 8.8 log's offset this is 2^(v+8) for v = X:A
+_exp2_24:
+	tay
+	lda exp2tab,y
+	sta hwR
+	lda #$01
+	sta hwR+1
+	lda #$00
+	sta hwR+2
+	cpx #$00
+	bmi hwE_right
+	beq hwE_done
+	cpx #$10
+	bcs hwE_sat
+hwE_left:
+	asl hwR
+	rol hwR+1
+	rol hwR+2
+	dex
+	bne hwE_left
+hwE_done:
+	rts
+hwE_sat:
+	lda #$ff
+	sta hwR
+	sta hwR+1
+	sta hwR+2
+	rts
+hwE_right:
+	cpx #(256-24)
+	bcc hwE_zero
+hwE_rl:
+	lsr hwR+2
+	ror hwR+1
+	ror hwR
+	inx
+	bne hwE_rl
+	rts
+hwE_zero:
+	lda #$00
+	sta hwR
+	sta hwR+1
+	sta hwR+2
+	rts
+
+; set the line at this column: curY > 0, den, dstep
+hwLinwInit:
+; the height at the far end of the wall (y2 = y1 + dy): what the columns past it get
+	lda dwY2+1
+	bmi hwLi_noend
+	ora dwY2
+	beq hwLi_noend
+	lda dwY2
+	ldx dwY2+1
+	jsr log2
+	sta hwV
+	stx hwV+1
+	sec
+	lda #$00
+	sbc hwV
+	sta hwV
+	lda #$10	; v = C - log, C = 16 (the view is twice the height)
+	sbc hwV+1
+	tax
+	lda hwV
+	jsr _exp2_24
+	lda hwR
+	sta hwWe
+	lda hwR+1
+	sta hwWe+1
+	lda hwR+2
+	sta hwWe+2
+	jmp hwLi_cur
+hwLi_noend:
+	lda #$00
+	sta hwWe
+	sta hwWe+1
+	sta hwWe+2
+hwLi_cur:
+	lda dwCurY
+	ldx dwCurY+1
+	jsr log2	; log2(curY) - 8, as 8.8
+	sta hwV
+	stx hwV+1
+	sec
+	lda #$00
+	sbc hwV
+	sta hwV
+	lda #$10
+	sbc hwV+1
+	sta hwV+1
+	tax
+	lda hwV
+	jsr _exp2_24
+	lda hwR
+	sta hwW
+	lda hwR+1
+	sta hwW+1
+	lda hwR+2
+	sta hwW+2
+; the step: v + log2|dstep| - log2(den)
+	lda #$00
+	sta hwDir
+	sta hwD
+	sta hwD+1
+	sta hwD+2
+	lda dwDst
+	ora dwDst+1
+	beq hwLi_flat
+	lda dwDst+1
+	bmi hwLi_neg
+	inc hwDir	; den falls with dstep > 0, and so does the height
+	lda dwDst
+	ldx dwDst+1
+	jmp hwLi_mag
+hwLi_neg:
+	sec
+	lda #$00
+	sbc dwDst
+	pha
+	lda #$00
+	sbc dwDst+1
+	tax
+	pla
+hwLi_mag:
+	jsr log2
+	clc
+	adc hwV
+	sta hwV
+	txa
+	adc hwV+1
+	sta hwV+1
+	lda dwDen
+	ldx dwDen+1
+	jsr log2
+	sta hwR
+	stx hwR+1
+	sec
+	lda hwV
+	sbc hwR
+	pha
+	lda hwV+1
+	sbc hwR+1
+	tax
+	pla
+	jsr _exp2_24
+	lda hwR
+	sta hwD
+	lda hwR+1
+	sta hwD+1
+	lda hwR+2
+	sta hwD+2
+hwLi_flat:
+	lda #$01
+	sta hwOk
+	rts
+
+; ---------------------------------------------------------------
+; the texture coordinate from anchors. (n, d) = numer and denom of a column; t = n / d, U = (t >> 1) * len for fit 0 (the original's texI = (U >> 5) & 15) or 2 t for fit 1 (texI = t >> 4)
+; ---------------------------------------------------------------
+; hwTexU: dwTn, dwTd -> A/X = U, carry clear; carry set when dwTd <= 0 (past the wall's far end)
+hwTexU:
+	lda dwTd+1
+	bmi hwTu_bad
+	ora dwTd
+	beq hwTu_bad
+	lda dwTn+1
+	bmi hwTu_z
+	ora dwTn
+	bne hwTu_nz
+hwTu_z:
+	lda #$00	; numer <= 0: t = 0 (div88 would never return for 0)
+	tax
+	beq hwTu_t
+hwTu_nz:
+	lda dwTn
+	ldx dwTn+1
+	sta _div88_args
+	stx _div88_args+1
+	lda dwTd
+	ldx dwTd+1
+	jsr _div88
+	cpx #$00
+	beq hwTu_t
+	lda #$ff	; t > 255: 255
+hwTu_t:
+	ldx dwFit
+	bne hwTu_fit1
+	lsr
+	jsr _fastMultiplySetup8x8
+	lda dwLen
+	jsr _fastMultiply8x8
+	clc
+	rts
+hwTu_fit1:
+	asl
+	ldx #$00
+	bcc hwTu_f1
+	inx
+hwTu_f1:
+	clc
+	rts
+hwTu_bad:
+	sec
+	rts
+
+; U at the current column, exactly: -> dwU
+hwTexUcur:
+	lda dwNum
+	sta dwTn
+	lda dwNum+1
+	sta dwTn+1
+	lda dwDen
+	sta dwTd
+	lda dwDen+1
+	sta dwTd+1
+	jsr hwTexU
+	sta dwU
+	stx dwU+1
+	rts
+
+; the next anchor, 4 columns on: U there exactly, and the step per column to it
+hwTexNext:
+	lda dwNst
+	sta dwTn
+	lda dwNst+1
+	sta dwTn+1
+	asl dwTn
+	rol dwTn+1
+	asl dwTn
+	rol dwTn+1
+	clc
+	lda dwTn
+	adc dwNum
+	sta dwTn
+	lda dwTn+1
+	adc dwNum+1
+	sta dwTn+1
+	lda dwDst
+	sta dwTd
+	lda dwDst+1
+	sta dwTd+1
+	asl dwTd
+	rol dwTd+1
+	asl dwTd
+	rol dwTd+1
+	sec
+	lda dwDen
+	sbc dwTd
+	sta dwTd
+	lda dwDen+1
+	sbc dwTd+1
+	sta dwTd+1
+	jsr hwTexU
+	bcs hwTn_bad
+	sta dwUb
+	stx dwUb+1
+	sec
+	lda dwUb
+	sbc dwU
+	sta dwdU
+	lda dwUb+1
+	sbc dwU+1
+	sta dwdU+1
+	lda dwdU+1
+	cmp #$80
+	ror dwdU+1
+	ror dwdU
+	lda dwdU+1
+	cmp #$80
+	ror dwdU+1
+	ror dwdU
+	lda #$00
+	sta dwEx
+	sta dwCnt
+	rts
+hwTn_bad:
+	lda #$01
+	sta dwEx
+	lda #$00
+	sta dwCnt
+	rts
+
+; the first column of a wall with a line: U from the t just computed (dwT, at most 255), then the first anchor
+hwTexInit:
+	lda dwFit
+	cmp #$02
+	beq hwTi_done
+	lda dwT
+	jsr hwTu_t
+	sta dwU
+	stx dwU+1
+	jmp hwTexNext
+hwTi_done:
+	rts
+
+; A = (U >> 5) of the current column (the caller keeps the low 4 bits)
+hwTexCol:
+	lda dwEx
+	bne hwTc_ex
+	lda dwCnt
+	cmp #$04
+	bcc hwTc_ok
+	bne hwTc_far
+	lda dwUb	; the anchor reached: its exact U
+	sta dwU
+	lda dwUb+1
+	sta dwU+1
+	jmp hwTc_nx
+hwTc_far:
+	jsr hwTexUcur	; columns went by unseen: start from the exact U here
+hwTc_nx:
+	jsr hwTexNext
+	lda dwEx
+	beq hwTc_ok
+hwTc_ex:
+	jsr hwTexUcur
+hwTc_ok:
+	lda dwU+1
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	rts
+!endif

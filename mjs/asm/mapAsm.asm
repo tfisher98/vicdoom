@@ -214,6 +214,8 @@ xfvertYlo:
 	!fill 8, 0
 xfvertScreenX:
 	!fill 8, 0
+xfvertCls:
+	!fill 8, 0
 
 NUMSEC = 64
 
@@ -276,20 +278,18 @@ _getNumVerts:	; .proc _getNumVerts
 
 
 getSectorVertexXY:	; .proc getSectorVertexXY
-; A - vertexIndex
+; A - vertexIndex (of the sector)
 ; X - sectorIndex
 	sta edgeIndex
-	txa
-	asl
-	asl
-	asl
-	sta getSectorVertexXY_modify+1	; point to the correct sector verts - requires page alignment!
-	lda #0
-	adc #>secVerts
-	sta getSectorVertexXY_modify+2
+	clc
+	lda secBaseLo,x
+	adc #<slotVert
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotVert
+	sta ptr1+1
 	ldy edgeIndex
-getSectorVertexXY_modify:
-	lda secVerts, y
+	lda (ptr1),y
 	tay
 	lda vertX,y
 	tax
@@ -300,16 +300,18 @@ getSectorVertexXY_modify:
 
 getVertexIndex:	; .proc getVertexIndex
 ; A - sectorIndex
-; X - vertexIndex	
-	asl
-	asl
-	asl
-	sta getVertexIndex_modify+1
-	lda #>secVerts
-	adc #0
-	sta getVertexIndex_modify+2
-getVertexIndex_modify:
-	lda secVerts,x
+; X - vertexIndex (of the sector); X is kept
+	tay
+	clc
+	lda secBaseLo,y
+	adc #<slotVert
+	sta ptr1
+	lda secBaseHi,y
+	adc #>slotVert
+	sta ptr1+1
+	txa
+	tay
+	lda (ptr1),y
 	rts
 			; .endproc
 
@@ -340,20 +342,18 @@ _getVertexY:	; .proc _getVertexY
 			; .endproc
 
 getEdgeIndex:	; .proc getEdgeIndex
-; A - edge index
-; X = sector index
+; A - edge index (of the sector)
+; X = sector index (kept)
 	sta edgeIndex
-	txa
-	asl
-	asl
-	asl
-	sta getEdgeIndex_modify+1
-	lda #0
-	adc #>secEdges
-	sta getEdgeIndex_modify+2
+	clc
+	lda secBaseLo,x
+	adc #<slotEdge
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotEdge
+	sta ptr1+1
 	ldy edgeIndex
-getEdgeIndex_modify:
-	lda secEdges,y
+	lda (ptr1),y
 	rts
 			; .endproc
 
@@ -362,17 +362,16 @@ _getEdgeIndex:	; .proc _getEdgeIndex
 ; A - edgeIndex
 ; TOS - sectorIndex
 	sta edgeIndex
-	lda _getEdgeIndex_args
-	asl
-	asl
-	asl
-	sta _getEdgeIndex_modify+1
-	lda #0
-	adc #>secEdges
-	sta _getEdgeIndex_modify+2
+	ldy _getEdgeIndex_args
+	clc
+	lda secBaseLo,y
+	adc #<slotEdge
+	sta ptr1
+	lda secBaseHi,y
+	adc #>slotEdge
+	sta ptr1+1
 	ldy edgeIndex
-_getEdgeIndex_modify:
-	lda secEdges,y
+	lda (ptr1),y
 	rts
 			; .endproc
 
@@ -465,6 +464,143 @@ _getNextEdge_done:
 
 
 !segment CODE
+; ---------------------------------------------------------------
+; The level file stores a sector's vertices and edges 8 bytes a sector (secVerts, secEdges: the sector's number * 8 + the local index). After the file is loaded _mapConvert makes them FLAT,
+; struct-of-arrays, one entry per (sector, local edge) "slot", in sector order. The 9 levels have up to 258 slots (more than a byte), so an array is addressed by a patched operand
+; (sector's first slot + local index in Y), not by a slot number in X:
+;     slotVert [slot]  the global vertex the slot's edge starts at
+;     slotEdge [slot]  the global edge
+;     slotOther[slot]  the sector across the edge, $ff for a wall
+;     secBaseLo/Hi[sector]  the sector's first slot (a word); its slots are base .. base + secNumVerts - 1, the next edge of the last is the first
+; They are packed into the 1024 bytes of the two arrays they replace, 264 entries each (at most 258 are used): the walk reads one with one indexed load (lda slotEdge + base,y). The conversion is in place:
+; a sector's n entries are moved down to follow the previous sector's (each pass reads ahead of where it writes).
+; ---------------------------------------------------------------
+slotVert = secVerts
+slotEdge = secVerts + 264
+slotOther = secVerts + 528
+secBaseLo = secVerts + 792
+secBaseHi = secVerts + 856
+
+_mapConvert:
+	lda #<secVerts
+	sta ptr1
+	lda #>secVerts
+	sta ptr1+1
+	lda #<slotVert
+	sta ptr2
+	lda #>slotVert
+	sta ptr2+1
+	jsr mapCompact
+	lda #<secEdges
+	sta ptr1
+	lda #>secEdges
+	sta ptr1+1
+	lda #<slotEdge
+	sta ptr2
+	lda #>slotEdge
+	sta ptr2+1
+	jsr mapCompact
+; the other sector of each slot's edge (getOtherSector: the edge's first sector, unless that is this one: the second), and each sector's first slot
+	lda #<slotEdge
+	sta ptr1
+	lda #>slotEdge
+	sta ptr1+1
+	lda #<slotOther
+	sta ptr2
+	lda #>slotOther
+	sta ptr2+1
+	lda #0
+	sta mapC_sl
+	sta mapC_sh
+	tax
+mapC_s:
+	cpx mapAsm__numSectors
+	beq mapC_done
+	lda mapC_sl
+	sta secBaseLo,x
+	lda mapC_sh
+	sta secBaseHi,x
+	stx mapC_sec
+	lda secNumVerts,x
+	beq mapC_n
+	sta mapC_cnt
+mapC_e:
+	ldy #0
+	lda (ptr1),y
+	tax
+	lda edgeSec1,x
+	cmp #$ff
+	beq mapC_st
+	cmp mapC_sec
+	bne mapC_st
+	lda edgeSec2,x
+mapC_st:
+	sta (ptr2),y
+	inc ptr1
+	bne mapC_i1
+	inc ptr1+1
+mapC_i1:
+	inc ptr2
+	bne mapC_i2
+	inc ptr2+1
+mapC_i2:
+	inc mapC_sl
+	bne mapC_i3
+	inc mapC_sh
+mapC_i3:
+	dec mapC_cnt
+	bne mapC_e
+mapC_n:
+	ldx mapC_sec
+	inx
+	bne mapC_s
+mapC_done:
+	rts
+mapC_sec:
+	!byte 0
+mapC_cnt:
+	!byte 0
+mapC_sl:
+	!byte 0
+mapC_sh:
+	!byte 0
+
+; ptr1 = the array's rows (8 bytes a sector, secNumVerts of them used), ptr2 = where they go: moved down to be contiguous
+mapCompact:
+	ldx #0
+mapK_s:
+	cpx mapAsm__numSectors
+	beq mapK_done
+	lda secNumVerts,x
+	sta tmp1
+	ldy #0
+mapK_c:
+	cpy tmp1
+	bcs mapK_n
+	lda (ptr1),y
+	sta (ptr2),y
+	iny
+	bne mapK_c
+mapK_n:
+	lda ptr2
+	clc
+	adc tmp1
+	sta ptr2
+	bcc mapK_n2
+	inc ptr2+1
+mapK_n2:
+	lda ptr1
+	clc
+	adc #8
+	sta ptr1
+	bcc mapK_nc
+	inc ptr1+1
+mapK_nc:
+	inx
+	bne mapK_s
+mapK_done:
+	rts
+
 _getNumObjects:	; .proc _getNumObjects
 	lda numObj
 	rts
@@ -924,15 +1060,14 @@ _transformSectorToScreenSpace:	; .proc _transformSectorToScreenSpace
 
 ; loop and transform
 
-; see getVertexIndex
-	txa
-	asl
-	asl
-	asl
+; the sector's slots in slotVert (page aligned: the operand's low byte is the sector's first slot)
+	clc
+	lda secBaseLo,x
+	adc #<slotVert
 	sta _transformSectorToScreenSpace_modify1+1
 	sta _transformSectorToScreenSpace_modify2+1
-	lda #>secVerts
-	adc #0
+	lda secBaseHi,x
+	adc #>slotVert
 	sta _transformSectorToScreenSpace_modify1+2
 	sta _transformSectorToScreenSpace_modify2+2
 
@@ -943,7 +1078,7 @@ _transformSectorToScreenSpace:	; .proc _transformSectorToScreenSpace
 
 _transformSectorToScreenSpace_loop1:
 _transformSectorToScreenSpace_modify1:
-	ldx secVerts,y
+	ldx slotVert,y
 	stx _transformSectorToScreenSpace_modify1a+1
 	lda vertX,x
 	jsr _fastMultiply8x8
@@ -969,7 +1104,7 @@ _transformSectorToScreenSpace_modify1a:
 
 _transformSectorToScreenSpace_loop2:
 _transformSectorToScreenSpace_modify2:
-	ldx secVerts,y
+	ldx slotVert,y
 	stx _transformSectorToScreenSpace_modify2a+1
 	lda vertX,x
 	jsr _fastMultiply8x8
@@ -1021,10 +1156,16 @@ _transformSectorToScreenSpace_modify2a:
 ; to finish, need to do the division
 
 	lda xfvertYhi, y
-	bmi _transformSectorToScreenSpace_Yneg
+	bmi _transformSectorToScreenSpace_Ymin
 	bne _transformSectorToScreenSpace_Ypos
 	lda xfvertYlo, y
 	bne _transformSectorToScreenSpace_Ypos
+	lda #1	; the vertex's depth class (xfvertCls): 0 behind the camera, 1 on its plane, 2 in front
+	bne _transformSectorToScreenSpace_Ycls
+_transformSectorToScreenSpace_Ymin:
+	lda #0
+_transformSectorToScreenSpace_Ycls:
+	sta xfvertCls,y
 _transformSectorToScreenSpace_Yneg:
 	lda xfvertXhi, y
 	bpl _transformSectorToScreenSpace_Xpos
@@ -1036,6 +1177,8 @@ _transformSectorToScreenSpace_over:
 	sta xfvertScreenX, y
 	bne _transformSectorToScreenSpace_continue
 _transformSectorToScreenSpace_Ypos:
+	lda #2
+	sta xfvertCls,y
 	sty vertexCounter
 	lda xfvertXlo, y
 	ldx xfvertXhi, y

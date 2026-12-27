@@ -62,5 +62,22 @@
  "xToTransform": "CHARQUAD=1: scratch of the projection (not the original view)",
  "numberOfVerts": "CHARQUAD=1: scratch of the projection (not the original view)",
  "_newChaseDirThisFrame": "CHARQUAD=1: transparent objects (the enemies) are not drawn, so an enemy is never seen and its chase state differs",
- "shiftcode": "CHARQUAD=1: the old column renderer's table of shift instructions is not linked"
+ "shiftcode": "CHARQUAD=1: the old column renderer's table of shift instructions is not linked",
+ "_drawWall_L002D": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawWall_L0048": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawDoor_L01A3": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L025C": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L0267": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L0268": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L0269": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L026A": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_ffeis_L026B": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02AA": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02AC": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02AD": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02AE": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02AF": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02B0": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02B2": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist",
+ "_drawSpans_L02B4": "HALFRES=1: the span walk and the walls are hand-written (asm/hrwalls.asm): the C locals of drawSpans, ffeis, drawDoor and drawWall do not exist"
 }

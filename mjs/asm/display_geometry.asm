@@ -24,11 +24,11 @@ _curYforh:
 !segment BSS
 
 _spanStackSec:
-	!fill 10, $00
+	!fill 11, $00	; the walk pushes while the top is below 10: 11 entries
 _spanStackL:
-	!fill 10, $00
+	!fill 11, $00
 _spanStackR:
-	!fill 10, $00
+	!fill 11, $00
 _objO:
 	!fill 8, $00
 _objX:
@@ -186,6 +186,8 @@ _getWidthFromHeight_L0011:
 
 			; .endproc
 
+!ifopt HALFRES=1
+!else
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ drawWall (unsigned char, unsigned char, unsigned char, signed char, signed char)
 ; ---------------------------------------------------------------
@@ -1298,6 +1300,7 @@ _texCol_ok:
 !endif
 !endif
 
+!endif
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ recordObjectAtCenterOfView (unsigned char, unsigned char)
 ; ---------------------------------------------------------------
@@ -1832,6 +1835,8 @@ _drawObject_ret:
 !endif
 			; .endproc
 
+!ifopt HALFRES=1
+!else
 ; ---------------------------------------------------------------
 ; signed char __near__ __fastcall__ drawDoor (unsigned char, unsigned char, unsigned char, signed char, signed char)
 ; ---------------------------------------------------------------
@@ -1916,6 +1921,7 @@ _drawDoor_ret:
 	rts
 			; .endproc
 
+!endif
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ drawObjectsInSector (unsigned char, signed char, signed char)
 ; ---------------------------------------------------------------
@@ -2335,6 +2341,8 @@ _drawObjectsInSector_ret:
 	rts
 			; .endproc
 
+!ifopt HALFRES=1
+!else
 ; ---------------------------------------------------------------
 ; signed char __near__ __fastcall__ ffeis (unsigned char, signed char)
 ; ---------------------------------------------------------------
@@ -2913,6 +2921,7 @@ _drawSpans_Lce:
 
 			; .endproc
 
+!endif
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ drawTransparentObjects (void)
 ; ---------------------------------------------------------------
@@ -3027,10 +3036,13 @@ _drawTransparentObjects_L0357:
 _getWidthFromHeight_args:
 	!fill 2, $00
 
+!ifopt HALFRES=1
+!else
 !segment BSS
 ; _drawWall: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _drawWall_args:
 	!fill 5, $00
+!endif
 
 !segment BSS
 ; _recordObjectAtCenterOfView: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
@@ -3042,17 +3054,23 @@ _recordObjectAtCenterOfView_args:
 _drawObject_args:
 	!fill 8, $00
 
+!ifopt HALFRES=1
+!else
 !segment BSS
 ; _drawDoor: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _drawDoor_args:
 	!fill 5, $00
+!endif
 
 !segment BSS
 ; _drawObjectsInSector: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _drawObjectsInSector_args:
 	!fill 3, $00
 
+!ifopt HALFRES=1
+!else
 !segment BSS
 ; _ffeis: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _ffeis_args:
 	!fill 2, $00
+!endif

@@ -3493,6 +3493,7 @@ _main_L0718:
 	lda #<(_caLevel)
 	ldx #>(_caLevel)
 	jsr _load_data_file
+	jsr _mapConvert	; the sectors' vertices and edges as flat per-slot arrays (mapAsm.asm)
 ; playMusic(caMusic);
 	lda #<(_caMusic)
 	ldx #>(_caMusic)
