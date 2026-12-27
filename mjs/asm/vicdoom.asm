@@ -2817,9 +2817,13 @@ _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 
 !ifopt CHARQUAD=1
 	jsr _cq_enter
+!ifopt HALFRES=1
+	jmp setUpScreenForGameplay_hud	; the level name and the HUD
+!else
 	jsr _playMapTimer
 	lda #$01
 	jmp _addKeyCard
+!endif
 !endif
 
 ; clearMenuArea();
@@ -2834,6 +2838,7 @@ _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 ; drawBorders(29);
 	lda #$1D
 	jsr _drawBorders
+setUpScreenForGameplay_hud:
 ;; name of level
 ; textcolor(2);
 	lda #$02

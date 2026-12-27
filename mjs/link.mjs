@@ -32,6 +32,7 @@ if (BIG && CQ) throw new Error('BIGVIEW and CHARQUAD exclude each other');
 if (CQ && BUILD_OPTS.MERGE !== '1') throw new Error('CHARQUAD needs the merged memory map (MERGE=1)');
 BUILD_OPTS.TEXINT = CQ && BUILD_OPTS.LINWALL === '1' ? '1' : '0';     // derived: the texture column from anchors every 4 columns, not a division a column (display_geometry.asm)
 const HR = BUILD_OPTS.HALFRES === '1';
+BUILD_OPTS.NOHUD = CQ && !HR ? '1' : '0';       // derived: the quadrant display without HALFRES has no HUD (the HUD routines return at once)
 if (HR && !(CQ && BUILD_OPTS.LINWALL === '1')) throw new Error('HALFRES needs CHARQUAD=1 and LINWALL=1');
 BUILD_OPTS.TALL = BIG || HR ? '1' : '0';       // derived: the view is twice the height (BIGVIEW: bigger chars; HALFRES: 2-line pixels): heights are doubled, saturating at 255
 BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x4/64, a column step dy/32

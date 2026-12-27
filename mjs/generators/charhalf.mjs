@@ -75,8 +75,8 @@ export const hrcharset = () => {
 // chain is uniform: IRQs at 47 (frame start: DEN on, the hidden 8-line row at 48 in the illegal mode), 51 (the badline of line 52: buffer 0 only: it keeps VCBASE at 0; buffer 1 lets the row run its 8 lines,
 // VCBASE = 40), 55 + 4j, the line before the badline of band j at 56 + 4j (YSCROLL = that line & 7, the band's page and VIC block), 215 (the HUD rows: not drawn yet, the illegal mode = black; the frame's last: next is 47).
 // The entry of IRQ S is at S - T0 (the handler indexes by S + 4; the stores land at the start of the next line).
-export const T0 = 47, TN = 215 - 47 + 1;
-const IRQS = [47, 51, ...Array.from({ length: NB }, (_, j) => 55 + 4 * j), 215];
+export const T0 = 47, TN = 219 - 47 + 1;
+const IRQS = [47, 51, ...Array.from({ length: NB }, (_, j) => 55 + 4 * j), 215, 219];
 export const hrIrqTables = () => {
   const t18 = new Array(TN).fill(d018Of(pages[0])), tdd = new Array(TN).fill(ddOf(pages[0])), t11 = new Array(TN).fill(0x78);
   IRQS.forEach((S, n) => {
@@ -88,7 +88,7 @@ export const hrIrqTables = () => {
 };
 // the three tables interleaved in one page (the handler's X = S + 4, S = 47, 51, ...: stride 4): the entry of IRQ S at S + 4 is , +1 , +2 ; the array starts at a page, so
 // 'lda tab,x' / 'lda tab+1,x' / 'lda tab+2,x' never cross a page. The last IRQ (215) is read with X = S: tab+4, tab+5, tab+6
-export const hrtab = () => { const t = hrIrqTables(), a = new Array(256).fill(0); IRQS.forEach(S => { const p = S + 4; a[p] = t.t18[S - T0]; a[p + 1] = t.tdd[S - T0]; a[p + 2] = t.t11[S - T0]; }); return a.slice(0, 224); };
+export const hrtab = () => { const t = hrIrqTables(), a = new Array(256).fill(0); IRQS.forEach(S => { const p = S + 4; a[p] = t.t18[S - T0]; a[p + 1] = t.tdd[S - T0]; a[p + 2] = t.t11[S - T0]; }); return a.slice(0, 228); };
 
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
 export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });

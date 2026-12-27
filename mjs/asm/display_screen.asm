@@ -12,11 +12,22 @@
 charrowsize = 40
 charscreenstart = $0400
 charcolorstart = $d800
+!ifopt HALFRES=1
+; the HUD: the three bottom rows are rows 1-3 of the text screen (the VIC reads them from bank 0 below the view: charhalf.asm); the messages are in the right half of rows 2 and 3
+message1 = charscreenstart + charrowsize*2 + 20
+message2 = charscreenstart + charrowsize*3 + 20
+!else
 message1 = charscreenstart + charrowsize*14
 message2 = charscreenstart + charrowsize*15
+!endif
 menustart = charscreenstart + charrowsize*11
+!ifopt HALFRES=1
+facestart = charscreenstart + charrowsize*1+10
+facecolorstart = charcolorstart + charrowsize*1+10
+!else
 facestart = charscreenstart + charrowsize*20+10
 facecolorstart = charcolorstart + charrowsize*20+10
+!endif
 bitmaprows = 8
 bitmapcols = 8
 bitmapcharstart = charscreenstart + charrowsize*2 + charrowsize/2 -bitmapcols/2
@@ -30,13 +41,17 @@ bigcolorstart = charcolorstart + charrowsize*1 + 12
 
 !segment CODE
 _eraseMessage:	; .proc _eraseMessage
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_eraseMessage
 	rts
 cqg_eraseMessage:
 !endif
+!ifopt HALFRES=1
+	ldx #19	; the right half of the two rows
+!else
 	ldx #40
+!endif
 	lda #32
 _eraseMessage_woop:
 	sta message1,x
@@ -310,7 +325,7 @@ lookDir:
 	!byte 0
 
 _colorFace:	; .proc _colorFace
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_colorFace
 	rts
@@ -325,12 +340,17 @@ display_screen_u6:
 	ldy faceOff,x
 	sta facecolorstart,y
 	dex
+!ifopt HALFRES=1
+	cpx #1	; not the first row (faceOff 0, 1): its colour RAM cells are the view's
+	bne display_screen_u6
+!else
 	bpl display_screen_u6
+!endif
 	rts
 			; .endproc
 
 _drawFace:	; .proc _drawFace
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_drawFace
 	rts
@@ -347,7 +367,7 @@ display_screen_u7:
 			; .endproc
 
 _updateFace:	; .proc _updateFace
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_updateFace
 	rts
@@ -377,11 +397,24 @@ _updateFace_drawFacePart:
 
 !segment LOWCODE2
 _print3DigitNumToScreen:	; .proc _print3DigitNumToScreen
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_print3DigitNumToScreen
 	rts
 cqg_print3DigitNumToScreen:
+!endif
+!ifopt HALFRES=1
+	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not, and their colour RAM cells are the view's
+	bpl cqg2_print3DigitNumToScreen
+	cpx #$04
+	bne cqg3_print3DigitNumToScreen
+	cmp #$50
+	bcc cqg3_print3DigitNumToScreen
+	cmp #$64
+	bcc cqg2_print3DigitNumToScreen
+cqg3_print3DigitNumToScreen:
+	rts
+cqg2_print3DigitNumToScreen:
 !endif
 ; AX pos
 ; TOS num (char)
@@ -417,11 +450,24 @@ _print3DigitNumToScreen_sm2:
 			; .endproc
 
 _print2DigitNumToScreen:	; .proc _print2DigitNumToScreen
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	bit cqActive
 	bpl cqg_print2DigitNumToScreen
 	rts
 cqg_print2DigitNumToScreen:
+!endif
+!ifopt HALFRES=1
+	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not, and their colour RAM cells are the view's
+	bpl cqg2_print2DigitNumToScreen
+	cpx #$04
+	bne cqg3_print2DigitNumToScreen
+	cmp #$50
+	bcc cqg3_print2DigitNumToScreen
+	cmp #$64
+	bcc cqg2_print2DigitNumToScreen
+cqg3_print2DigitNumToScreen:
+	rts
+cqg2_print2DigitNumToScreen:
 !endif
 ; AX pos
 ; TOS num (char)

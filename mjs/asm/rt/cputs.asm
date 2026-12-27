@@ -5,8 +5,12 @@ _cputsxy:
 !ifopt CHARQUAD=1
 	bit cqActive
 	bpl cqg_cputsxy
+!ifopt HALFRES=1
+	jmp cqPutsxy	; into the HUD
+!else
 	jsr incsp2
 	rts
+!endif
 cqg_cputsxy:
 !endif
 	sta ptr1

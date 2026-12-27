@@ -19,6 +19,13 @@ _weaponSymbol:
 
 !segment CODE
 
+!ifopt HALFRES=1
+hudscr = $0400 + 40*2	; the HUD: its middle row (the ammo, health and armor counters) is row 2 of the text screen: the VIC shows rows 1-3 below the view (charhalf.asm)
+!else
+hudscr = $0400 + 40*21
+!endif
+hudcol = hudscr + $d400
+
 _load_full_text_screen:	; .proc _load_full_text_screen
 
 !segment BSS
@@ -319,7 +326,11 @@ _printCentered_L0004:
 	jsr _strlen
 	sta _printCentered_L0004
 ; cputsxy(20 - len/2, y, str);
+!ifopt HALFRES=1
+	lda cqCtr	; 30 in the HUD: the middle of the right half
+!else
 	lda #$14
+!endif
 	ldx #$00
 	sta _tosc
 	stx _tosc+1
@@ -350,7 +361,7 @@ _drawHudArmor_L0092:
 	!fill 1, $00
 
 !segment CODE
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	rts	; no HUD in this display: the body is not even linked
 !else
 
@@ -361,18 +372,18 @@ _drawHudArmor_L0092:
 	sta _drawHudArmor_L0092
 ; POKE(0x0400 + 40*21 + 13, 30); // armor symbol in font
 	lda #$1E
-	sta $0755
+	sta hudscr+13
 ; POKE(0xd800 + 40*21 + 13, armorColor);
 	lda _drawHudArmor_L0092
-	sta $DB55
+	sta hudcol+13
 ; setTextColor(armorColor);
 	lda _drawHudArmor_L0092
 	jsr _setTextColor
 ; print3DigitNumToScreen(armor, 0x0400 + 40*21 + 14);
 	lda _armor
 	sta _print3DigitNumToScreen_args
-	ldx #$07
-	lda #$56
+	ldx #>(hudscr+14)
+	lda #<(hudscr+14)
 	jmp _print3DigitNumToScreen
 
 !endif
@@ -392,7 +403,7 @@ _drawHudAmmo_L00A9:
 	!fill 1, $00
 
 !segment CODE
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	rts	; no HUD in this display: the body is not even linked
 !else
 
@@ -402,21 +413,21 @@ _drawHudAmmo_L00A9:
 	lda _weaponSymbol,y
 	sta _drawHudAmmo_L00A9
 ; POKE(0x0400 + 40*21 + 1, sym);
-	sta $0749
+	sta hudscr+1
 ; POKE(0xd800 + 40*21 + 1, 3);
 	lda #$03
-	sta $DB49
+	sta hudcol+1
 ; if (weapon < 2)
 	lda _weapon
 	cmp #$02
 	bcs _drawHudAmmo_L00B7
 ; POKE(0x0400 + 40*21 + 2, 32);
 	lda #$20
-	sta $074A
+	sta hudscr+2
 ; POKE(0x0400 + 40*21 + 3, 32);
-	sta $074B
+	sta hudscr+3
 ; POKE(0x0400 + 40*21 + 4, 32);
-	sta $074C
+	sta hudscr+4
 ; else
 	rts
 ; setTextColor(3);
@@ -433,8 +444,8 @@ _drawHudAmmo_L00CD:
 	lda _bullets
 _drawHudAmmo_L00E2:
 	sta _print2DigitNumToScreen_args
-	ldx #$07
-	lda #$4A
+	ldx #>(hudscr+2)
+	lda #<(hudscr+2)
 	jmp _print2DigitNumToScreen
 
 !endif
@@ -447,7 +458,7 @@ _drawHudAmmo_L00E2:
 !segment CODE
 
 _drawHudHealth:	; .proc _drawHudHealth
-!ifopt CHARQUAD=1
+!ifopt NOHUD=1
 	rts	; no HUD in this display: the body is not even linked
 !else
 
@@ -456,17 +467,17 @@ _drawHudHealth:	; .proc _drawHudHealth
 ;; health
 ; POKE(0x0400 + 40*21 + 5, '/');
 	lda #$2F
-	sta $074D
+	sta hudscr+5
 ; POKE(0xd800 + 40*21 + 5, 2);
 	lda #$02
-	sta $DB4D
+	sta hudcol+5
 ; setTextColor(2);
 	jsr _setTextColor
 ; print3DigitNumToScreen(health, 0x0400 + 40*21 + 6);
 	lda _health
 	sta _print3DigitNumToScreen_args
-	ldx #$07
-	lda #$4E
+	ldx #>(hudscr+6)
+	lda #<(hudscr+6)
 	jmp _print3DigitNumToScreen
 
 !endif

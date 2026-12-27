@@ -389,7 +389,7 @@
    "name": "_load_full_text_screen",
    "kind": "C",
    "module": "display_screen_c",
-   "argBytes": 2,
+   "argBytes": null,
    "callers": 2,
    "converted": true
   },
