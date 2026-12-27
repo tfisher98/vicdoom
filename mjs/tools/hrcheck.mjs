@@ -24,22 +24,25 @@ export const verifyHR = async (m0, m1, S, img, overlays = []) => {
   return { base, bad, diffs, codes0, bands: [...bands], pairs: [...pairs], unk, heights: Array.from({ length: 80 }, (_, c) => H(c)) };
 };
 // one column of a transparent object over the char codes (the model of asm/charhalf.asm _drawColumnTransparent): the object's column of the wall format (a set 26.. or a wall texture: 51 bytes), the wall's
-// stride row of the height h for each char row k; ht 32: both pages of the row pair as a wall's, ht <= 16 stands on the floor: the lower page only, from the bottom view (sy 0) or the top view (sy 16). The
+// stride row of the height h for each char row k; ht 32: both pages of the row pair as a wall's, ht <= 16 stands on the floor: the lower page only, the piece upright from the bottom view. The
 // code's pixels that are not 00 replace those of the char; the other column of the pair contributes nothing. a = { x: screen column 0..79, h, tex, ti: column 0..15, sy: the half (0 / 16), ht }; codes[band][char column]
 import { cqColumn } from '../generators/charquad.mjs';
-import { setPixels, maskOf, NSET } from '../generators/charhalf.mjs';
+import { piecePixels, setPixels, maskOf, NSET } from '../generators/charhalf.mjs';
 const objCache = new Map();
-export const objColumn = (tex, c) => {
-  const key = tex * 16 + c; if (objCache.has(key)) return objCache.get(key);
-  const col = tex >= 26 ? cqColumn(setPixels(Q.tex, tex - 26, c)) : Q.colData[tex][c]; objCache.set(key, col); return col;
+// a set's piece is the REFERENCE: upright with its bottom at the texture's row 31 and drawn from the bottom view, whichever half it is stored in (the half is the routine's business; a piece drawn from
+// the top-stored half must look exactly as from the bottom-stored one). piece = 2 set + (sy >= 16)
+export const objColumn = (tex, c, sy = 0) => {
+  const key = (tex * 16 + c) * 2 + (sy >= 16 ? 1 : 0); if (objCache.has(key)) return objCache.get(key);
+  const col = tex >= 26 ? cqColumn(piecePixels(Q.tex, 2 * (tex - 26) + (sy >= 16 ? 1 : 0), c)) : Q.colData[tex][c]; objCache.set(key, col); return col;
 };
+// a set column as it is STORED (the wall format: the bottom-stored piece in the bottom half, the top-stored one in the top half)
+export const setColumn = (s, c) => cqColumn(setPixels(Q.tex, s, c));
 export const overlayColumnHR = (codes, a) => {
   const { x, h, tex, ti, sy, ht } = a; if (!h) return;
-  const col = objColumn(tex, ti & 15), i = x >> 1, side = x & 1, put = (band, code) => { const m = maskOf(code), cell = codes[band][i]; codes[band][i] = (cell & ~m) | (code & m); };
+  const col = objColumn(tex, ti & 15, sy), i = x >> 1, side = x & 1, put = (band, code) => { const m = maskOf(code), cell = codes[band][i]; codes[band][i] = (cell & ~m) | (code & m); };
   for (let k = 0; k < R; k++) {
     const v = col[STR[k][h]], aa = side ? 0 : v, bb = side ? v : 0;
     if (ht >= 32) { put(R - 1 - k, (bb & 0x55) | ((aa << 1) & 0xaa)); put(R + k, ((bb >> 1) & 0x55) | (aa & 0xaa)); }
-    else if (sy >= 16) put(R + k, (bb & 0x55) | ((aa << 1) & 0xaa));
     else put(R + k, ((bb >> 1) & 0x55) | (aa & 0xaa));
   }
 };

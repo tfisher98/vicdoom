@@ -190,6 +190,7 @@ writeFileSync(join(IMG, 'syms.json'), JSON.stringify(Object.fromEntries(res.labe
 // address -> source line, for the profiler (tools/hotlines.mjs): [at, length, 'module:line', text]
 writeFileSync(join(IMG, 'lines.json'), JSON.stringify(res.listing.filter(l => l.where && !/^!/.test(l.src)).map(l => [l.at, l.len, l.where, l.src])));
 { const sz = {}; for (const c of res.chunks) { const seg = c.id.split(':')[1]; if (seg) sz[seg] = (sz[seg] ?? 0) + (c.end - c.start); } writeFileSync(join(IMG, 'segments.json'), JSON.stringify(sz)); }
+writeFileSync(join(IMG, 'chunks.json'), JSON.stringify(res.chunks.map(c => ({ id: c.id, start: c.start, end: c.end }))));      // every chunk's address range (tools/memmap.mjs)
 
 // vars.json: every named variable of the data segments -- name, address, size (to the next name in its chunk) -- so a test can compare game STATE by name
 // whatever the layout. Names come from the LABEL LINES of the chunks (never from address ranges: a constant whose value happens to be a zero-page address is

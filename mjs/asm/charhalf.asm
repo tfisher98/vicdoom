@@ -9,6 +9,7 @@
 
 CQ_NTEX = 26
 CQ_NSET = 8
+CQ_SWAP = $2e00
 CQ_R = BV_ROWS / 2	; the char rows above (and below) the horizon
 NB_PAGES = BV_ROWS
 TN_HR = 224
@@ -882,6 +883,13 @@ cqoT:
 	!fill 1, 0
 cqoDummy:
 	!fill 1, 0
+; the top view routine's tables (page aligned, in the free end of this segment: the bank 1 routines see the bottom 16K in both banks): cqSwap[c] = c with its two nibbles exchanged (the wall format
+; reads the pair of pixels of a char as the far one in the upper half and the near one in the lower, which the lower page shows the other way round), cqMasks[c] = the same for the mask of the code
+	!fill CQ_SWAP-*, 0
+cqSwap:
+!gen hrswap
+cqMasks:
+!gen hrmasks
 !segment CODE
 !segment CODE
 

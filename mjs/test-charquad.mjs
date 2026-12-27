@@ -59,9 +59,9 @@ if (mode === 'frames' && HR) {
     m0[S.cqBack] = 0;     // the code draws into columns 0..39
     const codes = Array.from({ length: NB }, (_, j) => Array.from(m1.subarray(BAND_PAGE[j], BAND_PAGE[j] + 40)));
     let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
-    const { OBJ_TYPES, objTex, objHalf, objHt, objW, OBJPAGES, COLOFF: CO, BLANK } = await import('./generators/charhalf.mjs'); const { objColumn, initModel } = await import('./tools/hrcheck.mjs'); await initModel(img);
+    const { OBJ_TYPES, objTex, objHalf, objHt, objW, OBJPAGES, COLOFF: CO, BLANK } = await import('./generators/charhalf.mjs'); const { objColumn, setColumn, initModel } = await import('./tools/hrcheck.mjs'); await initModel(img);
     // the object sets (textures 26..33) and the blank column as the boot made them
-    let setBad = 0; for (let s = 0; s < 8; s++) for (let c = 0; c < 16; c++) { const want = objColumn(26 + s, c), at = OBJPAGES[26 + s] + CO[c]; for (let i = 0; i < 51; i++) if (m1[at + i] !== want[i]) setBad++; }
+    let setBad = 0; for (let s = 0; s < 8; s++) for (let c = 0; c < 16; c++) { const want = setColumn(s, c), at = OBJPAGES[26 + s] + CO[c]; for (let i = 0; i < 51; i++) if (m1[at + i] !== want[i]) setBad++; }
     for (let i = 0; i < 51; i++) if (m1[BLANK + i] !== 0) setBad++;
     console.log(`object sets: ${setBad} bytes differ from the model`); if (setBad) fails.push(`the object sets: ${setBad} bytes differ from the model`);
     // 120 objects: a type (the pieces' halves, heights and the full one), a height 1..255, 1 to 9 consecutive columns (now and then one left out: a lone column), each column a call, the flush at the end of the object

@@ -142,13 +142,24 @@ export const setPixels = (tex, s, c) => {
 // the tables of the object drawing, in the table pages with the stride rows and xlate (slots R + 1..R + 3, page aligned): MASKT[code] = 11 for every pixel pair of the code that is not 00 (the pixels that are
 // drawn), XLTOP[v] = (v << 1) & $aa (a column's top bits to the left pixels' positions), XLBOT[v] = v & $aa (its bottom bits: already there)
 export const MASKT = slotAddr(R + 1), XLTOP = slotAddr(R + 2), XLBOT = slotAddr(R + 3);
+// the pixel column (32 values) of piece p upright with its bottom at row 31, whichever half it is stored in: the reference a top-stored piece must be drawn as (tools/hrcheck.mjs)
+export const piecePixels = (tex, p, c) => {
+  const px = new Array(32).fill(0), pc = PIECES[p]; if (!pc || c >= pc.w) return px;
+  for (let r = 0; r < pc.ht; r++) px[31 - r] = tex[pc.t][c][31 - (pc.sy + r)];
+  return px;
+};
 export const maskOf = c => { let m = 0; for (const [h, l] of [[7, 5], [6, 4], [3, 1], [2, 0]]) if (((c >> h) | (c >> l)) & 1) m |= (1 << h) | (1 << l); return m; };
 export const hrObjTables = () => ({ mask: Array.from({ length: 256 }, (_, c) => maskOf(c)), xltop: Array.from({ length: 256 }, (_, v) => (v << 1) & 0xaa), xlbot: Array.from({ length: 256 }, (_, v) => v & 0xaa) });
 
 // the unrolled pair rows, R of them, label cqo<v><k> at the start of row k and cqo<v><R> at the end. The pair of columns (cqTCA), (cqTCB) with the height cqH1, the char column cqCOL; the cell: eor / and mask / eor
 // merges the pixels of the code that are not 00 over the old ones. v = b: lower page from the bottom view (47 cycles), t: lower page from the top view (45), f: both pages (84)
 const rowPage = k => pages[R + k], rowTop = k => pages[R - 1 - k];
-const mergeAt = (pg) => [`\teor ${pg},y`, `\tand ${MASKT},x`, `\teor ${pg},y`, `\tsta ${pg},y`];
+const mergeAt = (pg, mask = MASKT) => [`\teor ${pg},y`, `\tand ${mask},x`, `\teor ${pg},y`, `\tsta ${pg},y`];
+// The top view routine: the wall format's pair of pixels in a char is (far, near) in the top char (upper, lower) but (near, far) in the bottom char, and the lower page shows a top-stored piece with the
+// near pixel in the upper half: the code's two nibbles are exchanged (SWAP, in the shared RAM) and the mask is MASKS[code] = the mask of the exchanged code
+export const SWAP = 0x2e00, MASKS = 0x2f00;
+export const hrswap = () => Array.from({ length: 256 }, (_, c) => ((c & 15) << 4) | (c >> 4));
+export const hrmasks = () => Array.from({ length: 256 }, (_, c) => maskOf(((c & 15) << 4) | (c >> 4)));
 export const hrobjbot = () => {
   const L = [];
   for (let k = 0; k < R; k++) L.push(`cqob${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCA),y`, `\tlda (cqTCB),y`, `\tlsr`, `\tand #$55`, `\tora ${XLBOT},x`, `\ttax`, `\tldy cqCOL`, ...mergeAt(rowPage(k)));
@@ -157,7 +168,7 @@ export const hrobjbot = () => {
 };
 export const hrobjtop = () => {
   const L = [];
-  for (let k = 0; k < R; k++) L.push(`cqot${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCA),y`, `\tlda (cqTCB),y`, `\tand #$55`, `\tora ${XLTOP},x`, `\ttax`, `\tldy cqCOL`, ...mergeAt(rowPage(k)));
+  for (let k = 0; k < R; k++) L.push(`cqot${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCA),y`, `\tlda (cqTCB),y`, `\tand #$55`, `\tora ${XLTOP},x`, `\ttax`, `\tlda ${SWAP},x`, `\tldy cqCOL`, ...mergeAt(rowPage(k), MASKS));
   L.push(`cqot${R}:`, `\trts`);
   return L;
 };
@@ -176,15 +187,26 @@ export const OBJ_ADDR = 0xf450;
 let objImg = null;
 export const hrObjImage = () => {
   if (objImg) return objImg;
-  const full = hrobjfull(), rowLen = full.indexOf('cqof1:');
-  const split = full.indexOf('cqof6:'), split2 = full.indexOf('cqof17:');
-  const lines = ['cqH1 = $f9', 'cqCOL = $fb', 'cqTCA = $fc', 'cqTCB = $fe',
-    '* = ' + OBJ_ADDR, '	!fill 51, 0', ...hrobjbot(), ...full.slice(split2),      // page $f400: the blank column, the bottom view routine and the last 3 rows of the full one
-    '* = ' + (pages[38] + 80), ...hrobjtop(), ...full.slice(0, split), '	jmp cqof6',
-    '* = ' + (pages[39] + 80), ...full.slice(split, split2), '	jmp cqof17'];       // the file must not reach $ff00-$ff04: they are the MMU's registers, in every bank
+  const hdr = ['cqH1 = $f9', 'cqCOL = $fb', 'cqTCA = $fc', 'cqTCB = $fe'];
+  const sizeOf = lines => assemble([...hdr, '* = $2000', ...lines]).hi - 0x2000;
+  const bot = hrobjbot(), top = hrobjtop(), full = hrobjfull();
+  const rows = Array.from({ length: R }, (_, k) => full.slice(full.indexOf(`cqof${k}:`), k + 1 < R ? full.indexOf(`cqof${k + 1}:`) : full.length - 2)), tail = full.slice(-2);      // tail: cqof<R>: rts
+  const rowLen = sizeOf(rows[1]);
+  // the three spans (the first 80 bytes of a page are the band's screen; the file must not reach $ff00-$ff04: the MMU's registers, in every bank): the blank column and the bottom view routine in the
+  // first, the top view routine in the second, then the rows of the full routine wherever they fit, a span ending in a jmp to the next row
+  const spans = [{ at: OBJ_ADDR + 51, end: pages[37] + 0x400, lines: [] }, { at: pages[38] + 80, end: pages[38] + 0x400, lines: [] }, { at: pages[39] + 80, end: 0xff00, lines: [] }];
+  spans[0].lines.push(...bot); spans[0].at += sizeOf(bot); spans[1].lines.push(...top); spans[1].at += sizeOf(top);
+  let sp = 0;
+  rows.forEach((r, k) => {
+    const sz = sizeOf(r) + (k === R - 1 ? 1 : 0);
+    while (spans[sp].at + sz + (k === R - 1 ? 0 : 3) > spans[sp].end) { if (sp === 2) throw new Error('the object routines do not fit'); spans[sp].lines.push(`\tjmp cqof${k}`); spans[sp].at += 3; sp++; }
+    spans[sp].lines.push(...r); spans[sp].at += sz;
+    if (k === R - 1) spans[sp].lines.push(...tail);
+  });
+  const lines = [...hdr, '* = ' + OBJ_ADDR, '\t!fill 51, 0', ...spans[0].lines, '* = ' + (pages[38] + 80), ...spans[1].lines, '* = ' + (pages[39] + 80), ...spans[2].lines];
   const r = assemble(lines);
   const img = new Uint8Array(r.hi - OBJ_ADDR); for (let i = 0; i < img.length; i++) img[i] = r.mem[OBJ_ADDR + i];
-  objImg = { img, labels: r.labels, rowLen }; return objImg;
+  objImg = { img, labels: r.labels, rowLen, free: spans.map(x => x.end - x.at) }; return objImg;
 };
 if (BLANK !== OBJ_ADDR) throw new Error('the blank column is at ' + BLANK.toString(16));
 const entryTab = (v, hi) => { const { labels } = hrObjImage(); return Array.from({ length: R + 1 }, (_, k) => { const n = labels.get('cqo' + v + k); const a = typeof n === 'object' ? n.v : n; return hi ? a >> 8 : a & 255; }); };
