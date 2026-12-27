@@ -5,9 +5,10 @@ import { readFileSync } from 'fs';
 import { assemble } from './asm.mjs';
 import { generate } from '../generators/index.mjs';
 
-export function patchPush(img, mem, { asmFile = 'mjs/asm/hrpush.asm', codeAt = null, dataAt = 0x2680 } = {}) {
+// PATCH_CODE=<hex address> puts the code elsewhere (a dump of the build whose push-out is already this module: the code may have grown past its old place), PATCH_DATA the variables' address
+export function patchPush(img, mem, { asmFile = process.env.PATCH_ASM ?? 'mjs/asm/hrpush.asm', codeAt = null, dataAt = process.env.PATCH_DATA ? parseInt(process.env.PATCH_DATA, 16) : 0x2680 } = {}) {
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
-  codeAt ??= S._push_out_from_edge;
+  codeAt ??= process.env.PATCH_CODE ? parseInt(process.env.PATCH_CODE, 16) : S._push_out_from_edge;
   const sec = { CODE: [], BSS: [], RODATA: [] }; let cur = 'CODE';
   for (const raw of readFileSync(asmFile, 'utf8').split(/\r?\n/)) {
     const t = raw.replace(/;.*$/, '').trim();
@@ -20,7 +21,8 @@ export function patchPush(img, mem, { asmFile = 'mjs/asm/hrpush.asm', codeAt = n
   const text = [...sec.CODE, ...sec.BSS, ...sec.RODATA].join('\n');
   const defined = new Set([...text.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)\s*:/gm)].map(m => m[1]));
   const used = new Set(text.match(/[A-Za-z_][A-Za-z0-9_]*/g));
-  const pre = []; for (const [k, v] of Object.entries(S)) if (used.has(k) && !defined.has(k) && v < 0x10000) pre.push(`${k} = ${v}`);
+  const consts = new Set([...text.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map(m => m[1]));
+  const pre = []; for (const [k, v] of Object.entries(S)) if (used.has(k) && !defined.has(k) && !consts.has(k) && v < 0x10000) pre.push(`${k} = ${v}`);
   const lines = [...pre, `* = ${codeAt}`, ...sec.CODE, `* = ${dataAt}`, ...sec.BSS, ...sec.RODATA];
   const r = assemble(lines, { origin: codeAt });
   for (let a = 0; a < 65536; a++) if (r.wrote[a]) mem[a] = r.mem[a];

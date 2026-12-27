@@ -33,11 +33,12 @@ function nearWalls(rig, sec) {
   for (const p of portalOf(rig, sec)) { const o = rig.geo.sectors[p.other]; if (o) for (const e of solidEdges(rig, o)) out.push({ sec: o.s, e }); }
   return out;
 }
-const clearOf = (rig, sec, x, y, skip = null) => { let m = Infinity, w = null; for (const { e } of nearWalls(rig, sec)) { const { d } = segDist(e, x, y); if (d < m) { m = d; w = e; } } return { d: m, w }; };
+// a wall's end is a pillar of radius 384 (the doorway of level 1 is 3.61 units wide: a face's 516 and a pillar's 388 are what fit), a face's radius is 512
+const clearOf = (rig, sec, x, y, skip = null) => { let m = Infinity, w = null; for (const { e } of nearWalls(rig, sec)) { const sd = segDist(e, x, y), d = sd.d + (sd.t < 0 || sd.t > 1 ? R_INNER - 384 : 0); if (d < m) { m = d; w = e; } } return { d: m, w }; };
 
 // ------------------------------------------------------------------ the generator
 function gen() {
-  const cases = []; let id = 0;
+  const cases = [], gates = []; let id = 0;
   const heads = (vx, vy) => { const th = Math.atan2(vx, vy); return ((Math.round(th / (Math.PI * 2) * 64) % 64) + 64) % 64; };
   const hvec = a => [Math.sin(a * Math.PI / 32), Math.cos(a * Math.PI / 32)];
   for (const level of LEVELS) {
@@ -119,9 +120,17 @@ function gen() {
       pc++;
       cases.push({ id: id++, kind: 'door', level, sector: sec.s, edge: e.i, other: e.other, gedge: e.edge, x: Math.round(sx), y: Math.round(sy), a: a0 % 64, frames: 16, keys: 'F' });
     }
+    // ---- gates: a doorway narrower than 4.5 units (the doorway of level 1 is 3.61, level 2's door 4.0, open here) walked straight through from 6 units off: the ends' radius must leave room for the player
+    for (const sec of G.sectors) for (const e of portalOf(rig, sec).concat(sec.edges.filter(q => q.other !== 255 && rig.closed(q.edge)))) {
+      const v = edgeVec(e); if (v.l >= 4.5) continue;
+      const mx = (e.x1 + e.x2) / 2 * U, my = (e.y1 + e.y2) / 2 * U, sx = mx + v.nx * 6 * U, sy = my + v.ny * 6 * U;
+      if (!inside(polyOf(sec), sx, sy)) continue;
+      gates.push({ kind: 'gate', level, sector: sec.s, edge: e.i, other: e.other, gedge: e.edge, x: Math.round(sx), y: Math.round(sy), a: heads(-v.nx, -v.ny), frames: 8, keys: 'F' });
+    }
     // ---- fuzz
     for (let seed = 1; seed <= 6; seed++) cases.push({ id: id++, kind: 'fuzz', level, seed: level * 100 + seed, frames: 400 });
   }
+  for (const g of gates) cases.push({ id: id++, ...g });      // after all the others: the ids of the other cases stay what they were
   return cases;
 }
 
@@ -134,7 +143,7 @@ function play(rig, c, tab) {
     // start where the dump's player is: a valid place
     const m = rig.start; st = { x: m.x, y: m.y, sector: m.sector }; a = m.a;
   }
-  rig.pokes = c.kind === 'door' ? [[rig.S.doorStatus + c.gedge, 1]] : [];
+  rig.pokes = c.kind === 'door' ? [[rig.S.doorStatus + c.gedge, 1]] : c.kind === 'gate' ? [[rig.S.doorStatus + c.gedge, 0]] : [];
   const rnd = prng(c.seed ?? 1);
   for (let f = 0; f < c.frames; f++) {
     let keys = c.keys;
@@ -157,7 +166,7 @@ function play(rig, c, tab) {
   return frames;
 }
 function judge(rig, c, fr) {
-  const G = rig.geo; rig.pokes = c.kind === 'door' ? [[rig.S.doorStatus + c.gedge, 1]] : [];
+  const G = rig.geo; rig.pokes = c.kind === 'door' ? [[rig.S.doorStatus + c.gedge, 1]] : c.kind === 'gate' ? [[rig.S.doorStatus + c.gedge, 0]] : [];
   const _ = null, out = { id: c.id, kind: c.kind, level: c.level, frames: fr.length, cycles: fr.reduce((s, f) => s + f.cycles, 0) / fr.length, maxCycles: Math.max(...fr.map(f => f.cycles)) };
   let minClear = Infinity, outside = 0, below = 0;
   for (const f of fr) {
@@ -198,6 +207,8 @@ function judge(rig, c, fr) {
     out.vertexClear = +(md / U).toFixed(3); out.maxStep = +maxStep.toFixed(0); out.reversals = rev;
   } else if (c.kind === 'portal') {
     out.crossed = fr.some(f => f.sector === c.other);
+  } else if (c.kind === 'gate') {
+    out.crossed = fr.some(f => f.sector === c.other);
   } else if (c.kind === 'door') {
     out.crossed = fr.some(f => f.sector === c.other);
     const sec = G.sectors[c.sector], e = sec.edges[c.edge], f = fr[fr.length - 1]; out.doorClear = +(segDist(e, f.x, f.y).d / U).toFixed(3);
@@ -215,7 +226,7 @@ if (cmd === 'gen') {
   if (c.kind === 'fuzz') { const m = Uint8Array.from(readFileSync(dumps + '/' + c.level + '.0.bin')), S = rig.S, r16 = x => (m[x] | m[x + 1] << 8) << 16 >> 16; rig.start = { x: r16(S._playerx), y: r16(S._playery), sector: m[S._playerSector], a: m[S._playera] }; }
   console.log(JSON.stringify(c));
   const fr = play(rig, c, rig.sinTable()); let px = c.x, py = c.y;
-  for (const [i, f] of fr.entries()) { console.log(String(i).padStart(3), 'x', String(f.x).padStart(6), 'y', String(f.y).padStart(6), 'sec', f.sector, 'step', String(f.x - px).padStart(5), String(f.y - py).padStart(5), 'move', String(f.dx).padStart(5), String(f.dy).padStart(5), 'cyc', f.cycles); px = f.x; py = f.y; }
+  for (const [i, f] of fr.entries()) { console.log(String(i).padStart(3), 'x', String(f.x).padStart(6), 'y', String(f.y).padStart(6), 'sec', f.sector, 'step', String(f.x - px).padStart(5), String(f.y - py).padStart(5), 'move', String(f.dx).padStart(5), String(f.dy).padStart(5), 'cyc', f.cycles, (() => { const sec = rig.geo.sectors[f.sector]; if (!sec) return 'NOSECTOR'; let ok = inside(polyOf(sec), f.x, f.y); if (!ok) { let md = Infinity; for (const e of sec.edges) md = Math.min(md, segDist(e, f.x, f.y).d); ok = md < TOL; } return (ok ? '' : 'OUTSIDE ') + 'clear ' + (clearOf(rig, sec, f.x, f.y).d / U).toFixed(2); })()); px = f.x; py = f.y; }
 } else if (cmd === 'run') {
   const cases = JSON.parse(readFileSync(a3 ?? 'mjs/tests/pushcases.json', 'utf8')).filter(c => LEVELS.includes(c.level));
   const tabs = new Map(), res = [];
@@ -233,7 +244,7 @@ if (cmd === 'gen') {
 function report(res) {
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0, f = (x, d = 0) => x.toFixed(d);
   console.log('kind     cases frames  cyc/frame(mean)  cyc max   below-radius frames  outside frames  min clearance   frames pushed  cyc/pushed frame  cyc/free frame');
-  for (const k of ['slide', 'corner', 'pillar', 'portal', 'door', 'fuzz']) {
+  for (const k of ['slide', 'corner', 'pillar', 'portal', 'door', 'gate', 'fuzz']) {
     const r = res.filter(x => x.kind === k); if (!r.length) continue;
     console.log(k.padEnd(8), String(r.length).padStart(5), String(r.reduce((s, x) => s + x.frames, 0)).padStart(6), f(mean(r.map(x => x.cycles))).padStart(12), String(Math.max(...r.map(x => x.maxCycles))).padStart(10),
       String(r.reduce((s, x) => s + x.below, 0)).padStart(14), String(r.reduce((s, x) => s + x.outside, 0)).padStart(16), String(Math.min(...r.map(x => x.minClear))).padStart(14), String(r.reduce((s, x) => s + x.hitFrames, 0)).padStart(14), f(r.reduce((s, x) => s + x.hitCycles, 0) / Math.max(1, r.reduce((s, x) => s + x.hitFrames, 0))).padStart(16), f(r.reduce((s, x) => s + x.freeCycles, 0) / Math.max(1, r.reduce((s, x) => s + x.frames - x.hitFrames, 0))).padStart(15));
@@ -247,6 +258,7 @@ function report(res) {
   const co = res.filter(x => x.kind === 'corner'); if (co.length) console.log(`\ncorners: ${co.length} cases, final clearance min ${Math.min(...co.map(x => x.cornerClear))} mean ${f(mean(co.map(x => x.cornerClear)), 3)}, jitter in the last 10 frames: worst ${Math.max(...co.map(x => x.jitter))} raw, mean ${f(mean(co.map(x => x.jitter)), 1)}`);
   const pi = res.filter(x => x.kind === 'pillar'); if (pi.length) console.log(`pillars: ${pi.length} cases, closest to the vertex ${Math.min(...pi.map(x => x.vertexClear))} units, largest step ${Math.max(...pi.map(x => x.maxStep))}, reversing frames ${pi.reduce((s, x) => s + x.reversals, 0)}`);
   const dr = res.filter(x => x.kind === 'door'); if (dr.length) console.log(`closed doors: ${dr.length} cases, crossed ${dr.filter(x => x.crossed).length}, closest to the door ${Math.min(...dr.map(x => x.doorClear))} units`);
+  const ga = res.filter(x => x.kind === 'gate'); if (ga.length) console.log(`gates (narrow doorways walked straight through): ${ga.length} cases, crossed ${ga.filter(x => x.crossed).length}`);
   const po = res.filter(x => x.kind === 'portal'); if (po.length) console.log(`portals: ${po.length} cases, crossed ${po.filter(x => x.crossed).length}`);
 }
 export { report };

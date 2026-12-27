@@ -19,6 +19,8 @@
 !ifopt HALFRES=1
 
 PP_RIN = 512	; the radius at which a wall is touched (raw units)
+PP_VIN = 384	; the radius of a wall's end (a pillar): smaller than a face's, because of the doorway of level 1: 3.61 units (924 raw) between a wall's end and the face of another wall that meets the doorway at a right angle; 516 + 388 fits
+PP_VOUT = 388
 PP_ROUT = 516	; and the distance the player is put at: a little further, so that the next frame's compare of an unmoved player does not touch again
 
 !segment BSS
@@ -54,6 +56,8 @@ pwEy:
 	!fill 12, 0
 pwLH:
 	!fill 12, 0
+pwJ:
+	!fill 12, 0	; bit 0: the wall's start is the end of an open portal (a jamb), bit 1: its end is the start of one
 pcX1:
 	!fill 8, 0
 pcY1:
@@ -98,6 +102,10 @@ evLH:
 	!fill 1, 0
 evMode:
 	!fill 1, 0	; 0: a wall, 1: an open portal
+evJ:
+	!fill 1, 0
+evJv:
+	!fill 1, 0
 evpx:
 	!fill 2, 0	; the player from the edge's start (raw)
 evpy:
@@ -200,15 +208,7 @@ ppAdv:
 	lda #0
 	sta ppK
 	beq ppRl
-ppFail:
-	lda _playeroldx	; no way out within the looks: the player does not move this frame
-	sta _playerx
-	lda _playeroldx+1
-	sta _playerx+1
-	lda _playeroldy
-	sta _playery
-	lda _playeroldy+1
-	sta _playery+1
+ppFail:	; no way out within the looks (two walls too close for the radii: a doorway of 3.61 units between a wall's end of radius 448 and a face of radius 516): the last position stays, at most a few raw units inside one of them
 
 ; ---- the portals: has the player's point crossed one?
 ppCross:
@@ -412,12 +412,48 @@ ppMx:
 	adc #3
 	ldx ppNW
 	sta pwLH,x
+	ldy ppI	; the jambs: the edge before this one and the edge after it, open portals?
+	dey
+	bpl ppJp
+	ldy ppNv
+	dey
+ppJp:
+	jsr ppOpen
+	lda #0
+	rol
+	sta tmp1
+	ldy ppJ
+	jsr ppOpen
+	bcc ppJn
+	lda tmp1
+	ora #2
+	sta tmp1
+ppJn:
+	ldx ppNW
+	lda tmp1
+	sta pwJ,x
 	inc ppNW
 ppEnext:
 	ldy ppI
 	iny
 	cpy ppNv
 	jne ppE
+	rts
+
+; Y = a local edge of the sector (ptr2, ptr3): C set when it is an open portal (not a wall, not a closed door)
+ppOpen:
+	lda (ptr3),y
+	cmp #$ff
+	beq ppOn
+	lda (ptr2),y
+	tax
+	lda doorStatus,x
+	and #$0f
+	bne ppOn
+	sec
+	rts
+ppOn:
+	clc
 	rts
 
 ; the current edge's start and vector from the vertex cache
@@ -452,6 +488,8 @@ ppEval:
 	sta evey
 	lda pwLH,x
 	sta evLH
+	lda pwJ,x
+	sta evJ
 	jmp ppEv1
 ppLoadC:
 	lda pcX1,x
@@ -850,6 +888,9 @@ ppOf:
 
 ; ---- the ends: the player from the near vertex (the start when D < 0, the end otherwise), pushed radially when within 512
 ppVert2:
+	lda evJ	; is this end a jamb (next to an open portal)?
+	and #2
+	sta evJv
 	lda evpx	; the end: p - e * 256
 	sta evVx
 	lda evpx+1
@@ -869,6 +910,9 @@ ppVert1:
 	clc	; a portal's ends are not pushed from
 	rts
 ppV1w:
+	lda evJ
+	and #1
+	sta evJv
 	lda evpx
 	sta evVx
 	lda evpx+1
@@ -933,20 +977,99 @@ ppVcy:
 	sta evLy
 	stx evLy+1
 	jsr ppHyp
-	lda evLn+1	; touching if r < 512: L(r) < 256 (log2's convention)
+	lda evLn+1	; touching if r < 512 (L(r) < 256 in log2's convention: 256 * (log2 r - 8)); a jamb: r < 384 (L < 150)
 	bmi ppVt
 	jne ppNoTouch
+	lda evJv
+	beq ppVt
+	lda evLn
+	cmp #150
+	jcs ppNoTouch
 ppVt:
+	lda evJv	; the radius 516 everywhere but at a jamb: the push from a corner's vertex puts the player on one ray, so that he comes to rest at one place in a corner
+	jeq ppVok
+	; a long step can land just past a wall's end, and the radial push would then put the player on the far side of it: when the old position and the new one are on opposite sides of the vertex
+	; (v_old . v_new < 0, v_old >> 3 is a signed byte) the player stays where he was
+	lda _playeroldx
+	sec
+	sbc _playerx
+	sta evM
+	lda _playeroldx+1
+	sbc _playerx+1
+	sta evM+1
+	lda evM
+	clc
+	adc evVx
+	sta evM
+	lda evM+1
+	adc evVx+1
+	sta evM+1
+	jsr ppSh3
+	lda evM
+	jsr _fastMultiplySetup16x8e24
+	lda evVx
+	ldx evVx+1
+	jsr _fastMultiply16x8e24
+	sta evD
+	stx evD+1
+	lda sreg
+	sta evD+2
+	lda _playeroldy
+	sec
+	sbc _playery
+	sta evM
+	lda _playeroldy+1
+	sbc _playery+1
+	sta evM+1
+	lda evM
+	clc
+	adc evVy
+	sta evM
+	lda evM+1
+	adc evVy+1
+	sta evM+1
+	jsr ppSh3
+	lda evM
+	jsr _fastMultiplySetup16x8e24
+	lda evVy
+	ldx evVy+1
+	jsr _fastMultiply16x8e24
+	clc
+	adc evD
+	sta evD
+	txa
+	adc evD+1
+	sta evD+1
+	lda sreg
+	adc evD+2
+	jpl ppVok
+	lda _playeroldx
+	sta _playerx
+	lda _playeroldx+1
+	sta _playerx+1
+	lda _playeroldy
+	sta _playery
+	lda _playeroldy+1
+	sta _playery+1
+	sec
+	rts
+ppVok:
 	lda evLn
 	ldx evLn+1
 	jsr exp2
 	sta evS	; r
 	stx evS+1
 	lda #<PP_ROUT
+	ldx #>PP_ROUT
+	ldy evJv
+	beq ppVo
+	lda #<PP_VOUT
+	ldx #>PP_VOUT
+ppVo:
 	sec
 	sbc evS
 	sta evS
-	lda #>PP_ROUT
+	txa
 	sbc evS+1
 	sta evS+1
 	; the direction: v / r
@@ -977,6 +1100,18 @@ ppVqx:
 	sta evQy
 ppVqy:
 	jmp ppApply
+
+; evM (16 bits, signed) >> 3
+ppSh3:
+	ldx #3
+ppSh3a:
+	lda evM+1
+	cmp #$80
+	ror evM+1
+	ror evM
+	dex
+	bne ppSh3a
+	rts
 
 ; ---- log2 of an 8-bit (A) or 16-bit (A, X) unsigned value in log2's convention (256 * (log2 x - 8), signed 16 bits); a zero is $8000
 ppLog8:
