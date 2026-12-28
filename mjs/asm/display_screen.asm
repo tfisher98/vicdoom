@@ -240,7 +240,11 @@ mlCol:
 	!byte 0
 
 _meltScreen:
-; A - the health: 0 (dead): the view melts until RETURN is pressed, else for 180 frames (a level won)
+; A - the health: 0 (dead): the view melts until RETURN is pressed, else for 180 frames (a level won). Only while the view is shown (the game mode): in the text mode it is not there to melt.
+	bit cqActive
+	bmi mlOn
+	rts
+mlOn:
 ; The 40 columns of the buffer the display shows run down the 40 bands (the bands' pages, bank 1; a cell's code is its pixels, whichever band it is in): each frame 12 random columns move down one band and the top
 ; cell of each is empty.
 	sta mlHealth

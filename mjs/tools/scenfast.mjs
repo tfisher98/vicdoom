@@ -5,10 +5,10 @@
 import { Machine } from './machine.mjs';
 
 export async function runScenarioFast(d64, imgDir, sc, { log = () => {}, setup, onReply, onEarly, onHit } = {}) {
-  if (setup || onReply || onEarly || onHit) throw new Error('scenario options setup / onReply / onEarly / onHit need x128 (HEADLESS=0)');
+  if (onReply || onEarly || onHit) throw new Error('scenario options setup / onReply / onEarly / onHit need x128 (HEADLESS=0)');
   const m = new Machine(d64, imgDir, { log });
   const hex = n => n.toString(16);
-  m.boot();
+  m.boot(); if (setup) setup(m);
   const RI = m.addr('_readInput');
   const zp = m.vars.filter(v => v.seg === 'ZP');
   const out = {};

@@ -2503,7 +2503,35 @@ _main_L05EE:
 	lda #0
 	sta mapTimerOn
 !ifopt HALFRES=1
-	jsr _cq_leave	; the end of the level loads music from the disk: the raster IRQ chain would write $dd00 over the KERNAL's serial bus bits
+; the message goes to the HUD and the view melts while it is still shown (the game mode); then the game mode is left: the end of the level loads music from the disk, the raster IRQ chain would write
+; $dd00 over the KERNAL's serial bus bits (the text printed after it, and the melt call, are the text mode's: the melt of a view that is not shown is not done)
+	lda _clev
+	bne dm_leave
+	lda #$02
+	jsr _textcolor
+	lda #$05
+	sta tmp3
+	lda #$0D
+	sta tmp4
+	lda _health
+	bne dm_won
+	lda #<(vicdoom__L0001+473)	; "you are dead"
+	ldx #>(vicdoom__L0001+473)
+	jsr _cputsxy
+	lda #$0F
+	sta tmp4
+	lda #<(vicdoom__L0001+486)	; "press return"
+	ldx #>(vicdoom__L0001+486)
+	bne dm_say
+dm_won:
+	lda #<(vicdoom__L0001+499)	; "map complete"
+	ldx #>(vicdoom__L0001+499)
+dm_say:
+	jsr _cputsxy
+	lda _health
+	jsr _meltScreen
+dm_leave:
+	jsr _cq_leave
 !endif
 ; if (!clev)
 	lda _clev
