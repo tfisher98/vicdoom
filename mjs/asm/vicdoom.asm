@@ -1035,354 +1035,222 @@ _preparePickupMessage:	; .proc _preparePickupMessage
 			; .endproc
 
 ; ---------------------------------------------------------------
-; void __near__ __fastcall__ checkSectorForPickups (unsigned char)
+; void __near__ __fastcall__ checkSectorForPickups (unsigned char sec)
 ; ---------------------------------------------------------------
-
-!segment CODE
-
-_checkSectorForPickups:	; .proc _checkSectorForPickups
+; The player picks up the first object of the sector that is a pickup, is less than 3 units away and does something for him: it is taken (or, a corpse with ammo, turns into a corpse), his
+; HUD is drawn again and the message says what he got. At most one pickup a call. A shotgun or a chaingun he has already is ammunition; a pickup that is no use (armor, health, ammunition
+; he has enough of) stays where it is and the search goes on.
 
 !segment BSS
 
-_checkSectorForPickups_L0343:
-	!fill 1, $00
-_checkSectorForPickups_L0344:
-	!fill 1, $00
-_checkSectorForPickups_L0345:
-	!fill 1, $00
-_checkSectorForPickups_L0346:
-	!fill 2, $00
-_checkSectorForPickups_L0347:
-	!fill 2, $00
-_checkSectorForPickups_L0365:
-	!fill 1, $00
-_checkSectorForPickups_L0367:
-	!fill 1, $00
-_checkSectorForPickups_L0380:
-	!fill 1, $00
+cspO:
+	!fill 1, $00	; the object
+cspT:
+	!fill 1, $00	; its type
+cspP:
+	!fill 1, $00	; what it gives him (its type, or bullets)
+cspR:
+	!fill 1, $00	; 1: the object is removed when he has taken it (a corpse with ammo stays)
 
 !segment CODE
 
-; {
-	sta _checkSectorForPickups_args
-; for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
+cspKeyMask:
+	!byte 2, 4, 8	; the red, green and blue card (the types 9, 10, 11)
+cspWeapon:
+	!byte 1, 3, 4	; the chainsaw, the shotgun and the chaingun (the types 16, 17, 18): the weapon's number
+
+_checkSectorForPickups:
 	jsr _getFirstObjectInSector
-_checkSectorForPickups_L0707:
-	sta _checkSectorForPickups_L0343
-	cmp #$FF
-	jeq _checkSectorForPickups_ret
-; objectType = getObjectType(o);
-	lda _checkSectorForPickups_L0343
+csp_object:
+	cmp #$ff
+	jeq csp_ret
+	sta cspO
 	jsr _getObjectType
-	sta _checkSectorForPickups_L0344
-; if (isPickup(objectType))
+	sta cspT
 	jsr _isPickup
 	tax
-	jeq _checkSectorForPickups_L034A
-; dx = getObjectX(o) - playerx;
-	lda _checkSectorForPickups_L0343
+	jeq csp_more
+	lda cspO	; within 3 units (the distance of his position)
 	jsr _getObjectX
 	sec
 	sbc _playerx
-	sta _checkSectorForPickups_L0346
+	sta _P_ApproxDistance_args
 	txa
 	sbc _playerx+1
-	sta _checkSectorForPickups_L0346+1
-; dy = getObjectY(o) - playery;
-	lda _checkSectorForPickups_L0343
+	sta _P_ApproxDistance_args+1
+	lda cspO
 	jsr _getObjectY
 	sec
 	sbc _playery
-	sta _checkSectorForPickups_L0347
+	pha
 	txa
 	sbc _playery+1
-	sta _checkSectorForPickups_L0347+1
-; d = P_ApproxDistance(dx, dy);
-	lda _checkSectorForPickups_L0346
-	ldx _checkSectorForPickups_L0346+1
-	sta _P_ApproxDistance_args
-	stx _P_ApproxDistance_args+1
-	lda _checkSectorForPickups_L0347
-	ldx _checkSectorForPickups_L0347+1
+	tax
+	pla
 	jsr _P_ApproxDistance
-	sta _checkSectorForPickups_L0345
-; if (d < 3)
 	cmp #$03
-	jcs _checkSectorForPickups_L034A
-; char pickupType = objectType;
-	lda _checkSectorForPickups_L0344
-	sta _checkSectorForPickups_L0365
-; char remove = 1;
-	lda #$01
-	sta _checkSectorForPickups_L0367
-; if (objectType == kOT_PossessedCorpseWithAmmo)
-	lda _checkSectorForPickups_L0344
-	cmp #$14
-	bne _checkSectorForPickups_L0369
-; setObjectType(o, kOT_PossessedCorpse);
-	lda _checkSectorForPickups_L0343
+	jcs csp_more
+	lda cspT
+	sta cspP
+	ldx #$01
+	stx cspR
+	cmp #$14	; a corpse with ammo: bullets, and a corpse from now on
+	bne csp_gun
+	lda cspO
 	sta _setObjectType_args
 	lda #$13
 	jsr _setObjectType
-; remove = 0;
 	lda #$00
-	sta _checkSectorForPickups_L0367
-; pickupType = kOT_Bullets;
-	lda #$07
-	sta _checkSectorForPickups_L0365
-; if (objectType == kOT_Shotgun && weapons[3])
-_checkSectorForPickups_L0369:
-	lda _checkSectorForPickups_L0344
+	sta cspR
+	beq csp_bullets
+csp_gun:
+	ldx #$03	; a shotgun or a chaingun he has: bullets
 	cmp #$11
-	bne _checkSectorForPickups_L0372
-	lda _weapons+3
-	beq _checkSectorForPickups_L0372
-; pickupType = kOT_Bullets;
-	lda #$07
-	sta _checkSectorForPickups_L0365
-; if (objectType == kOT_Chaingun && weapons[4])
-_checkSectorForPickups_L0372:
-	lda _checkSectorForPickups_L0344
+	beq csp_have
+	ldx #$04
 	cmp #$12
-	bne _checkSectorForPickups_L0379
-	lda _weapons+4
-	beq _checkSectorForPickups_L0379
-; pickupType = kOT_Bullets;
+	bne csp_what
+csp_have:
+	lda _weapons,x
+	beq csp_what
+csp_bullets:
 	lda #$07
-	sta _checkSectorForPickups_L0365
-; char pickedUp = 0;
-_checkSectorForPickups_L0379:
-	lda #$00
-	sta _checkSectorForPickups_L0380
-; switch (pickupType)
-	lda _checkSectorForPickups_L0365
-; }
+	sta cspP
+csp_what:
+	lda cspP
 	cmp #$05
-	beq _checkSectorForPickups_L0386
+	beq csp_green
 	cmp #$06
-	beq _checkSectorForPickups_L0390
+	beq csp_blue
 	cmp #$07
-	beq _checkSectorForPickups_L039A
+	beq csp_ammo
 	cmp #$08
-	jeq _checkSectorForPickups_L03B8
-	cmp #$09
-	jeq _checkSectorForPickups_L03C9
-	cmp #$0A
-	jeq _checkSectorForPickups_L03CF
-	cmp #$0B
-	jeq _checkSectorForPickups_L03D5
-	cmp #$10
-	jeq _checkSectorForPickups_L03DB
-	cmp #$11
-	jeq _checkSectorForPickups_L03E4
-	cmp #$12
-	jeq _checkSectorForPickups_L03ED
-	jmp _checkSectorForPickups_L0384
-; if (armor < 100)
-_checkSectorForPickups_L0386:
+	jeq csp_medkit
+	sec
+	sbc #$09
+	cmp #$03
+	jcc csp_key	; a card: the types 9, 10, 11
+	lda cspP
+	sec
+	sbc #$10
+	cmp #$03
+	jcc csp_arm	; a weapon: the types 16, 17, 18
+	jmp csp_more
+csp_green:
 	lda _armor
-	cmp #$64
-	jcs _checkSectorForPickups_L0384
-; armor = 100;
-	lda #$64
-	sta _armor
-; combatArmor = 0;
-	lda #$00
-	sta _combatArmor
-; break;
-	jmp _checkSectorForPickups_L0708
-; if (armor < 200)
-_checkSectorForPickups_L0390:
+	cmp #100
+	jcs csp_more
+	lda #100
+	ldx #$00
+	beq csp_armor
+csp_blue:
 	lda _armor
-	cmp #$C8
-	jcs _checkSectorForPickups_L0384
-; armor = 200;
-	lda #$C8
+	cmp #200
+	jcs csp_more
+	lda #200
+	ldx #$01
+csp_armor:
 	sta _armor
-; combatArmor = 1;
-	lda #$01
-	sta _combatArmor
-; break;
-	jmp _checkSectorForPickups_L0706
-; if (weapons[3])
-_checkSectorForPickups_L039A:
-	lda _weapons+3
-	beq _checkSectorForPickups_L039E
-; if (shells < 50 && (P_Random()&64))
+	stx _combatArmor
+	jmp csp_got
+csp_ammo:
+	lda _weapons+3	; with the shotgun, shells now and then (a random fourth of the pickups)
+	beq csp_bullet
 	lda _shells
-	cmp #$32
-	bcs _checkSectorForPickups_L039E
+	cmp #50
+	bcs csp_bullet
 	jsr _P_Random
 	and #$40
-	beq _checkSectorForPickups_L039E
-; shells += 4;
-	lda #$04
+	beq csp_bullet
+	lda _shells
 	clc
-	adc _shells
+	adc #$04
+	cmp #51
+	bcc csp_shells
+	lda #50
+csp_shells:
 	sta _shells
-; if (shells > 50) shells = 50;
-	cmp #$33
-	bcc _checkSectorForPickups_L03A5
-	lda #$32
-	sta _shells
-; pickedUp = 1;
-_checkSectorForPickups_L03A5:
-	lda #$01
-	sta _checkSectorForPickups_L0380
-; if (!pickedUp && bullets < 99)
-_checkSectorForPickups_L039E:
-	lda _checkSectorForPickups_L0380
-	jne _checkSectorForPickups_L0384
+	jmp csp_got
+csp_bullet:
 	lda _bullets
-	cmp #$63
-	bcs _checkSectorForPickups_L0384
-; bullets += 10;
-	lda #$0A
+	cmp #99
+	jcs csp_more
 	clc
-	adc _bullets
+	adc #$0a
+	cmp #100
+	bcc csp_bullets_ok
+	lda #99
+csp_bullets_ok:
 	sta _bullets
-; if (bullets > 99) bullets = 99;
-	cmp #$64
-	bcc _checkSectorForPickups_L0708
-	lda #$63
-	sta _bullets
-; break;
-	jmp _checkSectorForPickups_L0708
-; if (health < 100)
-_checkSectorForPickups_L03B8:
+	jmp csp_got
+csp_medkit:
+	lda _health	; health < 100 (signed)
+	sec
+	sbc #100
+	bvc csp_h1
+	eor #$80
+csp_h1:
+	jpl csp_more
 	lda _health
-	sec
-	sbc #$64
-	bvc _checkSectorForPickups_L03BC
-	eor #$80
-_checkSectorForPickups_L03BC:
-	bpl _checkSectorForPickups_L0384
-; health += 25;
-	lda #$19
 	clc
-	adc _health
+	adc #25
 	sta _health
-; if (health > 100) health = 100;
-	sec
-	sbc #$65
-	bvs _checkSectorForPickups_L03C3
+	sec		; more than 100: 100
+	sbc #101
+	bvc csp_h2
 	eor #$80
-_checkSectorForPickups_L03C3:
-	bpl _checkSectorForPickups_L0708
-	lda #$64
+csp_h2:
+	bmi csp_got
+	lda #100
 	sta _health
-; break;
-	jmp _checkSectorForPickups_L0708
-; addKeyCard(2);
-_checkSectorForPickups_L03C9:
-	lda #$02
+	bne csp_got
+csp_key:
+	tax
+	lda cspKeyMask,x
 	jsr _addKeyCard
-; break;
-	jmp _checkSectorForPickups_L0708
-; addKeyCard(4);
-_checkSectorForPickups_L03CF:
-	lda #$04
-	jsr _addKeyCard
-; break;
-	jmp _checkSectorForPickups_L0708
-; addKeyCard(8);
-_checkSectorForPickups_L03D5:
-	lda #$08
-	jsr _addKeyCard
-; break;
-	jmp _checkSectorForPickups_L0708
-; weapons[1] = 1;
-_checkSectorForPickups_L03DB:
+	jmp csp_got
+csp_arm:
+	tax
+	ldy cspWeapon,x
 	lda #$01
-	sta _weapons+1
-; weapon = 1;
-	sta _weapon
-; break;
-	jmp _checkSectorForPickups_L0706
-; weapons[3] = 1;
-_checkSectorForPickups_L03E4:
-	lda #$01
-	sta _weapons+3
-; weapon = 3;
-	lda #$03
-; break;
-	jmp _checkSectorForPickups_L0709
-; weapons[4] = 1;
-_checkSectorForPickups_L03ED:
-	lda #$01
-	sta _weapons+4
-; weapon = 4;
-	lda #$04
-_checkSectorForPickups_L0709:
-	sta _weapon
-; pickedUp = 1;
-_checkSectorForPickups_L0708:
-	lda #$01
-_checkSectorForPickups_L0706:
-	sta _checkSectorForPickups_L0380
-; if (pickedUp)
-_checkSectorForPickups_L0384:
-	lda _checkSectorForPickups_L0380
-	beq _checkSectorForPickups_L034A
-; drawHudAmmo();
+	sta _weapons,y
+	sty _weapon
+csp_got:
 	jsr _drawHudAmmo
-; drawHudHealth();
 	jsr _drawHudHealth
-; drawHudArmor();
 	jsr _drawHudArmor
-; preparePickupMessage();
 	jsr _preparePickupMessage
-; printCentered("you got the", 14);
-	lda #<(vicdoom__L0001+303)
+	lda #<(vicdoom__L0001+303)	; "you got the"
 	ldx #>(vicdoom__L0001+303)
 	sta _printCentered_args+1
 	stx _printCentered_args+2
-	lda #$0E
+	lda #$0e
 	jsr _printCentered
-; printCentered(pickupNames[pickupType - kOT_GreenArmor], 15);
-	ldx #$00
-	lda _checkSectorForPickups_L0365
-	jsr decax5
-	jsr aslax1
-	clc
-	adc #<(_pickupNames)
+	lda cspP	; its name
+	sec
+	sbc #$05
+	asl a
 	tay
-	txa
-	adc #>(_pickupNames)
-	tax
-	tya
-	sta ptr1
-	stx ptr1+1
-	ldy #$01
-	lda (ptr1),y
-	sta _printCentered_args+2
-	tax
-	dey
-	lda (ptr1),y
+	lda _pickupNames,y
 	sta _printCentered_args+1
-	lda #$0F
+	lda _pickupNames+1,y
+	sta _printCentered_args+2
+	lda #$0f
 	jsr _printCentered
-; if (remove)
-	lda _checkSectorForPickups_L0367
-	jeq _checkSectorForPickups_ret
-; setObjectSector(o, -1);
-	lda _checkSectorForPickups_L0343
+	lda cspR
+	jeq csp_ret
+	lda cspO
 	sta _setObjectSector_args
-	lda #$FF
+	lda #$ff
 	jsr _setObjectSector
-; ++numItemsGot;
 	inc _numItemsGot
-; break;
+csp_ret:
 	rts
-; for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
-_checkSectorForPickups_L034A:
-	lda _checkSectorForPickups_L0343
+csp_more:
+	lda cspO
 	jsr _getNextObjectInSector
-	jmp _checkSectorForPickups_L0707
+	jmp csp_object
 
-_checkSectorForPickups_ret:
-	rts
-			; .endproc
 
 ; ---------------------------------------------------------------
 ; void __near__ checkForPickups (void)
@@ -2886,11 +2754,6 @@ _oldPlayerInFrontOfEdge_args:
 !segment BSS
 ; _addExplodingBarrel: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _addExplodingBarrel_args:
-	!fill 1, $00
-
-!segment BSS
-; _checkSectorForPickups: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
-_checkSectorForPickups_args:
 	!fill 1, $00
 
 !segment BSS

@@ -44,6 +44,7 @@ if (CQ) {
   step('CHARQUAD: a pose that made the projection wrap (vertex at y=2, x=-2738) shows its walls', () => node('test-charquad.mjs', ['pose', NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
   step('CHARQUAD: the level change path (summary screens, loads of levels 2-9) runs through', () => node('test-charquad.mjs', ['levels', NEW, IMG]).trim().split('\n').at(-1));
 } else step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+if (process.env.HEADLESS === '1') step('pickups: every type, near and far, armor, ammunition, health, weapons, keys, the object, the message (4000 cases against the C rules)', () => node('test-pickups.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 step('automap draws on the window of the build (map, player arrow, cells)', () => node('test-automap.mjs', [NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
 console.log(fail ? `\n${fail} step(s) FAILED` : '\nALL PASS');
 process.exit(fail ? 1 : 0);

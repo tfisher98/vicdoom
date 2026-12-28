@@ -1402,14 +1402,6 @@
    "converted": false
   },
   {
-   "name": "_checkSectorForPickups",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 1,
-   "callers": 1,
-   "converted": true
-  },
-  {
    "name": "_checkForPickups",
    "kind": "C",
    "module": "vicdoom",
@@ -2200,6 +2192,14 @@
    "argBytes": null,
    "callers": 4,
    "converted": false
+  },
+  {
+   "name": "_checkSectorForPickups",
+   "kind": "C",
+   "module": "vicdoom",
+   "argBytes": null,
+   "callers": 1,
+   "converted": true
   }
  ]
 }
