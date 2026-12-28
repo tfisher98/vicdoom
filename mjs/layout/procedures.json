@@ -590,7 +590,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 5,
+   "callers": 4,
    "converted": false
   },
   {
@@ -646,7 +646,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 7,
+   "callers": 6,
    "converted": true
   },
   {
@@ -678,7 +678,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 6,
+   "callers": 4,
    "converted": true
   },
   {
@@ -1277,7 +1277,7 @@
    "name": "_try_move",
    "kind": "C",
    "module": "p_enemy",
-   "argBytes": 4,
+   "argBytes": null,
    "callers": 1,
    "converted": true
   },

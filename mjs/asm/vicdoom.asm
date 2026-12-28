@@ -2719,8 +2719,6 @@ _checkForPickups_L0409:
 	!fill 1, $00
 _checkForPickups_L040A:
 	!fill 1, $00
-_checkForPickups_L0418:
-	!fill 1, $00
 _checkForPickups_L041C:
 	!fill 1, $00
 
@@ -2731,8 +2729,8 @@ _checkForPickups_L041C:
 	lda _playerSector
 	jsr _checkSectorForPickups
 ; secNumVerts = getNumVerts(playerSector);
-	lda _playerSector
-	jsr _getNumVerts
+	ldx _playerSector
+	lda secNumVerts,x
 	sta _checkForPickups_L040A
 ; for (i = 0; i < secNumVerts; ++i)
 	lda #$00
@@ -2741,21 +2739,16 @@ _checkForPickups_L0410:
 	lda _checkForPickups_L0409
 	cmp _checkForPickups_L040A
 	bcs _checkForPickups_L0411
-; char edgeGlobalIndex = getEdgeIndex(curSector, i);
-	lda _curSector
-	sta _getEdgeIndex_args
-	lda _checkForPickups_L0409
-	jsr _getEdgeIndex
-	sta _checkForPickups_L0418
-; char thatSector = getOtherSector(edgeGlobalIndex, curSector);
-	sta _getOtherSector_args
-	lda _curSector
-	jsr _getOtherSector
-	sta _checkForPickups_L041C
-; if (thatSector != 0xff && !isDoorClosed(edgeGlobalIndex))
+; the sector across the edge i of curSector (a call below clobbers the pointers: set each time)
+	ldx _curSector
+	jsr secSlots
+	ldy _checkForPickups_L0409
+	lda (ptr3),y
 	cmp #$FF
 	beq _checkForPickups_L0412
-	lda _checkForPickups_L0418
+	sta _checkForPickups_L041C
+; if (thatSector != 0xff && !isDoorClosed(edgeGlobalIndex))
+	lda (ptr2),y
 	jsr _isDoorClosed
 	tax
 	bne _checkForPickups_L0412
@@ -4033,10 +4026,12 @@ _main_L0685:
 	cmp #$06
 	bne _main_L06B1
 ; char otherSec = getOtherSector(itemAtCenterOfView, playerSector);
-	lda _itemAtCenterOfView
-	sta _getOtherSector_args
-	lda _playerSector
-	jsr _getOtherSector
+	ldx _itemAtCenterOfView	; the edge's first sector, unless that is the player's: the second
+	lda edgeSec1,x
+	cmp _playerSector
+	bne _main_L0685a
+	lda edgeSec2,x
+_main_L0685a:
 	sta _main_L06A8
 ; if (otherSec < playerSector)
 	cmp _playerSector

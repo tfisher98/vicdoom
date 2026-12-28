@@ -70,27 +70,7 @@ _try_move:
 	tax
 	lda secNumVerts,x
 	sta mvN
-	lda secBaseLo,x	; the sector's slots: vertices, edges, the sector across
-	clc
-	adc #<slotVert
-	sta ptr1
-	lda secBaseHi,x
-	adc #>slotVert
-	sta ptr1+1
-	lda secBaseLo,x
-	clc
-	adc #<slotEdge
-	sta ptr2
-	lda secBaseHi,x
-	adc #>slotEdge
-	sta ptr2+1
-	lda secBaseLo,x
-	clc
-	adc #<slotOther
-	sta ptr3
-	lda secBaseHi,x
-	adc #>slotOther
-	sta ptr3+1
+	jsr secSlots	; the sector's slots: vertices, edges, the sector across
 	ldy #0
 	sty mvI
 	lda (ptr1),y

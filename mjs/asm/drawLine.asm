@@ -519,6 +519,63 @@ offsetAndScaleVerts:	; .proc offsetAndScaleVerts
 	jmp offsetAndScaleVert1
 			; .endproc
 
+!ifopt HALFRES=1
+automap_drawSector:
+; A - the sector: its walls that were seen (edgesSeen) are drawn
+	sta drawLine__sectorIndex
+	tax
+	lda secNumVerts,x
+	sta drawLine__numVerts
+	lda #0
+	sta drawLine__edgeIndex
+automap_drawSector_top_loop:
+	ldx drawLine__sectorIndex
+	jsr secSlots
+	ldy drawLine__edgeIndex
+	lda (ptr3),y	; a wall (not a portal)
+	bpl automap_drawSector_top_next
+	lda (ptr2),y	; that was seen
+	tay
+	and #7
+	tax
+	tya
+	lsr
+	lsr
+	lsr
+	tay
+	lda edgesSeen,y
+	and shift,x
+	beq automap_drawSector_top_next
+	ldx drawLine__edgeIndex	; the edge's end: the next vertex
+	inx
+	cpx drawLine__numVerts
+	bne automap_drawSector_top_skip
+	ldx #0
+automap_drawSector_top_skip:
+	stx secondVertexIndex
+	ldy drawLine__edgeIndex
+	lda (ptr1),y
+	tay
+	lda vertX,y
+	sta x0
+	lda vertY,y
+	sta y0
+	ldy secondVertexIndex
+	lda (ptr1),y
+	tay
+	lda vertX,y
+	sta x1
+	lda vertY,y
+	sta y1
+	jsr offsetAndScaleVerts
+	jsr drawLine
+automap_drawSector_top_next:
+	inc drawLine__edgeIndex
+	lda drawLine__edgeIndex
+	cmp drawLine__numVerts
+	jne automap_drawSector_top_loop
+	rts
+!else
 automap_drawSector:	; .proc automap_drawSector
 	sta drawLine__sectorIndex
 	jsr _getNumVerts
@@ -585,6 +642,7 @@ automap_drawSector_top_next:
 drawLine_u15:
 	rts
 			; .endproc
+!endif
 
 drawPlayer:	; .proc drawPlayer
 	lda player_a

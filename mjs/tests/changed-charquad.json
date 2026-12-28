@@ -177,5 +177,6 @@
  "_try_move_L0229": "HALFRES=1: try_move is by hand (asm/hrmove.asm), its C locals (static storage in the cc65 version) are gone; the monsters' and fireballs' moves are the same, step for step (tools/movetest.mjs)",
  "_try_move_L0225": "HALFRES=1: try_move is by hand (asm/hrmove.asm), its C locals (static storage in the cc65 version) are gone; the monsters' and fireballs' moves are the same, step for step (tools/movetest.mjs)",
  "_try_move_L01BB": "HALFRES=1: try_move is by hand (asm/hrmove.asm), its C locals (static storage in the cc65 version) are gone; the monsters' and fireballs' moves are the same, step for step (tools/movetest.mjs)",
- "_try_move_L01BA": "HALFRES=1: try_move is by hand (asm/hrmove.asm), its C locals (static storage in the cc65 version) are gone; the monsters' and fireballs' moves are the same, step for step (tools/movetest.mjs)"
+ "_try_move_L01BA": "HALFRES=1: try_move is by hand (asm/hrmove.asm), its C locals (static storage in the cc65 version) are gone; the monsters' and fireballs' moves are the same, step for step (tools/movetest.mjs)",
+ "_checkForPickups_L0418": "HALFRES=1: checkForPickups reads the sector across from the slot arrays (secSlots), the edge it kept in this local is no longer needed; the pickups are the same"
 }

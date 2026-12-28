@@ -269,6 +269,35 @@ clampIntToChar_clipdone:
 
 
 
+secSlots:
+; X - sectorIndex
+; ptr1, ptr2, ptr3 = the sector's slots of slotVert, slotEdge, slotOther: (ptr1),y is the vertex / the edge (ptr2),y / the sector across (ptr3),y of its local number Y. A is clobbered, X and Y are kept.
+; (The sectors' arrays are read directly: there are no getters, a call costs more than the loads it replaces.)
+	lda secBaseLo,x
+	clc
+	adc #<slotVert
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotVert
+	sta ptr1+1
+	lda ptr1
+	clc
+	adc #<(slotEdge - slotVert)
+	sta ptr2
+	lda ptr1+1
+	adc #>(slotEdge - slotVert)
+	sta ptr2+1
+	lda ptr1
+	clc
+	adc #<(slotOther - slotVert)
+	sta ptr3
+	lda ptr1+1
+	adc #>(slotOther - slotVert)
+	sta ptr3+1
+	rts
+
+!ifopt HALFRES=1
+!else
 _getNumVerts:	; .proc _getNumVerts
 ; A - sectorIndex
 	tay
@@ -375,6 +404,8 @@ _getEdgeIndex:	; .proc _getEdgeIndex
 	rts
 			; .endproc
 
+!endif
+
 _getEdgeTexture:	; .proc _getEdgeTexture
 ; params:
 ; A - global edgeIndex
@@ -395,6 +426,8 @@ _setEdgeTexture:	; .proc _setEdgeTexture
 	jmp incsp1
 			; .endproc
 
+!ifopt HALFRES=1
+!else
 _getEdgeLen:	; .proc _getEdgeLen
 ; params:
 ; A - global edgeIndex
@@ -435,6 +468,8 @@ getOtherSector:	; .proc getOtherSector
 getOtherSector_end:
 	rts
 			; .endproc
+
+!endif
 
 getNextEdge:	; .proc getNextEdge
 ; X - edgeIndex
