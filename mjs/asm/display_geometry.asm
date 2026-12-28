@@ -1672,30 +1672,20 @@ _drawDoor_L01B2:
 	sta _itemAtCenterOfView
 ; drawWall(sectorIndex, curEdgeIndex, nextEdgeIndex, x_L, x_R);    
 _drawDoor_L01AA:
-	lda _drawDoor_args+4
-	sta _drawWall_args+4
-	lda _drawDoor_args+3
-	sta _drawWall_args+3
-	lda _drawDoor_args+2
-	sta _drawWall_args+2
-	lda _drawDoor_args+1
-	sta _drawWall_args+1
-	lda _drawDoor_args
+	lda _drawDoor_args	; (the same cells as drawWall's, which it uses up: x_R is what is returned)
+	pha
 	jsr _drawWall
-; return x_R;
-	ldy #$00
 	ldx #$00
+	pla
+; return x_R;
 	jmp _drawDoor_L0398
 ; return x_L;
 _drawDoor_L01A7:
-	ldy #$01
+	ldx #$00
+	lda _drawDoor_args+1
 _drawDoor_L0398:
-	lda _drawDoor_args,y
-	jpl _drawDoor_ret
+	bpl _drawDoor_ret
 	dex
-; }
-	rts
-
 _drawDoor_ret:
 	rts
 			; .endproc
@@ -2552,8 +2542,7 @@ _drawObject_args:
 !else
 !segment BSS
 ; _drawDoor: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
-_drawDoor_args:
-	!fill 5, $00
+_drawDoor_args = _drawWall_args	; drawDoor passes its arguments on to drawWall as they are
 !endif
 
 !segment BSS
