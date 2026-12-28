@@ -1406,7 +1406,9 @@ _p_enemy_single_think_L0112:
 	tay
 	lda _actions,y
 	ldx _actions+1,y
-	jmp callax
+	sta ptr1
+	stx ptr1+1
+	jmp (ptr1)
 ; }
 
 			; .endproc

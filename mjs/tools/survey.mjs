@@ -67,6 +67,7 @@ for (const f of funcs.values()) {
       if (m[2] === 'callax') { f.indirect = true; indirect++; }
       if (HELPERS.test(m[2])) { f.stackHelperCalls++; helperCounts[m[2]] = (helperCounts[m[2]] ?? 0) + 1; }
     }
+    if (/^jmp\s+\(/.test(t)) { f.indirect = true; indirect++; }      // an indirect jump (the enemy actions, written inline: jmp (ptr1)) reaches every function whose address is taken
     if (/\(sp\)/.test(t)) f.inlineSp++;
   }
   f.helperCounts = helperCounts;
