@@ -290,14 +290,6 @@
    "converted": false
   },
   {
-   "name": "_meltScreen",
-   "kind": "asm",
-   "module": "display_screen",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "_colorFace",
    "kind": "asm",
    "module": "display_screen",
@@ -1287,6 +1279,14 @@
    "module": "display_screen",
    "argBytes": null,
    "callers": 2,
+   "converted": false
+  },
+  {
+   "name": "_meltScreen",
+   "kind": "asm",
+   "module": "display_screen",
+   "argBytes": null,
+   "callers": 1,
    "converted": false
   },
   {

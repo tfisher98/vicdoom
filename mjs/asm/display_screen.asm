@@ -218,7 +218,11 @@ textcolor:
 !ifopt BIGVIEW=1
 !segment LOWCODE2	; (HICODE has no room left for the larger melt)
 !else
+!ifopt HALFRES=1
+!segment LOWCODE	; the common RAM: the melt switches to bank 1 (the code of bank 0 above $4000 is not there then)
+!else
 !segment HICODE
+!endif
 !endif
 x40table:
 	!byte 0, 40, 80, 120, 160, 200, 240
@@ -227,7 +231,79 @@ meltCount:
 column:
 	!byte 0
 
-_meltScreen:	; .proc _meltScreen
+!ifopt HALFRES=1
+mlHealth:
+	!byte 0
+mlN:
+	!byte 0
+mlCol:
+	!byte 0
+
+_meltScreen:
+; A - the health: 0 (dead): the view melts until RETURN is pressed, else for 180 frames (a level won)
+; The 40 columns of the buffer the display shows run down the 40 bands (the bands' pages, bank 1; a cell's code is its pixels, whichever band it is in): each frame 12 random columns move down one band and the top
+; cell of each is empty.
+	sta mlHealth
+	lda #180
+	sta meltCount
+mlFrame:
+	lda #1
+	jsr _waitForRaster
+	lda #12
+	sta mlN
+mlShift:
+	jsr _P_Random	; the next column: 1 to 32 along (the table's values alone leave columns out)
+	lsr a
+	lsr a
+	lsr a
+	sec
+	adc mlCol
+	cmp #40
+	bcc mlCol_ok
+	sbc #40
+mlCol_ok:
+	sta mlCol
+	clc
+	adc cqShow
+	tay
+	lda #$00
+	sta ptr1
+	sta ptr2
+	lda $ff00
+	pha
+	lda #CQ_CFG_B1
+	sta $ff00
+	lda cqPageHi+39
+	sta ptr2+1
+	ldx #38
+mlBand:
+	lda cqPageHi,x
+	sta ptr1+1
+	lda (ptr1),y
+	sta (ptr2),y
+	lda ptr1+1
+	sta ptr2+1
+	dex
+	bpl mlBand
+	lda #$00
+	sta (ptr2),y
+	pla
+	sta $ff00
+	dec mlN
+	bne mlShift
+	lda mlHealth
+	beq mlDead
+	dec meltCount
+	bne mlFrame
+	rts
+mlDead:
+	jsr _readInput
+	lda storedCtrlKeys
+	and #$01	; KEY_RETURN
+	beq mlFrame
+	rts
+!else
+_meltScreen:
 !ifopt CHARQUAD=1
 	rts	; the death melt works on the bitmap view, which this display does not have (and the wait for RETURN after it goes too)
 !else
@@ -300,6 +376,7 @@ display_screen_u5:
 	and #$01	; KEY_RETURN (0x80 on VIC)
 	beq _meltScreen_again
 	rts
+!endif
 !endif
 			; .endproc
 
