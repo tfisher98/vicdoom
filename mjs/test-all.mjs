@@ -15,7 +15,18 @@ const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
 const NEW = join(HERE, 'build/doom128.d64'), IMG = join(HERE, 'build/img');
 const node = (script, args, env = {}) => execFileSync(process.execPath, [join(HERE, script), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, cwd: ROOT, maxBuffer: 1 << 26 });
 let fail = 0;
-const step = (name, fn) => { try { const r = fn(); console.log(`PASS  ${name}${r ? '  ' + r : ''}`); } catch (e) { fail++; console.log(`FAIL  ${name}\n      ${String(e.stdout ?? e.message).trim().split('\n').slice(-8).join('\n      ')}`); } };
+// A VICE that does not answer its monitor within the time limit (the machine was busy: the step passes alone) is not a test result: the step is run again, twice at most.
+const hung = e => /monitor reply timeout|no text monitor/.test(String(e.stderr) + String(e.stdout));
+const step = (name, fn) => {
+  for (let k = 0; ; k++) {
+    try { const r = fn(); console.log(`PASS  ${name}${r ? '  ' + r : ''}${k ? `  (VICE hung ${k}x, rerun)` : ''}`); return; }
+    catch (e) {
+      if (hung(e) && k < 2) continue;
+      const tail = (s, n) => String(s).trim().split('\n').slice(-n).join('\n      ');
+      fail++; console.log(`FAIL  ${name}\n      ${tail(e.stdout ?? e.message, 8)}${e.stderr ? '\n      ' + tail(e.stderr, 3) : ''}`); return;
+    }
+  }
+};
 const png = join(HERE, 'build');
 
 step('build (asm -> images -> d64)', () => node('build.mjs', []).trim().split('\n').slice(-2).join(' | '));
