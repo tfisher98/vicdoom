@@ -28,11 +28,14 @@ const step = (name, fn) => {
   }
 };
 const png = join(HERE, 'build');
+// The scenarios run on the headless machine (tools/machine.mjs: the 6502 emulator with the C128's memory, interrupts and KERNAL loads) unless HEADLESS=0 asks for x128: seconds instead of minutes, and the same answer every time.
+if (process.env.HEADLESS !== '0') process.env.HEADLESS = '1';
 
 step('build (asm -> images -> d64)', () => node('build.mjs', []).trim().split('\n').slice(-2).join(' | '));
 step('math table generators equal the original tables', () => node('generators/check.mjs', []).trim().split('\n').at(-1));
 step('levels and music assembled from source equal the original files', () => node('blobs.mjs', []).trim().split('\n').at(-1));
-step('title screen after 30M cycles', () => { node('shot.mjs', [NEW, join(png, 'title.png')]); return `${readFileSync(join(png, 'title.png')).length} bytes`; });
+if (process.env.HEADLESS === '1') step('the program starts and reaches the title menu', () => node('test-boot.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+else step('title screen after 30M cycles', () => { node('shot.mjs', [NEW, join(png, 'title.png')]); return `${readFileSync(join(png, 'title.png')).length} bytes`; });
 const CQ = process.env.CHARQUAD === '1';
 for (const s of CQ ? ['level1'] : ['level1', 'levels']) step(`game state, scenario ${s}`, () => node('test-state.mjs', ['check', NEW, IMG, s]).trim().split('\n').at(-1));
 if (CQ) {

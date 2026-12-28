@@ -15,6 +15,7 @@ const hex = n => n.toString(16);
 
 // opts: log(msg); setup(mon) after the _readInput breakpoint is set (e.g. a tracepoint); onReply(hit, text) with everything the monitor printed up to that hit
 export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onReply, onEarly, onHit } = {}) {
+  if (process.env.HEADLESS === '1') return (await import('./scenfast.mjs')).runScenarioFast(d64, imgDir, sc, { log, setup, onReply, onEarly, onHit });      // HEADLESS=1: no x128, the emulator's machine (tools/machine.mjs)
   const syms = JSON.parse(readFileSync(join(imgDir, 'syms.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(imgDir, 'vars.json'), 'utf8'));
   const addr = n => { if (syms[n] === undefined) throw new Error(`scenario ${sc.name}: no symbol ${n}`); return syms[n]; };

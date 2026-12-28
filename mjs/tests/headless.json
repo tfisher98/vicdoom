@@ -1,0 +1,7 @@
+{
+ "crt0_zpsave": "what the C128's BASIC / KERNAL had in the zero page when the program was started (crt0 saves it): x128's, not the headless machine's (tools/machine.mjs starts with an empty zero page)",
+ "crt0_spsave": "the stack pointer at the start: x128's (BASIC's) $f6, the headless machine's $f8",
+ "numkeys": "the keyboard matrix lines the interrupt reads: x128's idle values, the headless machine's keys are all released ($ff)",
+ "x_L": "a zero-page variable of the automap / wall code the game does not set before it is used: whatever the KERNAL left there in x128",
+ "x_R": "as x_L", "x0": "as x_L", "y1": "as x_L", "sx": "as x_L", "sy": "as x_L", "sina": "as x_L", "addr": "as x_L", "chk": "as x_L", "drewAPixel": "as x_L", "outsideSector": "as x_L"
+}

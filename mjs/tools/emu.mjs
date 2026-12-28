@@ -37,7 +37,7 @@ export class CPU {
     if (mode === 'absx' || mode === 'absy') { const b = this.w16(pc + 1); crossed = ((b & 255) + (mode === 'absx' ? this.x : this.y)) > 255 ? 1 : 0; }
     else if (mode === 'indy') { const z = this.rd(pc + 1); crossed = (this.rd(z) + this.y) > 255 ? 1 : 0; }
     const val = () => (mode === 'imm' ? this.rd(pc + 1) : mode === 'acc' ? this.a : this.rd(addr));
-    const store = v => { if (mode === 'acc') this.a = v & 255; else this.wr(addr, v); };
+    const store = v => { if (mode === 'acc') this.a = v & 255; else { if (this.rmwDummy) this.wr(addr, this.rd(addr)); this.wr(addr, v); } };   // rmwDummy: the real chip sees the old value written back first (asl $d019 acknowledges with it)
     const br = cond => { if (cond) { taken = 1; const off = (this.rd(pc + 1) << 24) >> 24; next = (pc + 2 + off) & 0xffff; crossed = ((pc + 2) & 0xff00) !== (next & 0xff00) ? 1 : 0; } };
     switch (mn) {
       case 'lda': this.a = this.nz(val()); break; case 'ldx': this.x = this.nz(val()); break; case 'ldy': this.y = this.nz(val()); break;
