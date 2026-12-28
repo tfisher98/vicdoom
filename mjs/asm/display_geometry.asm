@@ -1317,7 +1317,7 @@ _recordObjectAtCenterOfView_ret:
 ; column startX to endX (the span x_L .. x_R clips it) every column that nothing nearer covers (filled[column] < hc) is drawn from the next column of its texture: a transparent object
 ; (the piece of the sheet texYStart, texYEnd) by drawColumnTransparent, a solid one by drawColumn. The texture column is the high byte of u, which steps by du: 8.8, du = 8 / w; a
 ; half width texture (the sheet's left or right 8 columns, texFrameStartX) takes half the steps, a flipped one (an enemy walking left) goes down from the last column.
-; Arguments (fastcall): A = transparent, _drawObject_args+1 = x_R, +2 = x_L, +3 = vy, +5 = vx, +7 = o.
+; Arguments (fastcall): A = transparent, x_R and x_L in the cells of drawObjectsInSector's (_drawObjectsInSector_args, +1: the span it draws in, shared), +3 = vy, +5 = vx, +7 = o.
 
 !segment BSS
 
@@ -1410,12 +1410,12 @@ dob_in:
 	sta dobEnd
 	lda dobStart	; no part in the span x_L .. x_R: nothing (startX >= x_R or endX <= x_L, signed)
 	sec
-	sbc _drawObject_args+1
+	sbc _drawObjectsInSector_args
 	bvc dob_c1
 	eor #$80
 dob_c1:
 	jpl dob_ret
-	lda _drawObject_args+2
+	lda _drawObjectsInSector_args+1
 	sec
 	sbc dobEnd
 	bvc dob_c2
@@ -1424,22 +1424,22 @@ dob_c2:
 	jpl dob_ret
 	lda dobStart	; the span clips it
 	sec
-	sbc _drawObject_args+2
+	sbc _drawObjectsInSector_args+1
 	bvc dob_c3
 	eor #$80
 dob_c3:
 	bpl dob_c4
-	lda _drawObject_args+2
+	lda _drawObjectsInSector_args+1
 	sta dobStart
 dob_c4:
-	lda _drawObject_args+1
+	lda _drawObjectsInSector_args
 	sec
 	sbc dobEnd
 	bvc dob_c5
 	eor #$80
 dob_c5:
 	bpl dob_c6
-	lda _drawObject_args+1
+	lda _drawObjectsInSector_args
 	sta dobEnd
 dob_c6:
 	lda dobStart	; the centre of the view is in it, and not covered: it is what the player is looking at
@@ -1864,10 +1864,6 @@ dos_nothink:
 	sta _drawObject_args+3
 	lda _objY+1,y
 	sta _drawObject_args+4
-	lda _drawObjectsInSector_args+1
-	sta _drawObject_args+2
-	lda _drawObjectsInSector_args
-	sta _drawObject_args+1
 	lda #$00
 	jsr _drawObject
 	jmp dos_more
@@ -2502,7 +2498,7 @@ _drawTransparentObjects_L036A:
 _drawTransparentObjects_L036E:
 	ldy #$00
 	jsr ldaidx
-	sta _drawObject_args+2
+	sta _drawObjectsInSector_args+1
 	lda #<(_transSXR)
 	ldx #>(_transSXR)
 	clc
@@ -2512,7 +2508,7 @@ _drawTransparentObjects_L036E:
 _drawTransparentObjects_L0372:
 	ldy #$00
 	jsr ldaidx
-	sta _drawObject_args+1
+	sta _drawObjectsInSector_args
 	lda #$01
 	jsr _drawObject
 ; for (i = numTransparent-1; i != -1; --i) {
