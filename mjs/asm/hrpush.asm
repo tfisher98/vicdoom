@@ -1,4 +1,4 @@
-; hrpush -- HALFRES=1: the player's wall collision (push_out), rewritten from the maths up. The old one (src/vicdoom.c, the cc65 output in vicdoom.asm) took each edge's length with a 24-bit square root,
+; hrpush -- the player's wall collision (push_out), rewritten from the maths up. The old one (src/vicdoom.c, the cc65 output in vicdoom.asm) took each edge's length with a 24-bit square root,
 ; did its 32-bit products in the C runtime and divided (24 / 16 bits, twice) for every push, and went round all of that again after each push: 20,000..30,000 cycles a frame near a wall.
 ;
 ; The constraint is the same: the player is a disc of radius 2 map units (512 raw; 256 raw = one unit) that must stay outside every solid edge: the faces (a wall's line, between its ends) push along the
@@ -16,7 +16,6 @@
 ;   * the sector is changed when the player's point has crossed an open portal's line (between its ends); the portal's special is done then.
 ; Not kept from the old code: the open portals' ends are not pushed from (every portal end of the 8 levels is also the end of a solid wall, which pushes), the debug counters on the screen, and that a wall
 ; was solved once only.
-!ifopt HALFRES=1
 
 PP_RIN = 512	; the radius at which a wall is touched (raw units)
 PP_VIN = 384	; (the touch test below is L(384) = 150)	; the radius of a wall's end (a pillar): smaller than a face's, because of the doorway of level 1: 3.61 units (924 raw) between a wall's end and the face of another wall that meets the doorway at a right angle; 516 + 388 fits
@@ -1012,4 +1011,3 @@ ppHy:
 	adc #0
 	jmp ppHk
 
-!endif

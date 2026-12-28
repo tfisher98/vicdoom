@@ -519,7 +519,6 @@ offsetAndScaleVerts:	; .proc offsetAndScaleVerts
 	jmp offsetAndScaleVert1
 			; .endproc
 
-!ifopt HALFRES=1
 automap_drawSector:
 ; A - the sector: its walls that were seen (edgesSeen) are drawn
 	sta drawLine__sectorIndex
@@ -575,74 +574,6 @@ automap_drawSector_top_next:
 	cmp drawLine__numVerts
 	jne automap_drawSector_top_loop
 	rts
-!else
-automap_drawSector:	; .proc automap_drawSector
-	sta drawLine__sectorIndex
-	jsr _getNumVerts
-	sta drawLine__numVerts
-	lda #0
-	sta drawLine__edgeIndex
-
-automap_drawSector_top_loop:
-	lda drawLine__edgeIndex
-	ldx drawLine__sectorIndex
-	jsr getEdgeIndex
-	ldx drawLine__sectorIndex
-	jsr getOtherSector
-	cmp #0
-	bmi drawLine_u13
-	jmp automap_drawSector_top_next
-drawLine_u13:
-	lda drawLine__edgeIndex
-	ldx drawLine__sectorIndex
-	jsr getEdgeIndex
-	tay
-	and #7
-	tax
-	tya
-	lsr
-	lsr
-	lsr
-	tay
-	lda edgesSeen,y
-	and shift,x
-	bne drawLine_u14
-	jmp automap_drawSector_top_next
-drawLine_u14:
-	ldx drawLine__edgeIndex
-	inx
-	cpx drawLine__numVerts
-	bne automap_drawSector_top_skip
-	ldx #0
-automap_drawSector_top_skip:
-	stx secondVertexIndex
-
-	lda drawLine__edgeIndex
-	ldx drawLine__sectorIndex
-	jsr getSectorVertexXY
-	stx x0
-	sty y0
-
-	lda secondVertexIndex
-	ldx drawLine__sectorIndex
-	jsr getSectorVertexXY
-	stx x1
-	sty y1
-
-	jsr offsetAndScaleVerts
-
-	jsr drawLine
-
-automap_drawSector_top_next:
-	inc drawLine__edgeIndex
-	ldx drawLine__edgeIndex
-	cpx drawLine__numVerts
-	beq drawLine_u15
-	jmp automap_drawSector_top_loop
-drawLine_u15:
-	rts
-			; .endproc
-!endif
 
 drawPlayer:	; .proc drawPlayer
 	lda player_a

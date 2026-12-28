@@ -1,4 +1,4 @@
-; hrmove -- HALFRES=1: the objects' collision test (try_move of src/p_enemy.c), by hand. Where would an object be after a step of (dx, dy) raw units: the sector it ends up in, or $ff when the step would run into a wall.
+; hrmove -- the objects' collision test (try_move of src/p_enemy.c), by hand. Where would an object be after a step of (dx, dy) raw units: the sector it ends up in, or $ff when the step would run into a wall.
 ; Called by P_TryMove (a monster's step: P_Move; a fireball's: A_Fly) with the step in _try_move_args+2, +3 (dx) and A, X (dy); the object is objIndex.
 ; The numbers are the old code's, test for test (tools/movetest.mjs plays 190,000 steps from both and compares the results): for each edge of the object's sector, in order,
 ;   height   = hi16(px * ey) - hi16(py * ex)      the new position (px, py from the edge's start, raw units) against the edge's line: about (distance in units) * (length in units)
@@ -9,7 +9,6 @@
 ; (hi16 = what fastMultiply16x8 returns: the product's bits 8..23, give or take one: the routine does not carry out of the low byte, so the same routine is used.)
 ; What is different from the cc65 code: no calls to the getters (the sector's vertices, edges and neighbours are read through pointers), the first test is the height (the second a product of the step, only
 ; for the edges within a unit), the edge's end is the next edge's start, the multiplier setups are shared where the products allow it.
-!ifopt HALFRES=1
 
 !segment BSS
 mvI:
@@ -298,4 +297,3 @@ mvNext:
 	lda mvRet
 	rts
 
-!endif

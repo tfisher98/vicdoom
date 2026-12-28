@@ -374,7 +374,7 @@
    "kind": "asm",
    "module": "display_screen",
    "argBytes": null,
-   "callers": 5,
+   "callers": 4,
    "converted": true
   },
   {
@@ -522,14 +522,6 @@
    "converted": false
   },
   {
-   "name": "automap_drawSector",
-   "kind": "asm",
-   "module": "drawLine",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "drawPlayer",
    "kind": "asm",
    "module": "drawLine",
@@ -590,7 +582,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 4,
+   "callers": 1,
    "converted": false
   },
   {
@@ -598,7 +590,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -606,7 +598,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 2,
+   "callers": 1,
    "converted": false
   },
   {
@@ -614,7 +606,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 3,
+   "callers": 0,
    "converted": true
   },
   {
@@ -622,7 +614,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 3,
+   "callers": 0,
    "converted": false
   },
   {
@@ -630,7 +622,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 3,
+   "callers": 0,
    "converted": false
   },
   {
@@ -638,7 +630,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -646,7 +638,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 6,
+   "callers": 3,
    "converted": true
   },
   {
@@ -670,7 +662,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 2,
+   "callers": 1,
    "converted": false
   },
   {
@@ -678,7 +670,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 4,
+   "callers": 1,
    "converted": true
   },
   {
@@ -686,7 +678,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -694,7 +686,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 2,
+   "callers": 1,
    "converted": false
   },
   {
@@ -702,7 +694,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 4,
+   "callers": 1,
    "converted": true
   },
   {
@@ -718,7 +710,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 6,
+   "callers": 5,
    "converted": false
   },
   {
@@ -726,7 +718,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 9,
+   "callers": 8,
    "converted": false
   },
   {
@@ -750,7 +742,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 9,
+   "callers": 8,
    "converted": false
   },
   {
@@ -934,7 +926,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 7,
+   "callers": 4,
    "converted": false
   },
   {
@@ -979,14 +971,6 @@
   },
   {
    "name": "_transformSectorToScreenSpace",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_playerOverlapsEdge",
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
@@ -1274,14 +1258,6 @@
    "converted": false
   },
   {
-   "name": "_try_move",
-   "kind": "C",
-   "module": "p_enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": true
-  },
-  {
    "name": "_P_TryMove",
    "kind": "C",
    "module": "p_enemy",
@@ -1382,14 +1358,6 @@
    "kind": "C",
    "module": "vicdoom",
    "argBytes": 1,
-   "callers": 2,
-   "converted": true
-  },
-  {
-   "name": "_push_out_from_edge",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 1,
    "callers": 1,
    "converted": true
   },
@@ -1398,7 +1366,7 @@
    "kind": "C",
    "module": "vicdoom",
    "argBytes": 0,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -1406,7 +1374,7 @@
    "kind": "C",
    "module": "vicdoom",
    "argBytes": 0,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -1414,23 +1382,7 @@
    "kind": "C",
    "module": "vicdoom",
    "argBytes": 0,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_oldPlayerInFrontOfEdge",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 1,
-   "callers": 1,
-   "converted": true
-  },
-  {
-   "name": "_push_out",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 0,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -1582,7 +1534,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 6,
+   "callers": 3,
    "converted": false
   },
   {
@@ -1590,7 +1542,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 6,
+   "callers": 3,
    "converted": false
   },
   {
@@ -1598,7 +1550,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 4,
+   "callers": 3,
    "converted": false
   },
   {
@@ -1606,7 +1558,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 5,
+   "callers": 4,
    "converted": false
   },
   {
@@ -1614,7 +1566,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 3,
+   "callers": 2,
    "converted": false
   },
   {
@@ -1622,7 +1574,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 3,
+   "callers": 2,
    "converted": false
   },
   {
@@ -1630,7 +1582,7 @@
    "kind": "asm",
    "module": "core_math",
    "argBytes": null,
-   "callers": 2,
+   "callers": 1,
    "converted": false
   },
   {
@@ -1671,6 +1623,14 @@
    "module": "drawColumnAsm_c128",
    "argBytes": null,
    "callers": 3,
+   "converted": false
+  },
+  {
+   "name": "automap_drawSector",
+   "kind": "asm",
+   "module": "drawLine",
+   "argBytes": null,
+   "callers": 1,
    "converted": false
   },
   {
@@ -2158,7 +2118,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 10,
+   "callers": 7,
    "converted": false
   },
   {
@@ -2174,7 +2134,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 2,
+   "callers": 1,
    "converted": false
   },
   {
