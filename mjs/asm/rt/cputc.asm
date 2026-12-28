@@ -2,8 +2,7 @@
 
 !segment CODE
 _cputcxy:
-	pha
-	jsr popa
+	pha	; cputcxy(x = tmp3, y = tmp4, the character in A)
 	jsr _gotoxy
 	pla
 _cputc:

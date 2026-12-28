@@ -8,14 +8,12 @@ _cputsxy:
 !ifopt HALFRES=1
 	jmp cqPutsxy	; into the HUD
 !else
-	jsr incsp2
 	rts
 !endif
 cqg_cputsxy:
 !endif
-	sta ptr1
+	sta ptr1	; cputsxy(x = tmp3, y = tmp4, the string in A:X)
 	stx ptr1+1
-	jsr popa
 	jsr _gotoxy
 	jmp cputs_L0
 _cputs:

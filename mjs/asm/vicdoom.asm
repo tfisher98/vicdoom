@@ -1126,20 +1126,18 @@ cp_got:
 	jsr _drawHudHealth
 	jsr _drawHudArmor
 	jsr _preparePickupMessage
+	lda #$0e
+	sta tmp4
 	lda #<(vicdoom__L0001+303)	; "you got the"
 	ldx #>(vicdoom__L0001+303)
-	sta _printCentered_args+1
-	stx _printCentered_args+2
-	lda #$0e
 	jsr _printCentered
 	lda cpP	; its name
 	asl a
 	tay
-	lda _pickupNames-10,y
-	sta _printCentered_args+1
-	lda _pickupNames-9,y
-	sta _printCentered_args+2
 	lda #$0f
+	sta tmp4
+	ldx _pickupNames-9,y
+	lda _pickupNames-10,y
 	jsr _printCentered
 	ldy cpO	; a corpse with ammo stays (now a corpse), the rest is gone
 	lda objType,y
@@ -1253,14 +1251,12 @@ _setUpScreenForGameplay_L070B:
 	tya
 	sta ptr1
 	stx ptr1+1
+	lda #$12
+	sta tmp4
 	ldy #$01
-	lda (ptr1),y
-	sta _printCentered_args+2
-	tax
+	lax (ptr1),y
 	dey
 	lda (ptr1),y
-	sta _printCentered_args+1
-	lda #$12
 	jsr _printCentered
 ; playMapTimer();
 	lda #1
@@ -1600,14 +1596,12 @@ _updateWeapons_L0711:
 	tya
 	sta ptr1
 	stx ptr1+1
+	lda #$0E
+	sta tmp4
 	ldy #$01
-	lda (ptr1),y
-	sta _printCentered_args+2
-	tax
+	lax (ptr1),y
 	dey
 	lda (ptr1),y
-	sta _printCentered_args+1
-	lda #$0E
 	jsr _printCentered
 ; weapon = w;
 	lda _updateWeapons_L04E4
@@ -1740,17 +1734,17 @@ _main_L06A8:
 	jsr _clearScreen
 ; cputsxy(0, 1, "R_Init: Init DOOM");
 	lda #$00
-	jsr pusha
+	sta tmp3
 	lda #$01
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+334)
 	ldx #>(vicdoom__L0001+334)
 	jsr _cputsxy
 ; cputsxy(0, 2, "refresh daemon...");
 	lda #$00
-	jsr pusha
+	sta tmp3
 	lda #$02
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+352)
 	ldx #>(vicdoom__L0001+352)
 	jsr _cputsxy
@@ -1853,11 +1847,10 @@ _main_L0573:
 	lda #$02
 	jsr _textcolor
 ; printCentered("entering", 8);
+	lda #$08
+	sta tmp4
 	lda #<(vicdoom__L0001+424)
 	ldx #>(vicdoom__L0001+424)
-	sta _printCentered_args+1
-	stx _printCentered_args+2
-	lda #$08
 	jsr _printCentered
 ; textcolor(1);
 	lda #$01
@@ -1878,14 +1871,12 @@ _main_L0718:
 	tya
 	sta ptr1
 	stx ptr1+1
+	lda #$0A
+	sta tmp4
 	ldy #$01
-	lda (ptr1),y
-	sta _printCentered_args+2
-	tax
+	lax (ptr1),y
 	dey
 	lda (ptr1),y
-	sta _printCentered_args+1
-	lda #$0A
 	jsr _printCentered
 ; load_data_file(caLevel);
 	lda #<(_caLevel)
@@ -2372,9 +2363,9 @@ _main_L065E:
 	jsr _textcolor
 ; cputsxy(1, 16, "you need a       key");
 	lda #$01
-	jsr pusha
+	sta tmp3
 	lda #$10
-	jsr pusha
+	sta tmp4
 !ifopt HALFRES=1
 	lda #<cqMsgKey	; the HUD's right half is 20 columns: "need a       key"
 	ldx #>cqMsgKey
@@ -2385,9 +2376,9 @@ _main_L065E:
 	jsr _cputsxy
 ; cputsxy(2, 17, "to open this door!");
 	lda #$02
-	jsr pusha
+	sta tmp3
 	lda #$11
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+454)
 	ldx #>(vicdoom__L0001+454)
 	jsr _cputsxy
@@ -2403,9 +2394,9 @@ _main_L065E:
 !else
 	lda #$0C
 !endif
-	jsr pusha
+	sta tmp3
 	lda #$10
-	jsr pusha
+	sta tmp4
 	lda _main_L0682
 	asl a
 	tay
@@ -2525,17 +2516,17 @@ _main_L05EE:
 	bne _main_L06D7
 ; cputsxy(5, 13, "you are dead");
 	lda #$05
-	jsr pusha
+	sta tmp3
 	lda #$0D
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+473)
 	ldx #>(vicdoom__L0001+473)
 	jsr _cputsxy
 ; cputsxy(5, 15, "press return");
 	lda #$05
-	jsr pusha
+	sta tmp3
 	lda #$0F
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+486)
 	ldx #>(vicdoom__L0001+486)
 	jsr _cputsxy
@@ -2544,9 +2535,9 @@ _main_L05EE:
 ; cputsxy(5, 13, "map complete");
 _main_L06D7:
 	lda #$05
-	jsr pusha
+	sta tmp3
 	lda #$0D
-	jsr pusha
+	sta tmp4
 	lda #<(vicdoom__L0001+499)
 	ldx #>(vicdoom__L0001+499)
 	jsr _cputsxy

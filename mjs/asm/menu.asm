@@ -615,9 +615,9 @@ _drawMenuItem_L01AF:
 	jsr _textcolor
 ; cputsxy(0, y, "                      ");
 	lda #$00
-	jsr pusha
+	sta tmp3
 	lda _drawMenuItem_L0051
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+222)
 	ldx #>(menu__L0001+222)
 ; else
@@ -628,19 +628,18 @@ _drawMenuItem_L0058:
 	jsr _textcolor
 ; cputsxy(0, y, "@                     ");
 	lda #$00
-	jsr pusha
+	sta tmp3
 	lda _drawMenuItem_L0051
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+245)
 	ldx #>(menu__L0001+245)
 _drawMenuItem_L01B2:
 	jsr _cputsxy
 ; printCentered(itemStr, y);
+	lda _drawMenuItem_L0051
+	sta tmp4
 	lda _drawMenuItem_L0054
 	ldx _drawMenuItem_L0054+1
-	sta _printCentered_args+1
-	stx _printCentered_args+2
-	lda _drawMenuItem_L0051
 	jmp _printCentered
 ; }
 
@@ -732,17 +731,17 @@ _drawMenu_L006D:
 	jsr _textcolor
 ; cputsxy(3+9, 21, "down");
 	lda #$0C
-	jsr pusha
+	sta tmp3
 	lda #$15
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+268)
 	ldx #>(menu__L0001+268)
 	jsr _cputsxy
 ; cputsxy(15+9, 21, "select");
 	lda #$18
-	jsr pusha
+	sta tmp3
 	lda #$15
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+273)
 	ldx #>(menu__L0001+273)
 	jsr _cputsxy
@@ -751,17 +750,17 @@ _drawMenu_L006D:
 	jsr _textcolor
 ; cputsxy(1+9, 21, "s");
 	lda #$0A
-	jsr pusha
+	sta tmp3
 	lda #$15
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+280)
 	ldx #>(menu__L0001+280)
 	jsr _cputsxy
 ; cputsxy(8+9, 21, "return");
 	lda #$11
-	jsr pusha
+	sta tmp3
 	lda #$15
-	jsr pusha
+	sta tmp4
 	lda #<(menu__L0001+282)
 	ldx #>(menu__L0001+282)
 	jsr _cputsxy

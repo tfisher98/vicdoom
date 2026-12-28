@@ -418,11 +418,10 @@ cqTab:
 ; its third. x < 20 is a column of the right half (the door messages), x >= 20 an absolute column (printCentered, centred on 30). The colour is CHARCOLOR's. The string is in the original's code: PETSCII upper case,
 ; screen code = char & $3f
 cqPutsxy:
-	sta ptr1
+	sta ptr1	; (x = tmp3, y = tmp4, the string in A:X)
 	stx ptr1+1
-	jsr popa
-	tax
-	jsr popa
+	ldx tmp4
+	lda tmp3
 	cmp #20
 	bcs cqt_x
 	adc #20	; carry clear

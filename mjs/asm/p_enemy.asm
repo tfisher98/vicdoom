@@ -1209,8 +1209,9 @@ _printAction:	; .proc _printAction
 
 ; gotoxy(0,10);
 	lda #$00
-	jsr pusha
+	sta tmp3
 	lda #$0A
+	sta tmp4
 	jsr _gotoxy
 ; switch (actionIndex)
 	lda _actionIndex

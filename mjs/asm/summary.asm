@@ -322,62 +322,59 @@ _summaryScreen_L005E:
 	tya
 	sta ptr1
 	stx ptr1+1
+	lda #$01
+	sta tmp4
 	ldy #$01
-	lda (ptr1),y
-	sta _printCentered_args+2
-	tax
+	lax (ptr1),y
 	dey
 	lda (ptr1),y
-	sta _printCentered_args+1
-	lda #$01
 	jsr _printCentered
 ; textcolor(2);
 	lda #$02
 	jsr _textcolor
 ; printCentered("finished", 2);
+	lda #$02
+	sta tmp4
 	lda #<(summary__L0001)
 	ldx #>(summary__L0001)
-	sta _printCentered_args+1
-	stx _printCentered_args+2
-	lda #$02
 	jsr _printCentered
 ; cputsxy(4, 5, "kills");
 	lda #$04
-	jsr pusha
+	sta tmp3
 	lda #$05
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+9)
 	ldx #>(summary__L0001+9)
 	jsr _cputsxy
 ; cputsxy(4, 7, "items");
 	lda #$04
-	jsr pusha
+	sta tmp3
 	lda #$07
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+15)
 	ldx #>(summary__L0001+15)
 	jsr _cputsxy
 ; cputsxy(4, 9, "secret");
 	lda #$04
-	jsr pusha
+	sta tmp3
 	lda #$09
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+21)
 	ldx #>(summary__L0001+21)
 	jsr _cputsxy
 ; cputsxy(4, 12, "time");
 	lda #$04
-	jsr pusha
+	sta tmp3
 	lda #$0C
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+28)
 	ldx #>(summary__L0001+28)
 	jsr _cputsxy
 ; cputsxy(4, 14, "par");
 	lda #$04
-	jsr pusha
+	sta tmp3
 	lda #$0E
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+33)
 	ldx #>(summary__L0001+33)
 	jsr _cputsxy
@@ -421,9 +418,9 @@ _summaryScreen_L0091:
 	bpl _summaryScreen_L008F
 ; cputsxy(13,12,"sucks");
 	lda #$0D
-	jsr pusha
+	sta tmp3
 	lda #$0C
-	jsr pusha
+	sta tmp4
 	lda #<(summary__L0001+37)
 	ldx #>(summary__L0001+37)
 	jsr _cputsxy
@@ -455,11 +452,10 @@ _summaryScreen_L0098:
 ; waitASecond();
 	jsr _waitASecond
 ; printCentered("press a key", 20);
+	lda #$14
+	sta tmp4
 	lda #<(summary__L0001+43)
 	ldx #>(summary__L0001+43)
-	sta _printCentered_args+1
-	stx _printCentered_args+2
-	lda #$14
 	jsr _printCentered
 ; clear_keyboard_buffer();
 	jsr _clear_keyboard_buffer

@@ -1382,9 +1382,10 @@ dob_hc:
 	sta dobW
 	cmp #$00
 	jeq dob_ret
-	ldx _drawObject_args+6	; sx = vx / (vy / 40): in the view, between -63 and 63
-	lda _drawObject_args+5
-	jsr pushax
+	lda _drawObject_args+5	; sx = vx / (vy / 40): in the view, between -63 and 63
+	sta tmp1
+	lda _drawObject_args+6
+	sta tmp2
 	ldx _drawObject_args+4
 	lda _drawObject_args+3
 	jsr _leftShift4ThenDiv

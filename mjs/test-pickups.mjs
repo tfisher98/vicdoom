@@ -67,7 +67,7 @@ for (let k = 0; k < 4000; k++) {
   const hook = (n, f) => { const a = A(n); hooks.push(a); m.hooks[a] = f; };
   hook('_P_Random', () => { m.cpu.a = rv; m.cpu.nz(rv); m.rts(); });
   for (const n of ['_drawHudAmmo', '_drawHudHealth', '_drawHudArmor', '_preparePickupMessage']) hook(n, () => { if (n === '_drawHudAmmo') hud++; m.rts(); });
-  hook('_printCentered', () => { msgs.push(r16(A('_printCentered_args') + 1)); m.rts(); });
+  hook('_printCentered', () => { msgs.push(m.cpu.a | m.cpu.x << 8); m.rts(); });
   call(A('_checkForPickups'));
   for (const a of hooks) m.hooks[a] = undefined;
   const e = model(s, type, isNear, rv, !closed), got = { armor: M[addr.armor], combatArmor: M[addr.combatArmor], shells: M[addr.shells], bullets: M[addr.bullets], health: M[addr.health], weapon: M[addr.weapon], keyCard: M[addr.keyCard], numItemsGot: M[addr.numItemsGot],

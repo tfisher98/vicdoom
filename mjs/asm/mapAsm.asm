@@ -1036,8 +1036,9 @@ _transformSectorToScreenSpace_Ypos:
 	sta xfvertCls,y
 	sty vertexCounter
 	lda xfvertXlo, y
-	ldx xfvertXhi, y
-	jsr pushax
+	sta tmp1
+	lda xfvertXhi, y
+	sta tmp2
 	ldy vertexCounter
 	lda xfvertYlo, y
 	ldx xfvertYhi, y

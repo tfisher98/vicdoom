@@ -282,10 +282,8 @@ _leftShift4ThenDiv:	; .proc _leftShift4ThenDiv
 !endif
 	sta tmp+1
 
-	ldy #1
-	lax (sp),y
-	dey
-	lda (sp),y
+	ldx tmp2	; p
+	lda tmp1
 	cmp #0
 	bne _leftShift4ThenDiv_xnotzero
 	cpx #0
@@ -350,8 +348,6 @@ _leftShift4ThenDiv_sat:
 	tya
 
 _leftShift4ThenDiv_pwaspos:
-	inc sp
-	inc sp
 	rts
 
 			; .endproc

@@ -346,14 +346,6 @@
    "converted": true
   },
   {
-   "name": "_printCentered",
-   "kind": "C",
-   "module": "display_screen_c",
-   "argBytes": 3,
-   "callers": 6,
-   "converted": true
-  },
-  {
    "name": "_drawHudArmor",
    "kind": "C",
    "module": "display_screen_c",
@@ -1298,6 +1290,14 @@
    "converted": false
   },
   {
+   "name": "_printCentered",
+   "kind": "C",
+   "module": "display_screen_c",
+   "argBytes": null,
+   "callers": 6,
+   "converted": true
+  },
+  {
    "name": "_drawLogo",
    "kind": "asm",
    "module": "doomlogo",
@@ -1454,7 +1454,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {

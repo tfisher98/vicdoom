@@ -309,43 +309,24 @@ _load_full_text_screen_L007A:
 
 !segment CODE
 
-_printCentered:	; .proc _printCentered
-
-!segment BSS
-
-_printCentered_L0004:
-	!fill 1, $00
-
-!segment CODE
-
-; {
-	sta _printCentered_args
-; char len = strlen(str);
-	ldx _printCentered_args+2
-	lda _printCentered_args+1
+_printCentered:
+; A:X - the string, tmp4 - the row: the string is printed centred on the middle of the right half (the HUD's, 30) or of the screen (20)
+	sta ptr2	; (strlen keeps nothing: the string is kept here, where a call does not take it)
+	stx ptr2+1
 	jsr _strlen
-	sta _printCentered_L0004
-; cputsxy(20 - len/2, y, str);
+	lsr a
+	sta tmp3
 !ifopt HALFRES=1
 	lda cqCtr	; 30 in the HUD: the middle of the right half
 !else
 	lda #$14
 !endif
-	ldx #$00
-	sta _tosc
-	stx _tosc+1
-	lda _printCentered_L0004
-	lsr a
-	jsr tossuba0_c
-	jsr pusha
-	lda _printCentered_args
-	jsr pusha
-	ldx _printCentered_args+2
-	lda _printCentered_args+1
+	sec
+	sbc tmp3
+	sta tmp3
+	lda ptr2
+	ldx ptr2+1
 	jmp _cputsxy
-; }
-
-			; .endproc
 
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ drawHudArmor (void)
@@ -519,7 +500,3 @@ _drawHudHealth:	; .proc _drawHudHealth
 _load_full_text_screen_args:
 	!fill 2, $00
 
-!segment BSS
-; _printCentered: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
-_printCentered_args:
-	!fill 3, $00
