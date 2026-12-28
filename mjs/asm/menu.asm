@@ -430,20 +430,11 @@ _runMenu_L0190:
 	lda #$1E
 	jsr _waitForRaster
 ; load_full_text_screen(textScreens[next]);
-	ldx #$00
-	lda _runMenu_L015C
-	bpl _runMenu_L0197
-	dex
-_runMenu_L0197:
-	jsr aslax1
-	clc
-	adc #<(_textScreens)
+	lda _runMenu_L015C	; (next >= 0 here)
+	asl a
 	tay
-	txa
-	adc #>(_textScreens)
-	tax
-	tya
-	jsr ldaxi
+	lda _textScreens,y
+	ldx _textScreens+1,y
 	jsr _load_full_text_screen
 ; setupBitmap(COLOR_BLUE+8); // multicolor red
 	lda #$0E
@@ -603,31 +594,20 @@ _drawMenuItem_L01AF:
 	jsr incaxy
 	sta _drawMenuItem_L0051
 ; char *itemStr = caMenus[menu][i];
-	ldx #$00
-	lda _menu
-	jsr aslax3
-	clc
-	adc #<(_caMenus)
-	sta ptr1
-	txa
-	adc #>(_caMenus)
-	sta ptr1+1
-	ldx #$00
-	lda _drawMenuItem_args
+	lda _drawMenuItem_args	; (a menu is 8 bytes, 4 strings: its number * 8 + i * 2 is a byte)
 	asl a
-	bcc _drawMenuItem_L01B3
-	inx
-	clc
-_drawMenuItem_L01B3:
-	adc ptr1
-	pha
-	txa
-	adc ptr1+1
-	tax
-	pla
-	jsr ldaxi
 	sta _drawMenuItem_L0054
-	stx _drawMenuItem_L0054+1
+	lda _menu
+	asl a
+	asl a
+	asl a
+	clc
+	adc _drawMenuItem_L0054
+	tay
+	lda _caMenus,y
+	sta _drawMenuItem_L0054
+	lda _caMenus+1,y
+	sta _drawMenuItem_L0054+1
 ; if (i != item)
 	lda _drawMenuItem_args
 	cmp _item
@@ -910,21 +890,18 @@ _addToEffectsVolume_L00C3:
 	and #$0F
 	sta _addToEffectsVolume_L00C3
 ; enterNumberInMenuItem(caMenus[menu][0] + 15, effectsVolume);
-	ldx #$00
 	lda _menu
-	jsr aslax3
-	clc
-	adc #<(_caMenus)
+	asl a
+	asl a
+	asl a
 	tay
-	txa
-	adc #>(_caMenus)
-	tax
-	tya
-	jsr ldaxi
-	ldy #$0F
-	jsr incaxy
+	lda _caMenus,y
+	clc
+	adc #$0F
 	sta _enterNumberInMenuItem_args+1
-	stx _enterNumberInMenuItem_args+2
+	lda _caMenus+1,y
+	adc #$00
+	sta _enterNumberInMenuItem_args+2
 	lda _addToEffectsVolume_L00C3
 	jsr _enterNumberInMenuItem
 ; drawMenuItem(item);
@@ -968,22 +945,18 @@ _addToMusicVolume_L00D3:
 	and #$0F
 	sta _addToMusicVolume_L00D3
 ; enterNumberInMenuItem(caMenus[menu][1] + 13, musicVolume);
-	ldx #$00
 	lda _menu
-	jsr aslax3
-	clc
-	adc #<(_caMenus)
+	asl a
+	asl a
+	asl a
 	tay
-	txa
-	adc #>(_caMenus)
-	tax
-	tya
-	ldy #$03
-	jsr ldaxidx
-	ldy #$0D
-	jsr incaxy
+	lda _caMenus+2,y
+	clc
+	adc #$0D
 	sta _enterNumberInMenuItem_args+1
-	stx _enterNumberInMenuItem_args+2
+	lda _caMenus+3,y
+	adc #$00
+	sta _enterNumberInMenuItem_args+2
 	lda _addToMusicVolume_L00D3
 	jsr _enterNumberInMenuItem
 ; drawMenuItem(item);

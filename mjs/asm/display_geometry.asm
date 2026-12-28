@@ -792,53 +792,22 @@ _drawWall_Lbig:
 !else
 ; if (curYforh[(unsigned char)h] == 0)
 _drawWall_L00C0:
-	ldx #$00
 	lda _drawWall_L0047
 !ifopt BIGVIEW=1
 	and #$FE	; the table is indexed by h/2: h is twice what it was
-	clc
 !else
-	asl a
+	asl a	; the table is of ints (h < 128 here: the doubling does not carry)
 !endif
-	bcc _drawWall_L0388
-	inx
-	clc
-_drawWall_L0388:
-	adc #<(_curYforh)
-	tay
-	txa
-	adc #>(_curYforh)
 	tax
-	tya
-	jsr ldaxi
-	cpx #$00
-	bne _drawWall_L00C4
-	cmp #$00
+	lda _curYforh,x
+	ora _curYforh+1,x
 	bne _drawWall_L00C4
 ; curYforh[(unsigned char)h] = curY;
-	lda _drawWall_L0047
-!ifopt BIGVIEW=1
-	and #$FE	; the table is indexed by h/2: h is twice what it was
-	clc
-!else
-	asl a
-!endif
-	bcc _drawWall_L0389
-	inx
-	clc
-_drawWall_L0389:
-	adc #<(_curYforh)
-	sta ptr1
-	txa
-	adc #>(_curYforh)
-	sta ptr1+1
 	lda _drawWall_L0046
-	ldy #$00
-	sta (ptr1),y
-	iny
+	sta _curYforh,x
 	lda _drawWall_L0046+1
-	sta (ptr1),y
-; drawColumn(textureIndex, texI, curX, curYforh[(unsigned char)h], h);      
+	sta _curYforh+1,x
+; drawColumn(textureIndex, texI, curX, curYforh[(unsigned char)h], h);
 _drawWall_L00C4:
 	lda _drawWall_L002D
 	sta dc_texIndex
@@ -846,32 +815,17 @@ _drawWall_L00C4:
 	sta dc_texI
 	lda _drawWall_L003F
 	sta dc_curX
-	ldx #$00
 	lda _drawWall_L0047
 !ifopt BIGVIEW=1
 	and #$FE	; the table is indexed by h/2: h is twice what it was
-	clc
 !else
-	asl a
+	asl a	; the table is of ints (h < 128 here: the doubling does not carry)
 !endif
-	bcc _drawWall_L038A
-	inx
-	clc
-_drawWall_L038A:
-	adc #<(_curYforh)
-	tay
-	txa
-	adc #>(_curYforh)
 	tax
-	tya
-	sta ptr1
-	stx ptr1+1	; (was jsr pushw: the word at A:X goes into the cell)
-	ldy #1
-	lda (ptr1),y
-	sta dc_curY+1
-	dey
-	lda (ptr1),y
+	lda _curYforh,x
 	sta dc_curY
+	lda _curYforh+1,x
+	sta dc_curY+1
 	lda _drawWall_L0047
 	jsr _drawColumn
 !endif
@@ -1900,418 +1854,201 @@ _drawDoor_ret:
 
 !endif
 ; ---------------------------------------------------------------
-; void __near__ __fastcall__ drawObjectsInSector (unsigned char, signed char, signed char)
+; void __near__ __fastcall__ drawObjectsInSector (unsigned char sectorIndex, signed char x_L, signed char x_R)
 ; ---------------------------------------------------------------
-
-!segment CODE
-
-_drawObjectsInSector:	; .proc _drawObjectsInSector
+; The objects of a sector that are in front of the camera, drawn nearest first. They are collected with their view coordinates (objO, objX, objY: 8 at most; the ints are indexed
+; by the doubled index, which does not carry), the list of their indices (sorted) is put in order of depth (an exchange sort: an object only moves past one that is strictly further),
+; and each is handled in that order: the enemies (types < 5) and the imp's fireball are given to the thinkers, a solid texture is drawn at once, a transparent one is queued with
+; the span's columns (transO ...) for drawTransparentObjects, which draws the queue back to front at the end of the frame.
+; Arguments (fastcall): A = x_R, _drawObjectsInSector_args+1 = x_L, +2 = sectorIndex.
 
 !segment BSS
 
-_drawObjectsInSector_L01C4:
-	!fill 2, $00
-_drawObjectsInSector_L01C5:
-	!fill 2, $00
-_drawObjectsInSector_L01C6:
+dosO:
+	!fill 1, $00	; the object being collected, then drawn
+dosVy:
+	!fill 2, $00	; its depth, while its x is taken
+dosI:
+	!fill 1, $00	; the sort's and the drawing's counters
+dosJ:
 	!fill 1, $00
-_drawObjectsInSector_L01C7:
-	!fill 1, $00
-_drawObjectsInSector_L01C8:
-	!fill 1, $00
-_drawObjectsInSector_L01C9:
-	!fill 1, $00
-_drawObjectsInSector_L0222:
-	!fill 1, $00
-_drawObjectsInSector_L0226:
-	!fill 1, $00
+dosK:
+	!fill 1, $00	; the index (into objO, objX, objY) of the object being drawn
+dosT:
+	!fill 1, $00	; its type
 
 !segment CODE
 
-; {
+_drawObjectsInSector:
 	sta _drawObjectsInSector_args
-; char column = 3;
-	lda #$03
-	sta _drawObjectsInSector_L01C9
-; numSorted = 0;
 	lda #$00
 	sta _numSorted
-;; loop through the objects
-; for (o = getFirstObjectInSector(sectorIndex); o != 0xff; o = getNextObjectInSector(o))
 	lda _drawObjectsInSector_args+2
 	jsr _getFirstObjectInSector
-_drawObjectsInSector_L03A3:
-	sta _drawObjectsInSector_L01C6
-	cmp #$FF
-	jeq _drawObjectsInSector_L01CE
-;; inverse transform
-; vy = transformxy(getObjectX(o), getObjectY(o));
-	lda _drawObjectsInSector_L01C6
+dos_collect:
+	cmp #$ff
+	beq dos_sort
+	sta dosO
 	jsr _getObjectX
 	sta _transformxy_args
 	stx _transformxy_args+1
-	lda _drawObjectsInSector_L01C6
+	lda dosO
 	jsr _getObjectY
-	jsr _transformxy
-	sta _drawObjectsInSector_L01C5
-	stx _drawObjectsInSector_L01C5+1
-; if (vy > 256)
+	jsr _transformxy	; A:X = the depth: the object counts when it is more than 256
+	sta dosVy
+	stx dosVy+1
+	cpx #$80
+	bcs dos_next	; behind the camera
+	cpx #$02
+	bcs dos_keep
+	cpx #$01
+	bne dos_next	; less than 256
 	cmp #$01
-	txa
-	sbc #$01
-	bvs _drawObjectsInSector_L01E0
-	eor #$80
-_drawObjectsInSector_L01E0:
-	bpl _drawObjectsInSector_L01CF
-; vx = transformx();
+	bcc dos_next	; 256
+dos_keep:
 	jsr _transformx
-	sta _drawObjectsInSector_L01C4
-	stx _drawObjectsInSector_L01C4+1
-; sorted[numSorted] = numSorted;
-	ldy _numSorted
+	pha
 	lda _numSorted
+	asl a
+	tay
+	pla
+	sta _objX,y
+	txa
+	sta _objX+1,y
+	lda dosVy
+	sta _objY,y
+	lda dosVy+1
+	sta _objY+1,y
+	ldy _numSorted
+	tya
 	sta _sorted,y
-; objO[numSorted] = o;
-	ldy _numSorted
-	lda _drawObjectsInSector_L01C6
+	lda dosO
 	sta _objO,y
-; objX[numSorted] = vx;
-	ldx #$00
-	lda _numSorted
-	asl a
-	bcc _drawObjectsInSector_L03A4
-	inx
-	clc
-_drawObjectsInSector_L03A4:
-	adc #<(_objX)
-	sta ptr1
-	txa
-	adc #>(_objX)
-	sta ptr1+1
-	lda _drawObjectsInSector_L01C4
-	ldy #$00
-	sta (ptr1),y
-	iny
-	lda _drawObjectsInSector_L01C4+1
-	sta (ptr1),y
-; objY[numSorted] = vy;
-	ldx #$00
-	lda _numSorted
-	asl a
-	bcc _drawObjectsInSector_L03A5
-	inx
-	clc
-_drawObjectsInSector_L03A5:
-	adc #<(_objY)
-	sta ptr1
-	txa
-	adc #>(_objY)
-	sta ptr1+1
-	lda _drawObjectsInSector_L01C5
-	dey
-	sta (ptr1),y
-	iny
-	lda _drawObjectsInSector_L01C5+1
-	sta (ptr1),y
-; ++numSorted;
 	inc _numSorted
-; for (o = getFirstObjectInSector(sectorIndex); o != 0xff; o = getNextObjectInSector(o))
-_drawObjectsInSector_L01CF:
-	lda _drawObjectsInSector_L01C6
+dos_next:
+	lda dosO
 	jsr _getNextObjectInSector
-	jmp _drawObjectsInSector_L03A3
-; if (numSorted > 0)
-_drawObjectsInSector_L01CE:
+	jmp dos_collect
+
+dos_sort:
 	lda _numSorted
-	jeq _drawObjectsInSector_ret
-;; sort
-; for (i = 0; i < numSorted - 1; ++i)
+	bne dos_go
+	rts
+dos_go:
 	lda #$00
-	sta _drawObjectsInSector_L01C7
-_drawObjectsInSector_L01F4:
-; i < numSorted - 1 (numSorted > 0 here) is i + 1 < numSorted, and i + 1 is where j starts
-	lda _drawObjectsInSector_L01C7
+	sta dosI
+dos_si:
+	lda dosI	; for (i = 0; i + 1 < numSorted; ++i), j from i + 1
 	clc
 	adc #$01
-	sta _drawObjectsInSector_L01C8
+	sta dosJ
 	cmp _numSorted
-	jcs _drawObjectsInSector_L01F5
-; for (j = i + 1; j < numSorted; ++j)
-_drawObjectsInSector_L01FC:
-	ldx #$00
-	lda _drawObjectsInSector_L01C8
-	cmp _numSorted
-	bcs _drawObjectsInSector_L01F6
-; if (objY[sorted[i]] > objY[sorted[j]])
-	ldy _drawObjectsInSector_L01C7
+	bcs dos_draw
+dos_sj:
+	ldy dosI	; objY[sorted[i]] > objY[sorted[j]]: when the one of j less than that of i is negative
 	lda _sorted,y
 	asl a
-	bcc _drawObjectsInSector_L03A6
-	inx
-	clc
-_drawObjectsInSector_L03A6:
-	adc #<(_objY)
 	tay
-	txa
-	adc #>(_objY)
-	tax
-	tya
-	jsr pushw
-	ldy _drawObjectsInSector_L01C8
-	ldx #$00
-	lda _sorted,y
+	ldx dosJ
+	lda _sorted,x
 	asl a
-	bcc _drawObjectsInSector_L03A7
-	inx
-	clc
-_drawObjectsInSector_L03A7:
-	adc #<(_objY)
-	tay
-	txa
-	adc #>(_objY)
 	tax
-	tya
-	jsr ldaxi
-	jsr tosicmp
-	bmi _drawObjectsInSector_L01FE
-	beq _drawObjectsInSector_L01FE
-; o = sorted[j];
-	ldy _drawObjectsInSector_L01C8
+	lda _objY,x
+	cmp _objY,y
+	lda _objY+1,x
+	sbc _objY+1,y
+	bvc dos_nv
+	eor #$80
+dos_nv:
+	bpl dos_ok	; in order
+	ldy dosI	; exchange sorted[i] and sorted[j]
+	ldx dosJ
 	lda _sorted,y
-	sta _drawObjectsInSector_L01C6
-; sorted[j] = sorted[i];
-	lda #<(_sorted)
-	ldx #>(_sorted)
-	clc
-	adc _drawObjectsInSector_L01C8
-	bcc _drawObjectsInSector_L0212
-	inx
-_drawObjectsInSector_L0212:
-	sta ptr1
-	stx ptr1+1
-	ldy _drawObjectsInSector_L01C7
-	lda _sorted,y
-	ldy #$00
-	sta (ptr1),y
-; sorted[i] = o;
-	ldy _drawObjectsInSector_L01C7
-	lda _drawObjectsInSector_L01C6
+	sta tmp1
+	lda _sorted,x
 	sta _sorted,y
-; for (j = i + 1; j < numSorted; ++j)
-_drawObjectsInSector_L01FE:
-	inc _drawObjectsInSector_L01C8
-	jmp _drawObjectsInSector_L01FC
-; for (i = 0; i < numSorted - 1; ++i)
-_drawObjectsInSector_L01F6:
-	inc _drawObjectsInSector_L01C7
-	jmp _drawObjectsInSector_L01F4
-;; draw
-; for (i = 0; i < numSorted; ++i)
-_drawObjectsInSector_L01F5:
-	lda #$00
-	sta _drawObjectsInSector_L01C7
-_drawObjectsInSector_L021A:
-	lda _drawObjectsInSector_L01C7
+	lda tmp1
+	sta _sorted,x
+dos_ok:
+	inc dosJ
+	lda dosJ
 	cmp _numSorted
-	jcs _drawObjectsInSector_ret
-; char index = sorted[i];
-	ldy _drawObjectsInSector_L01C7
-	lda _sorted,y
-	sta _drawObjectsInSector_L0222
-; char type = getObjectType(objO[index]);
-	ldy _drawObjectsInSector_L0222
+	bcc dos_sj
+	inc dosI
+	jmp dos_si
+
+dos_draw:
+	lda #$00
+	sta dosI
+dos_di:
+	ldx dosI
+	ldy _sorted,x
+	sty dosK
 	lda _objO,y
+	sta dosO
 	jsr _getObjectType
-	sta _drawObjectsInSector_L0226
-; if (type < 5 || type == kOT_ImpShot) {
-	cmp #$05
-	bcc _drawObjectsInSector_L022C
-	lda _drawObjectsInSector_L0226
+	sta dosT
+	cmp #$05	; the enemies and the imp's fireball (type 25) think
+	bcc dos_think
 	cmp #$19
-	bne _drawObjectsInSector_L022B
-; p_enemy_add_thinker(objO[index]);
-_drawObjectsInSector_L022C:
-	ldy _drawObjectsInSector_L0222
-	lda _objO,y
+	bne dos_nothink
+dos_think:
+	lda dosO
 	jsr _p_enemy_add_thinker
-; if (texFrameSolid(type)) {
-_drawObjectsInSector_L022B:
-	lda _drawObjectsInSector_L0226
+dos_nothink:
+	lda dosT
 	jsr _texFrameSolid
 	tax
-	beq _drawObjectsInSector_L0232
-;; immediately draw solid objects
-; drawObject(objO[index],objX[index],objY[index],x_L,x_R,0);
-	ldy _drawObjectsInSector_L0222
-	lda _objO,y
+	beq dos_queue
+	lda dosO	; drawObject(o, x, y, x_L, x_R, 0)
 	sta _drawObject_args+7
-	ldx #$00
-	lda _drawObjectsInSector_L0222
+	lda dosK
 	asl a
-	bcc _drawObjectsInSector_L03A8
-	inx
-	clc
-_drawObjectsInSector_L03A8:
-	adc #<(_objX)
 	tay
-	txa
-	adc #>(_objX)
-	tax
-	tya
-	sta ptr1
-	stx ptr1+1
-	ldy #$01
-	lda (ptr1),y
-	sta _drawObject_args+6
-	tax
-	dey
-	lda (ptr1),y
+	lda _objX,y
 	sta _drawObject_args+5
-	ldx #$00
-	lda _drawObjectsInSector_L0222
-	asl a
-	bcc _drawObjectsInSector_L03A9
-	inx
-	clc
-_drawObjectsInSector_L03A9:
-	adc #<(_objY)
-	tay
-	txa
-	adc #>(_objY)
-	tax
-	tya
-	sta ptr1
-	stx ptr1+1
-	ldy #$01
-	lda (ptr1),y
-	sta _drawObject_args+4
-	tax
-	dey
-	lda (ptr1),y
+	lda _objX+1,y
+	sta _drawObject_args+6
+	lda _objY,y
 	sta _drawObject_args+3
+	lda _objY+1,y
+	sta _drawObject_args+4
 	lda _drawObjectsInSector_args+1
 	sta _drawObject_args+2
 	lda _drawObjectsInSector_args
 	sta _drawObject_args+1
 	lda #$00
 	jsr _drawObject
-; } else {
-	jmp _drawObjectsInSector_L021C
-;; queue transparent objects to draw back-to-front at end
-; transO[numTransparent] = objO[index];
-_drawObjectsInSector_L0232:
-	lda #<(_transO)
-	ldx #>(_transO)
-	clc
-	adc _numTransparent
-	bcc _drawObjectsInSector_L0243
-	inx
-_drawObjectsInSector_L0243:
-	sta ptr1
-	stx ptr1+1
-	ldy _drawObjectsInSector_L0222
-	lda _objO,y
-	ldy #$00
-	sta (ptr1),y
-; transX[numTransparent] = objX[index];
-	ldx #$00
-	lda _numTransparent
-	asl a
-	bcc _drawObjectsInSector_L03AA
-	inx
-	clc
-_drawObjectsInSector_L03AA:
-	adc #<(_transX)
-	sta sreg
-	txa
-	adc #>(_transX)
-	sta sreg+1
-	ldx #$00
-	lda _drawObjectsInSector_L0222
-	asl a
-	bcc _drawObjectsInSector_L03AB
-	inx
-	clc
-_drawObjectsInSector_L03AB:
-	adc #<(_objX)
-	tay
-	txa
-	adc #>(_objX)
-	tax
-	tya
-	jsr ldaxi
-	ldy #$00
-	sta (sreg),y
-	iny
-	txa
-	sta (sreg),y
-; transY[numTransparent] = objY[index];
-	ldx #$00
-	lda _numTransparent
-	asl a
-	bcc _drawObjectsInSector_L03AC
-	inx
-	clc
-_drawObjectsInSector_L03AC:
-	adc #<(_transY)
-	sta sreg
-	txa
-	adc #>(_transY)
-	sta sreg+1
-	ldx #$00
-	lda _drawObjectsInSector_L0222
-	asl a
-	bcc _drawObjectsInSector_L03AD
-	inx
-	clc
-_drawObjectsInSector_L03AD:
-	adc #<(_objY)
-	tay
-	txa
-	adc #>(_objY)
-	tax
-	tya
-	jsr ldaxi
-	ldy #$00
-	sta (sreg),y
-	iny
-	txa
-	sta (sreg),y
-; transSXL[numTransparent] = x_L;
-	lda #<(_transSXL)
-	ldx #>(_transSXL)
-	clc
-	adc _numTransparent
-	bcc _drawObjectsInSector_L0251
-	inx
-_drawObjectsInSector_L0251:
-	sta ptr1
-	stx ptr1+1
+	jmp dos_more
+dos_queue:
+	ldx _numTransparent	; transO[n], transSXL[n], transSXR[n]: bytes; transX[n], transY[n]: ints
+	lda dosO
+	sta _transO,x
 	lda _drawObjectsInSector_args+1
-	dey
-	sta (ptr1),y
-; transSXR[numTransparent] = x_R;
-	lda #<(_transSXR)
-	ldx #>(_transSXR)
-	clc
-	adc _numTransparent
-	bcc _drawObjectsInSector_L0256
-	inx
-_drawObjectsInSector_L0256:
-	sta ptr1
-	stx ptr1+1
+	sta _transSXL,x
 	lda _drawObjectsInSector_args
-	sta (ptr1),y
-; ++numTransparent;
+	sta _transSXR,x
+	txa
+	asl a
+	tax
+	lda dosK
+	asl a
+	tay
+	lda _objX,y
+	sta _transX,x
+	lda _objX+1,y
+	sta _transX+1,x
+	lda _objY,y
+	sta _transY,x
+	lda _objY+1,y
+	sta _transY+1,x
 	inc _numTransparent
-; for (i = 0; i < numSorted; ++i)
-_drawObjectsInSector_L021C:
-	inc _drawObjectsInSector_L01C7
-	jmp _drawObjectsInSector_L021A
-
-_drawObjectsInSector_ret:
+dos_more:
+	inc dosI
+	lda dosI
+	cmp _numSorted
+	jcc dos_di
 	rts
-			; .endproc
 
 !ifopt HALFRES=1
 !else

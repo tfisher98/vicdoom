@@ -319,78 +319,56 @@ signed char __fastcall__ drawDoor(char sectorIndex, char curEdgeIndex, char next
   return x_L;
 }
 
+// The objects of a sector that are in front of the camera, drawn nearest first: they are collected with their view coordinates (objO, objX, objY: at most 8), the list of their indices
+// (sorted) is put in order of depth (an exchange sort: an object is only moved past one that is strictly further), and then each is handled in that order:
+// the enemies (types < 5) and the imp's fireball are given to the thinkers, a solid texture is drawn at once, a transparent one is queued with the span's columns (transO ...) for
+// drawTransparentObjects, which draws the queue back to front at the end of the frame.
 void __fastcall__ drawObjectsInSector(char sectorIndex, signed char x_L, signed char x_R)
 {
-  int vx, vy;
-  char o, i, j;
-  char column = 3;
-  numSorted = 0;
+  int vy;
+  char o, i, j, k;
 
-#if DEBUG_SECTORLISTS
-  startSectorObjsPos += 40;
-  print2DigitNumToScreen(sectorIndex, startSectorObjsPos);
-#endif
-  
-  // loop through the objects
+  numSorted = 0;
   for (o = getFirstObjectInSector(sectorIndex); o != 0xff; o = getNextObjectInSector(o))
   {
-#if DEBUG_SECTORLISTS
-    print2DigitNumToScreen(o, startSectorObjsPos + column);
-    column += 3;
-#endif
-
-    // inverse transform
     vy = transformxy(getObjectX(o), getObjectY(o));
-    
     if (vy > 256)
     {
-      vx = transformx();
       sorted[numSorted] = numSorted;
-
       objO[numSorted] = o;
-      objX[numSorted] = vx;
+      objX[numSorted] = transformx();   // (after transformxy: it uses what that left)
       objY[numSorted] = vy;
-
       ++numSorted;
     }
   }
 
-  if (numSorted > 0)
-  {
-    // sort
-    for (i = 0; i < numSorted - 1; ++i)
-    {
-        for (j = i + 1; j < numSorted; ++j)
-        {
-          if (objY[sorted[i]] > objY[sorted[j]])
-          {
-              o = sorted[j];
-              sorted[j] = sorted[i];
-              sorted[i] = o;
-          }
-        }
-    }
+  for (i = 0; i + 1 < numSorted; ++i)
+    for (j = i + 1; j < numSorted; ++j)
+      if (objY[sorted[i]] > objY[sorted[j]])
+      {
+        k = sorted[i];
+        sorted[i] = sorted[j];
+        sorted[j] = k;
+      }
 
-    // draw
-    for (i = 0; i < numSorted; ++i)
+  for (i = 0; i < numSorted; ++i)
+  {
+    char index = sorted[i];
+    char type = getObjectType(objO[index]);
+
+    if (type < 5 || type == kOT_ImpShot)
+      p_enemy_add_thinker(objO[index]);
+
+    if (texFrameSolid(type))
+      drawObject(objO[index], objX[index], objY[index], x_L, x_R, 0);
+    else
     {
-      char index = sorted[i];
-      char type = getObjectType(objO[index]);
-      if (type < 5 || type == kOT_ImpShot) {
-      	p_enemy_add_thinker(objO[index]);
-      }
-      if (texFrameSolid(type)) {
-	      // immediately draw solid objects
-	      drawObject(objO[index],objX[index],objY[index],x_L,x_R,0);
-      } else {
-        // queue transparent objects to draw back-to-front at end
-        transO[numTransparent] = objO[index];
-        transX[numTransparent] = objX[index];
-        transY[numTransparent] = objY[index];
-        transSXL[numTransparent] = x_L;
-        transSXR[numTransparent] = x_R;
-        ++numTransparent;
-      }
+      transO[numTransparent] = objO[index];
+      transX[numTransparent] = objX[index];
+      transY[numTransparent] = objY[index];
+      transSXL[numTransparent] = x_L;
+      transSXR[numTransparent] = x_R;
+      ++numTransparent;
     }
   }
 }

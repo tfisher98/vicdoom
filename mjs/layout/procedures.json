@@ -258,14 +258,6 @@
    "converted": true
   },
   {
-   "name": "_drawObjectsInSector",
-   "kind": "C",
-   "module": "display_geometry",
-   "argBytes": 3,
-   "callers": 1,
-   "converted": true
-  },
-  {
    "name": "_ffeis",
    "kind": "C",
    "module": "display_geometry",
@@ -1586,6 +1578,14 @@
    "converted": false
   },
   {
+   "name": "_drawObjectsInSector",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": null,
+   "callers": 1,
+   "converted": true
+  },
+  {
    "name": "_setupBitmapBig",
    "kind": "asm",
    "module": "display_screen",
@@ -1974,7 +1974,7 @@
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
-   "callers": 0,
+   "callers": 1,
    "converted": false
   },
   {

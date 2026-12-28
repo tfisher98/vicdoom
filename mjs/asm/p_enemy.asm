@@ -1401,20 +1401,11 @@ _p_enemy_single_think_L0112:
 	lda #$45
 	jsr _print3DigitNumToScreen
 ; actions[actionIndex]();
-	ldx #$00
 	lda _actionIndex
 	asl a
-	bcc _p_enemy_single_think_L03C3
-	inx
-	clc
-_p_enemy_single_think_L03C3:
-	adc #<(_actions)
 	tay
-	txa
-	adc #>(_actions)
-	tax
-	tya
-	jsr ldaxi
+	lda _actions,y
+	ldx _actions+1,y
 	jmp callax
 ; }
 

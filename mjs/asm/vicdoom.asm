@@ -2680,20 +2680,11 @@ _main_L065E:
 	jsr pusha
 	lda #$10
 	jsr pusha
-	ldx #$00
 	lda _main_L0682
 	asl a
-	bcc _main_L0719
-	inx
-	clc
-_main_L0719:
-	adc #<(_keyCardNames)
 	tay
-	txa
-	adc #>(_keyCardNames)
-	tax
-	tya
-	jsr ldaxi
+	lda _keyCardNames,y
+	ldx _keyCardNames+1,y
 	jsr _cputsxy
 ; eraseMessageAfter = 8;
 	lda #$08
