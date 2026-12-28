@@ -726,7 +726,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 4,
+   "callers": 3,
    "converted": true
   },
   {
@@ -790,7 +790,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 3,
+   "callers": 2,
    "converted": false
   },
   {
@@ -878,7 +878,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 4,
+   "callers": 3,
    "converted": false
   },
   {
@@ -1330,14 +1330,6 @@
    "converted": false
   },
   {
-   "name": "_getCurSector",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 0,
-   "callers": 0,
-   "converted": false
-  },
-  {
    "name": "_addExplodingBarrel",
    "kind": "C",
    "module": "vicdoom",
@@ -1359,14 +1351,6 @@
    "module": "vicdoom",
    "argBytes": 0,
    "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_checkForPickups",
-   "kind": "C",
-   "module": "vicdoom",
-   "argBytes": 0,
-   "callers": 1,
    "converted": false
   },
   {
@@ -2146,12 +2130,12 @@
    "converted": false
   },
   {
-   "name": "_checkSectorForPickups",
+   "name": "_checkForPickups",
    "kind": "C",
    "module": "vicdoom",
    "argBytes": null,
    "callers": 1,
-   "converted": true
+   "converted": false
   }
  ]
 }

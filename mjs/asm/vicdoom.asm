@@ -185,8 +185,6 @@ _doorOpenTime:
 	!fill 4, $00
 _numItemsGot:
 	!fill 1, $00
-_curSector:
-	!fill 1, $00
 _thatSector:
 	!fill 1, $00
 _nextSector:
@@ -715,18 +713,6 @@ _getPlayerY:	; .proc _getPlayerY
 
 !segment CODE
 
-_getCurSector:	; .proc _getCurSector
-
-!segment CODE
-
-; return curSector;
-	ldx #$00
-	lda _curSector
-; }
-	rts
-
-			; .endproc
-
 ; the player's push-out (oldPlayerInFrontOfEdge of the C) is asm/hrpush.asm
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ addExplodingBarrel (unsigned char)
@@ -1038,190 +1024,184 @@ _preparePickupMessage:	; .proc _preparePickupMessage
 			; .endproc
 
 ; ---------------------------------------------------------------
-; void __near__ __fastcall__ checkSectorForPickups (unsigned char sec)
+; void __near__ checkForPickups (void)
 ; ---------------------------------------------------------------
-; The player picks up the first object of the sector that is a pickup, is less than 3 units away and does something for him: it is taken (or, a corpse with ammo, turns into a corpse), his
-; HUD is drawn again and the message says what he got. At most one pickup a call. A shotgun or a chaingun he has already is ammunition; a pickup that is no use (armor, health, ammunition
-; he has enough of) stays where it is and the search goes on.
+; Once a frame: the player takes what lies within 3 units of him in his sector and in the sectors across its open edges (not a closed door): the first pickup of each sector that is of use
+; to him, a pickup that is no use (armor, health or ammunition he has enough of) stays where it is and the search goes on. He gets it (a shotgun or a chaingun he has already gives
+; bullets; a corpse with ammo gives bullets and is a corpse from then on), his HUD is drawn again and the message says what he got.
+; Kept in memory over the calls: cpE the edge being looked at ($ff: his own sector), cpO the object, cpP what he gets. The rest is read again from the tables where it is wanted.
 
 !segment BSS
 
-cspO:
-	!fill 1, $00	; the object
-cspT:
-	!fill 1, $00	; its type
-cspP:
-	!fill 1, $00	; what it gives him (its type, or bullets)
-cspR:
-	!fill 1, $00	; 1: the object is removed when he has taken it (a corpse with ammo stays)
+cpE:
+	!fill 1, $00
+cpO:
+	!fill 1, $00
+cpP:
+	!fill 1, $00	; what the object gives him: its type, or bullets
 
 !segment CODE
 
-cspKeyMask:
+cpArmor:
+	!byte 100, 200	; the green and the blue armor (the types 5, 6): the armor; the combat armor is the same index
+cpKeyMask:
 	!byte 2, 4, 8	; the red, green and blue card (the types 9, 10, 11)
-cspWeapon:
+cpWeapon:
 	!byte 1, 3, 4	; the chainsaw, the shotgun and the chaingun (the types 16, 17, 18): the weapon's number
 
-_checkSectorForPickups:
+_checkForPickups:
+	lda #$ff
+	sta cpE
+cp_sector:
+	lda _playerSector
+	ldy cpE
+	bmi cp_first
+	ldx _playerSector	; the sector across the edge, unless it is a wall or a closed door
+	jsr secSlots
+	lda (ptr3),y
+	cmp #$ff
+	jeq cp_edge
+	lda (ptr2),y
+	tax
+	lda doorStatus,x
+	and #$0f
+	jne cp_edge
+	lda (ptr3),y
+cp_first:
 	tay
 	lda sectorFirstObj,y
-csp_object:
+cp_object:
 	cmp #$ff
-	jeq csp_ret
-	sta cspO
+	jeq cp_edge
+	sta cpO
 	tay
-	lda objType,y
-	sta cspT
-	tay
-	lda isPickup,y
-	jeq csp_more
-	ldy cspO	; within 3 units (the distance of his position)
-	ldx objXhi,y
-	lda objXlo,y
+	ldx objType,y
+	lda isPickup,x
+	beq cp_more
+	lda objXlo,y	; within 3 units: P_ApproxDistance of his distance
 	sec
 	sbc _playerx
 	sta _P_ApproxDistance_args
-	txa
+	lda objXhi,y
 	sbc _playerx+1
 	sta _P_ApproxDistance_args+1
-	ldx objYhi,y
 	lda objYlo,y
 	sec
 	sbc _playery
 	pha
-	txa
+	lda objYhi,y
 	sbc _playery+1
 	tax
 	pla
 	jsr _P_ApproxDistance
 	cmp #$03
-	jcs csp_more
-	lda cspT
-	sta cspP
-	ldx #$01
-	stx cspR
+	bcc cp_take
+cp_more:
+	ldy cpO
+	lda sectorNextObj,y
+	jmp cp_object
+cp_take:
+	ldy cpO
+	lda objType,y
 	cmp #$14	; a corpse with ammo: bullets, and a corpse from now on
-	bne csp_gun
-	lda cspO
-	sta _setObjectType_args
+	bne cp_gun
 	lda #$13
-	jsr _setObjectType
-	lda #$00
-	sta cspR
-	beq csp_bullets
-csp_gun:
+	sta objType,y
+	lda #$07
+	bne cp_what
+cp_gun:
 	ldx #$03	; a shotgun or a chaingun he has: bullets
 	cmp #$11
-	beq csp_have
+	beq cp_have
 	ldx #$04
 	cmp #$12
-	bne csp_what
-csp_have:
-	lda _weapons,x
-	beq csp_what
-csp_bullets:
+	bne cp_what
+cp_have:
+	ldy _weapons,x
+	beq cp_what
 	lda #$07
-	sta cspP
-csp_what:
-	lda cspP
-	cmp #$05
-	beq csp_green
-	cmp #$06
-	beq csp_blue
-	cmp #$07
-	beq csp_ammo
-	cmp #$08
-	jeq csp_medkit
+cp_what:
+	sta cpP
 	sec
-	sbc #$09
+	sbc #$05
+	cmp #$02
+	bcc cp_armor
+	beq cp_ammo
 	cmp #$03
-	jcc csp_key	; a card: the types 9, 10, 11
-	lda cspP
-	sec
-	sbc #$10
-	cmp #$03
-	jcc csp_arm	; a weapon: the types 16, 17, 18
-	jmp csp_more
-csp_green:
+	beq cp_medkit
+	cmp #$0b
+	bcs cp_weapon
+	tax	; a card: the types 9, 10, 11
+	lda cpKeyMask-4,x
+	jsr _addKeyCard
+	jmp cp_got
+cp_weapon:
+	tax
+	ldy cpWeapon-11,x
+	lda #$01
+	sta _weapons,y
+	sty _weapon
+	jmp cp_got
+cp_armor:
+	tax
 	lda _armor
-	cmp #100
-	jcs csp_more
-	lda #100
-	ldx #$00
-	beq csp_armor
-csp_blue:
-	lda _armor
-	cmp #200
-	jcs csp_more
-	lda #200
-	ldx #$01
-csp_armor:
+	cmp cpArmor,x
+	jcs cp_more
+	lda cpArmor,x
 	sta _armor
 	stx _combatArmor
-	jmp csp_got
-csp_ammo:
+	jmp cp_got
+cp_ammo:
 	lda _weapons+3	; with the shotgun, shells now and then (a random fourth of the pickups)
-	beq csp_bullet
+	beq cp_bullets
 	lda _shells
 	cmp #50
-	bcs csp_bullet
+	bcs cp_bullets
 	jsr _P_Random
 	and #$40
-	beq csp_bullet
+	beq cp_bullets
 	lda _shells
 	clc
 	adc #$04
 	cmp #51
-	bcc csp_shells
+	bcc cp_shells
 	lda #50
-csp_shells:
+cp_shells:
 	sta _shells
-	jmp csp_got
-csp_bullet:
+	jmp cp_got
+cp_bullets:
 	lda _bullets
 	cmp #99
-	jcs csp_more
+	jcs cp_more
 	clc
 	adc #$0a
 	cmp #100
-	bcc csp_bullets_ok
+	bcc cp_bullets_ok
 	lda #99
-csp_bullets_ok:
+cp_bullets_ok:
 	sta _bullets
-	jmp csp_got
-csp_medkit:
-	lda _health	; health < 100 (signed)
+	jmp cp_got
+cp_medkit:
+	lda _health	; health < 100 (signed): +25, at most 100
 	sec
 	sbc #100
-	bvc csp_h1
+	bvc cp_h1
 	eor #$80
-csp_h1:
-	jpl csp_more
+cp_h1:
+	jpl cp_more
 	lda _health
 	clc
 	adc #25
 	sta _health
-	sec		; more than 100: 100
+	sec
 	sbc #101
-	bvc csp_h2
+	bvc cp_h2
 	eor #$80
-csp_h2:
-	bmi csp_got
+cp_h2:
+	bmi cp_got
 	lda #100
 	sta _health
-	bne csp_got
-csp_key:
-	tax
-	lda cspKeyMask,x
-	jsr _addKeyCard
-	jmp csp_got
-csp_arm:
-	tax
-	ldy cspWeapon,x
-	lda #$01
-	sta _weapons,y
-	sty _weapon
-csp_got:
+cp_got:
 	jsr _drawHudAmmo
 	jsr _drawHudHealth
 	jsr _drawHudArmor
@@ -1232,89 +1212,30 @@ csp_got:
 	stx _printCentered_args+2
 	lda #$0e
 	jsr _printCentered
-	lda cspP	; its name
-	sec
-	sbc #$05
+	lda cpP	; its name
 	asl a
 	tay
-	lda _pickupNames,y
+	lda _pickupNames-10,y
 	sta _printCentered_args+1
-	lda _pickupNames+1,y
+	lda _pickupNames-9,y
 	sta _printCentered_args+2
 	lda #$0f
 	jsr _printCentered
-	lda cspR
-	jeq csp_ret
-	lda cspO
+	ldy cpO	; a corpse with ammo stays (now a corpse), the rest is gone
+	lda objType,y
+	cmp #$13
+	beq cp_edge
+	tya
 	jsr takeObjectOut
 	inc _numItemsGot
-csp_ret:
-	rts
-csp_more:
-	lda cspO
-	jsr _getNextObjectInSector
-	jmp csp_object
-
-
-; ---------------------------------------------------------------
-; void __near__ checkForPickups (void)
-; ---------------------------------------------------------------
-
-!segment CODE
-
-_checkForPickups:	; .proc _checkForPickups
-
-!segment BSS
-
-_checkForPickups_L0409:
-	!fill 1, $00
-_checkForPickups_L040A:
-	!fill 1, $00
-_checkForPickups_L041C:
-	!fill 1, $00
-
-!segment CODE
-
-;; just check this sector and its neighbours
-; checkSectorForPickups(playerSector);
-	lda _playerSector
-	jsr _checkSectorForPickups
-; secNumVerts = getNumVerts(playerSector);
+cp_edge:
+	inc cpE
 	ldx _playerSector
-	lda secNumVerts,x
-	sta _checkForPickups_L040A
-; for (i = 0; i < secNumVerts; ++i)
-	lda #$00
-	sta _checkForPickups_L0409
-_checkForPickups_L0410:
-	lda _checkForPickups_L0409
-	cmp _checkForPickups_L040A
-	bcs _checkForPickups_L0411
-; the sector across the edge i of curSector (a call below clobbers the pointers: set each time)
-	ldx _curSector
-	jsr secSlots
-	ldy _checkForPickups_L0409
-	lda (ptr3),y
-	cmp #$FF
-	beq _checkForPickups_L0412
-	sta _checkForPickups_L041C
-; if (thatSector != 0xff && !isDoorClosed(edgeGlobalIndex))
-	lda (ptr2),y
-	jsr _isDoorClosed
-	tax
-	bne _checkForPickups_L0412
-; checkSectorForPickups(thatSector);
-	lda _checkForPickups_L041C
-	jsr _checkSectorForPickups
-; for (i = 0; i < secNumVerts; ++i)
-_checkForPickups_L0412:
-	inc _checkForPickups_L0409
-	jmp _checkForPickups_L0410
-; }
-_checkForPickups_L0411:
+	lda cpE
+	cmp secNumVerts,x
+	jcc cp_sector
 	rts
 
-			; .endproc
 
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ setUpScreenForBitmap (void)

@@ -779,94 +779,87 @@ void preparePickupMessage(void)
   eraseMessageAfter = 8;
 }
 
-// What the player takes from the pickups of a sector: the first one within 3 units that is of use to him (at most one a call). A corpse with ammo gives bullets and is a corpse from then on;
-// a shotgun or a chaingun he has already gives bullets. Armor, health and ammunition he has enough of stay where they are, and the search goes on.
-void __fastcall__ checkSectorForPickups(char sec)
-{
-  char o, type, pickup, remove;
-  for (o = getFirstObjectInSector(sec); o != 0xff; o = getNextObjectInSector(o))
-  {
-    type = getObjectType(o);
-    if (!isPickup(type)) continue;
-    if (P_ApproxDistance(getObjectX(o) - playerx, getObjectY(o) - playery) >= 3) continue;
-
-    pickup = type;
-    remove = 1;
-    if (type == kOT_PossessedCorpseWithAmmo)
-    {
-      setObjectType(o, kOT_PossessedCorpse);
-      remove = 0;
-      pickup = kOT_Bullets;
-    }
-    else if ((type == kOT_Shotgun && weapons[3]) || (type == kOT_Chaingun && weapons[4]))
-      pickup = kOT_Bullets;
-
-    switch (pickup)
-    {
-    case kOT_GreenArmor:
-      if (armor >= 100) continue;
-      armor = 100; combatArmor = 0;
-      break;
-    case kOT_BlueArmor:
-      if (armor >= 200) continue;
-      armor = 200; combatArmor = 1;
-      break;
-    case kOT_Bullets:
-      if (weapons[3] && shells < 50 && (P_Random() & 64))
-      {
-        shells += 4;
-        if (shells > 50) shells = 50;
-      }
-      else if (bullets < 99)
-      {
-        bullets += 10;
-        if (bullets > 99) bullets = 99;
-      }
-      else continue;
-      break;
-    case kOT_Medkit:
-      if (health >= 100) continue;
-      health += 25;
-      if (health > 100) health = 100;
-      break;
-    case kOT_RedKeycard:   addKeyCard(2); break;
-    case kOT_GreenKeycard: addKeyCard(4); break;
-    case kOT_BlueKeycard:  addKeyCard(8); break;
-    case kOT_Chainsaw: weapons[1] = 1; weapon = 1; break;
-    case kOT_Shotgun:  weapons[3] = 1; weapon = 3; break;
-    case kOT_Chaingun: weapons[4] = 1; weapon = 4; break;
-    default: continue;
-    }
-
-    drawHudAmmo();
-    drawHudHealth();
-    drawHudArmor();
-    preparePickupMessage();
-    printCentered("you got the", 14);
-    printCentered(pickupNames[pickup - kOT_GreenArmor], 15);
-    if (remove)
-    {
-      setObjectSector(o, -1);
-      ++numItemsGot;
-    }
-    return;
-  }
-}
-
+// Once a frame: the player takes what lies within 3 units of him in his sector and in the sectors across its open edges (not a closed door). In each sector the first pickup that is of use to him
+// (armor, health and ammunition he has enough of stay where they are, and the search goes on); a shotgun or a chaingun he has already gives bullets, a corpse with ammo gives bullets and is a
+// corpse from then on.
 void checkForPickups(void)
 {
-  char i, secNumVerts;
-  // just check this sector and its neighbours
-  checkSectorForPickups(playerSector);
-  secNumVerts = getNumVerts(playerSector);
+  char i, o, type, pickup, sector, n = getNumVerts(playerSector);
 
-  for (i = 0; i < secNumVerts; ++i)
+  for (i = -1; i < n; ++i)
   {
-    char edgeGlobalIndex = getEdgeIndex(curSector, i);
-    char thatSector = getOtherSector(edgeGlobalIndex, curSector);
-    if (thatSector != 0xff && !isDoorClosed(edgeGlobalIndex))
+    if (i < 0)
+      sector = playerSector;
+    else
     {
-      checkSectorForPickups(thatSector);
+      char edge = getEdgeIndex(playerSector, i);
+      sector = getOtherSector(edge, playerSector);
+      if (sector == 0xff || isDoorClosed(edge)) continue;
+    }
+
+    for (o = sectorFirstObj[sector]; o != 0xff; o = getNextObjectInSector(o))
+    {
+      type = objType[o];
+      if (!isPickup[type]) continue;
+      if (P_ApproxDistance(objX[o] - playerx, objY[o] - playery) >= 3) continue;
+
+      pickup = type;
+      if (type == kOT_PossessedCorpseWithAmmo)
+      {
+        objType[o] = kOT_PossessedCorpse;
+        pickup = kOT_Bullets;
+      }
+      else if ((type == kOT_Shotgun && weapons[3]) || (type == kOT_Chaingun && weapons[4]))
+        pickup = kOT_Bullets;
+
+      switch (pickup)
+      {
+      case kOT_GreenArmor:
+        if (armor >= 100) continue;
+        armor = 100; combatArmor = 0;
+        break;
+      case kOT_BlueArmor:
+        if (armor >= 200) continue;
+        armor = 200; combatArmor = 1;
+        break;
+      case kOT_Bullets:
+        if (weapons[3] && shells < 50 && (P_Random() & 64))
+        {
+          shells += 4;
+          if (shells > 50) shells = 50;
+        }
+        else if (bullets < 99)
+        {
+          bullets += 10;
+          if (bullets > 99) bullets = 99;
+        }
+        else continue;
+        break;
+      case kOT_Medkit:
+        if (health >= 100) continue;
+        health += 25;
+        if (health > 100) health = 100;
+        break;
+      case kOT_RedKeycard:   addKeyCard(2); break;
+      case kOT_GreenKeycard: addKeyCard(4); break;
+      case kOT_BlueKeycard:  addKeyCard(8); break;
+      case kOT_Chainsaw: weapons[1] = 1; weapon = 1; break;
+      case kOT_Shotgun:  weapons[3] = 1; weapon = 3; break;
+      case kOT_Chaingun: weapons[4] = 1; weapon = 4; break;
+      }
+
+      drawHudAmmo();
+      drawHudHealth();
+      drawHudArmor();
+      preparePickupMessage();
+      printCentered("you got the", 14);
+      printCentered(pickupNames[pickup - kOT_GreenArmor], 15);
+      if (objType[o] != kOT_PossessedCorpse)
+      {
+        takeObjectOut(o);
+        ++numItemsGot;
+      }
+      break;
     }
   }
 }

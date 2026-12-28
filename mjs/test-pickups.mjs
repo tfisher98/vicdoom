@@ -1,5 +1,5 @@
-// test-pickups.mjs <d64> <imgDir> -- checkSectorForPickups against the rules of src/vicdoom.c, on the headless machine (tools/machine.mjs): level 1 is played to a frame, then 4000 cases
-// (an object of every type, near the player or not, with armor, shells, bullets, health, weapons and the random draw varied) are run through the routine itself, and what it did to the
+// test-pickups.mjs <d64> <imgDir> -- checkForPickups against the rules of src/vicdoom.c, on the headless machine (tools/machine.mjs): level 1 is played to a frame, then 4000 cases
+// (an object of every type in the player's sector or in a sector across one of its edges (a door open or closed), near the player or not, with armor, shells, bullets, health, weapons and the random draw varied) are run through the routine itself, and what it did to the
 // player's numbers, the weapons, the key cards, the object, the HUD and the message is compared with a model written from the C.
 import { runScenarioFast } from './tools/scenfast.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
@@ -11,12 +11,14 @@ const s8 = v => (v << 24) >> 24;
 const NAMES = ['armor', 'combatArmor', 'shells', 'bullets', 'health', 'weapon', 'keyCard', 'numItemsGot'];
 const addr = { armor: A('_armor'), combatArmor: A('_combatArmor'), shells: A('_shells'), bullets: A('_bullets'), health: A('_health'), weapon: A('_weapon'), keyCard: A('keyCard'), numItemsGot: A('_numItemsGot') };
 const W = A('_weapons'), isPickup = t => M[A('isPickup') + t] !== 0;
-const sec = M[A('_playerSector')], O = 3;                                    // the object: number 3, the only one of the sector's list
+const psec = M[A('_playerSector')], O = 3, NSEC = 64;                              // the object: number 3, the only one in any sector's list
+const nv = M[A('secNumVerts') + psec], base = M[A('secBaseLo') + psec] | M[A('secBaseHi') + psec] << 8;
+const edges = Array.from({ length: nv }, (_, i) => ({ other: M[A('slotOther') + base + i], edge: M[A('slotEdge') + base + i] })).filter(e => e.other !== 0xff);
 const call = (pc, a, x = 0) => { const c = m.cpu; c.push(0xff); c.push(0xf9); c.a = a ?? 0; c.x = x; c.pc = pc; for (let i = 0; i < 2e6 && c.pc !== 0xfffa; i++) m.step(); if (c.pc !== 0xfffa) throw new Error('no return from $' + pc.toString(16)); };
 // the model, from the C
-function model(s, type, near, rnd) {
+function model(s, type, near, rnd, reach) {
   const o = { ...s, weapons: [...s.weapons], objType: type, removed: false, hud: 0, msg: null };
-  if (!isPickup(type) || !near) return o;
+  if (!isPickup(type) || !near || !reach) return o;
   let pick = type, remove = 1;
   if (type === 20) { o.objType = 19; remove = 0; pick = 7; }
   else if ((type === 17 && s.weapons[3]) || (type === 18 && s.weapons[4])) pick = 7;
@@ -48,6 +50,10 @@ for (let k = 0; k < 4000; k++) {
     weapon: pick([0, 2]), keyCard: pick([1, 3, 15]), numItemsGot: pick([0, 7, 255]), weapons: [1, rnd(2), 1, rnd(2), rnd(2)] };
   // the state
   for (const n of NAMES) M[addr[n]] = s[n]; M.set(s.weapons, W);
+  // where he is: in his own sector, or in the one across an edge whose door is open or (now and then) closed
+  const across = edges.length && rnd(3) === 0 ? pick(edges) : null, closed = across && rnd(3) === 0, sec = across ? across.other : psec;
+  if (across) M[A('doorStatus') + across.edge] = closed ? 1 : 0;
+  for (let q = 0; q < NSEC; q++) M[A('sectorFirstObj') + q] = 0xff;
   M[A('sectorFirstObj') + sec] = O; M[A('sectorNextObj') + O] = 0xff;
   M[A('objType') + O] = type; M[A('objSec') + O] = sec;
   M[A('objXlo') + O] = (r16(A('_playerx')) + d[0]) & 255; M[A('objXhi') + O] = ((r16(A('_playerx')) + d[0]) >> 8) & 255;
@@ -62,9 +68,9 @@ for (let k = 0; k < 4000; k++) {
   hook('_P_Random', () => { m.cpu.a = rv; m.cpu.nz(rv); m.rts(); });
   for (const n of ['_drawHudAmmo', '_drawHudHealth', '_drawHudArmor', '_preparePickupMessage']) hook(n, () => { if (n === '_drawHudAmmo') hud++; m.rts(); });
   hook('_printCentered', () => { msgs.push(r16(A('_printCentered_args') + 1)); m.rts(); });
-  call(A('_checkSectorForPickups'), sec);
+  call(A('_checkForPickups'));
   for (const a of hooks) m.hooks[a] = undefined;
-  const e = model(s, type, isNear, rv), got = { armor: M[addr.armor], combatArmor: M[addr.combatArmor], shells: M[addr.shells], bullets: M[addr.bullets], health: M[addr.health], weapon: M[addr.weapon], keyCard: M[addr.keyCard], numItemsGot: M[addr.numItemsGot],
+  const e = model(s, type, isNear, rv, !closed), got = { armor: M[addr.armor], combatArmor: M[addr.combatArmor], shells: M[addr.shells], bullets: M[addr.bullets], health: M[addr.health], weapon: M[addr.weapon], keyCard: M[addr.keyCard], numItemsGot: M[addr.numItemsGot],
     weapons: Array.from(M.subarray(W, W + 5)), objType: M[A('objType') + O], removed: M[A('objSec') + O] === 0xff, hud, msgs };
   const name = e.msg === null ? null : r16(A('_pickupNames') + 2 * (e.msg - 5));
   let ok = NAMES.every(n => e[n] === got[n]) && e.weapons.every((v, i) => v === got.weapons[i]) && e.objType === got.objType && e.removed === got.removed && e.hud === got.hud && got.msgs.length === (e.msg === null ? 0 : 2);
