@@ -2194,13 +2194,10 @@ _updateBarrels_L02F0:
 	lda #$00
 	sta _updateBarrels_L02DA
 _updateBarrels_L02F7:
-	lda _updateBarrels_L02DA
-	ldx #$00
-	sta _tosc
-	stx _tosc+1
-	jsr _getNumObjects
-	jsr tosicmp_c
-	jcs _updateBarrels_L02F8
+	jsr _getNumObjects	; k < numObjects (both bytes): numObjects - k - 1 does not borrow
+	clc
+	sbc _updateBarrels_L02DA
+	jcc _updateBarrels_L02F8
 ; if (getObjectSector(k) != 255)
 	lda _updateBarrels_L02DA
 	jsr _getObjectSector

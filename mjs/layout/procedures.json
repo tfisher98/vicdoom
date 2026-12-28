@@ -2174,7 +2174,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 8,
+   "callers": 2,
    "converted": false
   },
   {

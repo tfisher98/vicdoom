@@ -1489,70 +1489,41 @@ _drawObject_L010F:
 	adc _drawObject_L00F2
 	sta _drawObject_L0101
 ; if (startX >= x_R || endX <= x_L)
-	ldx #$00
+; the chars compare as signed bytes (a - b, N corrected by V); a <= b is b - a >= 0, a > b is b - a < 0
 	lda _drawObject_L0100
-	bpl _drawObject_L0117
-	dex
+	sec
+	sbc _drawObject_args+1
+	bvc _drawObject_L0117
+	eor #$80
 _drawObject_L0117:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawObject_args+1
-	bpl _drawObject_L0118
-	dex
-_drawObject_L0118:
-	jsr tosicmp_c
 	jpl _drawObject_ret
-	ldx #$00
-	lda _drawObject_L0101
-	bpl _drawObject_L0119
-	dex
+	lda _drawObject_args+2
+	sec
+	sbc _drawObject_L0101
+	bvc _drawObject_L0119
+	eor #$80
 _drawObject_L0119:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawObject_args+2
-	bpl _drawObject_L011A
-	dex
-_drawObject_L011A:
-	jsr tosicmp_c
-	jmi _drawObject_ret
-	jeq _drawObject_ret
+	jpl _drawObject_ret
 ; if (startX < x_L)
-	ldx #$00
 	lda _drawObject_L0100
-	bpl _drawObject_L011E
-	dex
+	sec
+	sbc _drawObject_args+2
+	bvc _drawObject_L011E
+	eor #$80
 _drawObject_L011E:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawObject_args+2
-	bpl _drawObject_L011F
-	dex
-_drawObject_L011F:
-	jsr tosicmp_c
 	bpl _drawObject_L011C
 ; startX = x_L;
 	lda _drawObject_args+2
 	sta _drawObject_L0100
 ; if (endX > x_R)
 _drawObject_L011C:
-	ldx #$00
-	lda _drawObject_L0101
-	bpl _drawObject_L0125
-	dex
-_drawObject_L0125:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
 	lda _drawObject_args+1
-	bpl _drawObject_L0126
-	dex
-_drawObject_L0126:
-	jsr tosicmp_c
-	bmi _drawObject_L0123
-	beq _drawObject_L0123
+	sec
+	sbc _drawObject_L0101
+	bvc _drawObject_L0125
+	eor #$80
+_drawObject_L0125:
+	bpl _drawObject_L0123
 ; endX = x_R;
 	lda _drawObject_args+1
 	sta _drawObject_L0101
@@ -2052,19 +2023,14 @@ _drawObjectsInSector_L01CE:
 	lda #$00
 	sta _drawObjectsInSector_L01C7
 _drawObjectsInSector_L01F4:
-	lda _drawObjectsInSector_L01C7
-	ldx #$00
-	sta _tosc
-	stx _tosc+1
-	lda _numSorted
-	jsr decax1
-	jsr tosicmp_c
-	jcs _drawObjectsInSector_L01F5
-; for (j = i + 1; j < numSorted; ++j)
+; i < numSorted - 1 (numSorted > 0 here) is i + 1 < numSorted, and i + 1 is where j starts
 	lda _drawObjectsInSector_L01C7
 	clc
 	adc #$01
 	sta _drawObjectsInSector_L01C8
+	cmp _numSorted
+	jcs _drawObjectsInSector_L01F5
+; for (j = i + 1; j < numSorted; ++j)
 _drawObjectsInSector_L01FC:
 	ldx #$00
 	lda _drawObjectsInSector_L01C8
@@ -2421,37 +2387,22 @@ _ffeis_L026E:
 ;; when inside the sector, adjust the edges clipping the camera plane
 ;; so that they are definitely facing the player
 ; if (sx2 > x_L) {
-	ldx #$00
-	lda _ffeis_L0268
-	bpl _ffeis_L0282
-	dex
+; (the chars compare as signed bytes: a - b with N corrected by V; a <= b is b - a >= 0, a > b is b - a < 0)
+	lda _ffeis_args
+	sec
+	sbc _ffeis_L0268
+	bvc _ffeis_L0282
+	eor #$80
 _ffeis_L0282:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
+	bpl _ffeis_L0280
+; if (sx1 <= x_L || (ty1 <= 0 && ty2 > 0))
 	lda _ffeis_args
-	bpl _ffeis_L0283
-	dex
-_ffeis_L0283:
-	jsr tosicmp_c
-	bmi _ffeis_L0280
-	beq _ffeis_L0280
-; if (sx1 <= x_L || (ty1 <= 0 && ty2 > 0)) 
-	ldx #$00
-	lda _ffeis_L0267
-	bpl _ffeis_L0286
-	dex
+	sec
+	sbc _ffeis_L0267
+	bvc _ffeis_L0286
+	eor #$80
 _ffeis_L0286:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _ffeis_args
-	bpl _ffeis_L0287
-	dex
-_ffeis_L0287:
-	jsr tosicmp_c
-	bmi _ffeis_L0285
-	beq _ffeis_L0285
+	bpl _ffeis_L0285
 	lda _ffeis_L0269
 	cmp #$01
 	lda _ffeis_L0269+1
@@ -2477,22 +2428,13 @@ _ffeis_L0285:
 	rts
 ; if (sx1 <= x_L && ty1 > 0 && ty2 <= 0)
 _ffeis_L0280:
-	ldx #$00
-	lda _ffeis_L0267
-	bpl _ffeis_L0293
-	dex
-_ffeis_L0293:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
 	lda _ffeis_args
-	bpl _ffeis_L0294
-	dex
-_ffeis_L0294:
-	jsr tosicmp_c
-	beq _ffeis_L03B2
-	jpl _ffeis_L0261
-_ffeis_L03B2:
+	sec
+	sbc _ffeis_L0267
+	bvc _ffeis_L0293
+	eor #$80
+_ffeis_L0293:
+	jmi _ffeis_L0261
 	lda _ffeis_L0269
 	cmp #$01
 	lda _ffeis_L0269+1
@@ -2517,37 +2459,20 @@ _ffeis_L0297:
 	rts
 ; if (sx1 <= x_L && sx2 > x_L && (ty1 >= 0 || ty2 >= 0))
 _ffeis_L027E:
-	ldx #$00
-	lda _ffeis_L0267
-	bpl _ffeis_L029E
-	dex
+	lda _ffeis_args
+	sec
+	sbc _ffeis_L0267
+	bvc _ffeis_L029E
+	eor #$80
 _ffeis_L029E:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
+	jmi _ffeis_L0261
 	lda _ffeis_args
-	bpl _ffeis_L029F
-	dex
-_ffeis_L029F:
-	jsr tosicmp_c
-	beq _ffeis_L03B3
-	bpl _ffeis_L0261
-_ffeis_L03B3:
-	ldx #$00
-	lda _ffeis_L0268
-	bpl _ffeis_L02A1
-	dex
+	sec
+	sbc _ffeis_L0268
+	bvc _ffeis_L02A1
+	eor #$80
 _ffeis_L02A1:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _ffeis_args
-	bpl _ffeis_L02A2
-	dex
-_ffeis_L02A2:
-	jsr tosicmp_c
-	bmi _ffeis_L0261
-	beq _ffeis_L0261
+	jpl _ffeis_L0261
 	ldx _ffeis_L0269+1
 	bpl _ffeis_L029D
 	ldx _ffeis_L026A+1
@@ -2717,35 +2642,20 @@ _drawSpans_L03B6:
 	jsr _getScreenX
 	sta _drawSpans_L02B3
 ; if (nextX < curX || nextX > x_R) nextX = x_R;
-	ldx #$00
-	lda _drawSpans_L02B3
-	bpl _drawSpans_L02F8
-	dex
+	lda _drawSpans_L02B3	; (signed bytes)
+	sec
+	sbc _drawSpans_L02B1
+	bvc _drawSpans_L02F8
+	eor #$80
 _drawSpans_L02F8:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawSpans_L02B1
-	bpl _drawSpans_L02F9
-	dex
-_drawSpans_L02F9:
-	jsr tosicmp_c
 	bmi _drawSpans_L02F7
-	ldx #$00
-	lda _drawSpans_L02B3
-	bpl _drawSpans_L02FA
-	dex
-_drawSpans_L02FA:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
 	lda _drawSpans_L02AD
-	bpl _drawSpans_L02FB
-	dex
-_drawSpans_L02FB:
-	jsr tosicmp_c
-	beq _drawSpans_L02F6
-	bmi _drawSpans_L02F6
+	sec
+	sbc _drawSpans_L02B3
+	bvc _drawSpans_L02FA
+	eor #$80
+_drawSpans_L02FA:
+	bpl _drawSpans_L02F6
 _drawSpans_L02F7:
 	lda _drawSpans_L02AD
 	sta _drawSpans_L02B3
@@ -2786,19 +2696,12 @@ _drawSpans_L02F6:
 	sta _drawSpans_L02B1
 ; if (curX < nextX)
 _drawSpans_L030B:
-	ldx #$00
 	lda _drawSpans_L02B1
-	bpl _drawSpans_L0319
-	dex
+	sec
+	sbc _drawSpans_L02B3
+	bvc _drawSpans_L0319
+	eor #$80
 _drawSpans_L0319:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawSpans_L02B3
-	bpl _drawSpans_L031A
-	dex
-_drawSpans_L031A:
-	jsr tosicmp_c
 	jpl _drawSpans_L0336
 ;; come back to this
 ; if (stackTop < 10)

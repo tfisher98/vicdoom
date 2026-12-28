@@ -1282,15 +1282,9 @@ _P_DamageMobj_L015E:
 	jsr _addMobjFlags
 ;; maybe flinch, depending on threshold
 ; if (damage > getMobjPainChance())
-	ldx #$00
-	lda _P_DamageMobj_args
-	ldx #$00
-	sta _tosc
-	stx _tosc+1
-	jsr _getMobjPainChance
-	jsr tosicmp_c
-	jcc _P_DamageMobj_ret
-	jeq _P_DamageMobj_ret
+	jsr _getMobjPainChance	; both are unsigned bytes: damage <= painChance when painChance - damage does not borrow
+	cmp _P_DamageMobj_args
+	jcs _P_DamageMobj_ret
 ; P_SetMobjState(getMobjPainState());
 	jsr _getMobjPainState
 	jmp _setMobjStateIndex
