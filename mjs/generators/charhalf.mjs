@@ -108,7 +108,7 @@ export const NSET = 8;
 const T_TEX = [8, 11, 14, 17, 11, 22, 22, 23, 23, 23, 23, 23, 24, 21, 24, 22, 20, 23, 22, 20, 20, 20, 20, 19, 20, 19, 25];    // enemy.asm texFrameTexture, the original
 const T_SY = [0, 0, 0, 0, 0, 8, 0, 8, 24, 24, 16, 16, 16, 0, 0, 16, 24, 0, 24, 0, 0, 8, 16, 0, 24, 16, 0];                       // texFrameStartY (from the bottom of the sheet)
 const T_HT = [0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 16, 0, 16, 4, 8, 8, 8, 8, 8, 8, 8, 16, 8, 16, 32];                              // texFrameHeight
-const T_W = [0, 0, 0, 0, 0, 16, 16, 16, 8, 8, 8, 8, 16, 0, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];                   // texFrameWidth (8: the left 8 columns of the sheet are used: the startX of the original is not applied)
+const T_W = [0, 0, 0, 0, 0, 16, 16, 16, 16, 16, 16, 16, 16, 0, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];                   // the columns of the sheet stored: all 16 (the half width types 8..11 draw the left or the right 8 of them, texFrameStartX is added to the column by drawObject)
 export const OBJ_TYPES = Array.from({ length: 27 }, (_, i) => i).filter(i => T_HT[i] > 0 && i !== 13);                              // the transparent ones
 export const OBJ_FULL = 26;
 // the unique pieces, in the order of their first type; piece p is in set p >> 1, half p & 1

@@ -43,23 +43,7 @@ _resetKeyCard:
 _addKeyCard:
 	ora keyCard
 	sta keyCard
-
-	tay
-
-	ldx #3
-utilAsm_c128__keyLoop:
-;;;  todo todo todo
-	lda #';'
-;; sta $11df,x
-	tya
-	and keyCardMasks,x
-	beq utilAsm_c128_u3
-	lda keyCardColors,x
-utilAsm_c128_u3:
-;; sta $95df,x
-	dex
-	bne utilAsm_c128__keyLoop
-	rts
+	jmp _drawHudKeys	; the cards in the HUD (right of the armor)
 
 _keyCardColor:
 	tax

@@ -1651,6 +1651,12 @@ _drawObject_L0156:
 	jsr asrax1
 	sta _drawObject_L00FD
 	stx _drawObject_L00FD+1
+; the half width texture's start column: the red and the blue key card are the right halves of the sheet of the health pack and the green card (the original left this out: texI = texFrameStartX + (texI >> 1) was only a comment)
+	lda _drawObject_L00EF
+	jsr _texFrameStartX
+	clc
+	adc _drawObject_L00FD+1
+	sta _drawObject_L00FD+1
 ; else if (fliptexture)
 	jmp _drawObject_L0166
 _drawObject_L015B:

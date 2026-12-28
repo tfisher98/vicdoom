@@ -281,7 +281,7 @@ void __fastcall__ drawObject(char o, int vx, int vy, signed char x_L, signed cha
   { // half width texture with offset
   //  texI = texFrameStartX(objectType) + (texI >> 1);
     du = du >> 1;
-    u = u >> 1;
+    u = (u >> 1) + ((int)texFrameStartX(objectType) << 8);
   }
   else if (fliptexture)
   {
