@@ -79,15 +79,6 @@ _clearFilled_keepclearing:
 	rts
 			; .endproc
 
-_testFilled:	; .proc _testFilled
-; A - x
-	tax
-	axs #-BV_HW	; HALFSCREENWIDTH
-	lda filled, x
-	ldx #0	; TWF ??? should be unneeded ???
-	rts
-			; .endproc
-
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ drawColumn(char textureIndex, char texI, signed char curX, short curY, unsigned short h)
 ; ---------------------------------------------------------------

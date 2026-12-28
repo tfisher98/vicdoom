@@ -242,14 +242,6 @@
    "converted": true
   },
   {
-   "name": "_drawObject",
-   "kind": "C",
-   "module": "display_geometry",
-   "argBytes": 8,
-   "callers": 2,
-   "converted": true
-  },
-  {
    "name": "_drawDoor",
    "kind": "C",
    "module": "display_geometry",
@@ -423,14 +415,6 @@
    "module": "drawColumnAsm_c128",
    "argBytes": null,
    "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_testFilled",
-   "kind": "asm",
-   "module": "drawColumnAsm_c128",
-   "argBytes": null,
-   "callers": 6,
    "converted": false
   },
   {
@@ -1514,6 +1498,14 @@
    "converted": false
   },
   {
+   "name": "_drawObject",
+   "kind": "C",
+   "module": "display_geometry",
+   "argBytes": null,
+   "callers": 2,
+   "converted": true
+  },
+  {
    "name": "_drawObjectsInSector",
    "kind": "C",
    "module": "display_geometry",
@@ -1858,62 +1850,6 @@
    "converted": false
   },
   {
-   "name": "_texFrameTexture",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameSolid",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameWidthScale",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameStartY",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameHeight",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameStartX",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_texFrameWidth",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "_P_Random",
    "kind": "asm",
    "module": "m_random",
@@ -2046,7 +1982,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 7,
+   "callers": 6,
    "converted": false
   },
   {

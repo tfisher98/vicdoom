@@ -93,9 +93,9 @@ if (mode === 'frames' && HR) {
     cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
     let fo = null;     // a flipped object's texture columns must start at its start column and only go down (they once started at 0 and wrapped: the left edge of the soldier was the far edge)
     cpu.run([0x0300], 5e7, c => {
-      if (c.pc === S._drawObject_L0166) fo = { flip: rm[S._drawObject_L00F7], u: rm[S._drawObject_L00FD + 1], ti: [] };
+      if (c.pc === S.dob_cols) fo = { flip: rm[S.dobFlip], u: rm[S.dobU + 1], ti: [] };
       if (c.pc === S._drawColumn && fo?.flip) fo.ti.push(rm[S.dc_texI]);
-      if (c.pc === S._drawObject_ret && fo?.flip) { const d = fo.ti.some((x, i) => i && x > fo.ti[i - 1]); if (fo.ti.length && (fo.ti[0] !== fo.u || d)) fails.push(`frame ${hit}: a flipped object's texture columns ${fo.ti.join(',')} (start ${fo.u})`); fo = null; }
+      if (c.pc === S.dob_ret && fo?.flip) { const d = fo.ti.some((x, i) => i && x > fo.ti[i - 1]); if (fo.ti.length && (fo.ti[0] !== fo.u || d)) fails.push(`frame ${hit}: a flipped object's texture columns ${fo.ti.join(',')} (start ${fo.u})`); fo = null; }
       if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 });
     });
     const v = await verifyDump(m, S, img, calls);

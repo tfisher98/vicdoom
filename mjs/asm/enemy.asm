@@ -425,49 +425,6 @@ isPickup:
 	!byte 1, 1, 1, 0, 1, 0, 0, 0
 	!byte 0, 0, 0
 
-_texFrameTexture:
-	tay
-	lda texFrameTexture,y
-	ldx #0
-	rts
-
-_texFrameSolid:
-	tay
-	lda texFrameSolid,y
-	ldx #0
-	rts
-
-_texFrameWidthScale:
-	tay
-	lda texFrameWidthScale,y
-	ldx #0
-	rts
-
-_texFrameStartY:
-	tay
-	lda texFrameStartY,y
-	ldx #0
-	rts
-
-_texFrameHeight:
-	tay
-	lda texFrameHeight,y
-	ldx #0
-	rts
-
-_texFrameStartX:
-	tay
-	lda texFrameStartX,y
-	ldx #0
-	rts
-
-_texFrameWidth:
-	tay
-	lda texFrameWidth,y
-	ldx #0
-	rts
-
-
 
 !segment BSS
 ; _P_ApproxDistance: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

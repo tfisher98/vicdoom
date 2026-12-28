@@ -380,8 +380,9 @@ _drawWall_L0062:
 ; if (testFilled(x_L) == 0) break; 
 _drawWall_L038B:
 	lda _drawWall_args+1
-	jsr _testFilled
-	cmp #$00
+	tax
+	axs #-BV_HW
+	lda filled,x
 	beq _drawWall_L005D
 ; for (;x_L != x_R; ++x_L) {
 	ldy #$01
@@ -415,8 +416,9 @@ _drawWall_L038C:
 	lda _drawWall_args
 	sec
 	sbc #$01
-	jsr _testFilled
-	cmp #$00
+	tax
+	axs #-BV_HW
+	lda filled,x
 	beq _drawWall_L0069
 ; for (;x_L != x_R; --x_R) {
 	lda _drawWall_args
@@ -611,8 +613,9 @@ _drawWall_Lnostep:
 !endif
 ; if (testFilled(curX) != 0) continue; // any filled object drawn first should obstruct the wall
 	lda _drawWall_L003F
-	jsr _testFilled
-	cmp #$00
+	tax
+	axs #-BV_HW
+	lda filled,x
 	jne _drawWall_L0077
 ; t = div88(numer, denom);
 _drawWall_L00A0:
@@ -1305,466 +1308,305 @@ _recordObjectAtCenterOfView_ret:
 			; .endproc
 
 ; ---------------------------------------------------------------
-; void __near__ __fastcall__ drawObject (unsigned char, int, int, signed char, signed char, unsigned char)
+; void __near__ __fastcall__ drawObject (unsigned char o, int vx, int vy, signed char x_L, signed char x_R, unsigned char transparent)
 ; ---------------------------------------------------------------
-
-!segment CODE
-
-_drawObject:	; .proc _drawObject
+; The object o at the view coordinates (vx, vy) as a billboard: its half height hc (rows) and half width w (columns) from its depth, the column of its centre from vx / vy, then from the
+; column startX to endX (the span x_L .. x_R clips it) every column that nothing nearer covers (filled[column] < hc) is drawn from the next column of its texture: a transparent object
+; (the piece of the sheet texYStart, texYEnd) by drawColumnTransparent, a solid one by drawColumn. The texture column is the high byte of u, which steps by du: 8.8, du = 8 / w; a
+; half width texture (the sheet's left or right 8 columns, texFrameStartX) takes half the steps, a flipped one (an enemy walking left) goes down from the last column.
+; Arguments (fastcall): A = transparent, _drawObject_args+1 = x_R, +2 = x_L, +3 = vy, +5 = vx, +7 = o.
 
 !segment BSS
 
-_drawObject_L00E4:
+dobH:
+	!fill 1, $00	; hc: the half height in rows, at most 127 (255 with the doubled view)
+dobType:
+	!fill 1, $00
+dobW:
+	!fill 1, $00	; the half width in columns
+dobTex:
+	!fill 1, $00	; the texture
+dobStartY:
+	!fill 1, $00	; the piece of the sheet of a transparent object
+dobHeight:
+	!fill 1, $00
+dobFlip:
+	!fill 1, $00	; not 0: mirrored
+dobLeft:
+	!fill 1, $00	; leftX = sx - w (a byte)
+dobStart:
+	!fill 1, $00	; the first column
+dobEnd:
+	!fill 1, $00	; one past the last
+dobCur:
+	!fill 1, $00	; the column being drawn
+dobSx:
+	!fill 1, $00	; the column of the centre (a byte: it is between -63 and 63)
+dobU:
 	!fill 2, $00
-_drawObject_L00E7:
-	!fill 1, $00
-_drawObject_L00EF:
-	!fill 1, $00
-_drawObject_L00F2:
-	!fill 1, $00
-_drawObject_L00F7:
-	!fill 1, $00
-_drawObject_L00F9:
-	!fill 1, $00
-_drawObject_L00FA:
-	!fill 1, $00
-_drawObject_L00FB:
-	!fill 1, $00
-_drawObject_L00FC:
+dobDu:
 	!fill 2, $00
-_drawObject_L00FD:
-	!fill 2, $00
-_drawObject_L00FE:
-	!fill 2, $00
-_drawObject_L00FF:
-	!fill 1, $00
-_drawObject_L0100:
-	!fill 1, $00
-_drawObject_L0101:
-	!fill 1, $00
-_drawObject_L0102:
-	!fill 1, $00
 
 !segment CODE
 
-; {
+_drawObject:
 	sta _drawObject_args
-; unsigned int h = div128over(vy); // h = (SCREENHEIGHT/16) * 512 / (vy/16);
-	ldx _drawObject_args+4
+	ldx _drawObject_args+4	; h = div128over(vy), hc = min(h, 127)
 	lda _drawObject_args+3
 	jsr _div128over
-	sta _drawObject_L00E4
-	stx _drawObject_L00E4+1
-; unsigned char hc = (h < 128) ? h : 127;
 !ifopt TALL=1
 	cpx #$00	; the view is twice the height: h is a byte, 255 at most
-	beq _drawObject_L00ED
+	beq dob_hc
 	lda #$ff
-_drawObject_L00ED:
-	sta _drawObject_L00E7
 !else
 	cpx #$00
-	bne _drawObject_L00EA
+	bne dob_127
 	cmp #$80
-_drawObject_L00EA:
-	bcs _drawObject_L00EB
-	lda _drawObject_L00E4
-	jmp _drawObject_L00ED
-_drawObject_L00EB:
-	lda #$7F
-_drawObject_L00ED:
-	sta _drawObject_L00E7
+	bcc dob_hc
+dob_127:
+	lda #$7f
 !endif
-; char objectType = getObjectType(o);
+dob_hc:
+	sta dobH
 	ldy _drawObject_args+7
-	lda objType,y
-	sta _drawObject_L00EF
-; unsigned char w = getWidthFromHeight(texFrameWidthScale(objectType), hc);
-	jsr _texFrameWidthScale
+	ldx objType,y
+	stx dobType
+	lda texFrameWidthScale,x	; w = the width in columns of an object of this scale at this height
 	sta _getWidthFromHeight_args+1
-	lda _drawObject_L00E7
+	lda dobH
 	sta _getWidthFromHeight_args
 	jsr _getWidthFromHeight
-	sta _drawObject_L00F2
-; char fliptexture = 0;
-	lda #$00
-	sta _drawObject_L00F7
-; if (w == 0)
-	lda _drawObject_L00F2
-; return;
-	jeq _drawObject_ret
-; sx = leftShift4ThenDiv(vx, vy); // sx = vx / (vy / HALFSCREENWIDTH);
-	ldx _drawObject_args+6
+	sta dobW
+	cmp #$00
+	jeq dob_ret
+	ldx _drawObject_args+6	; sx = vx / (vy / 40): in the view, between -63 and 63
 	lda _drawObject_args+5
 	jsr pushax
 	ldx _drawObject_args+4
 	lda _drawObject_args+3
 	jsr _leftShift4ThenDiv
-	sta _drawObject_L00FC
-	stx _drawObject_L00FC+1
-; if (!(sx > -64 && sx < 64))
-	cmp #$C1
-	txa
-	sbc #$FF
-	bvs _drawObject_L010C
-	eor #$80
-_drawObject_L010C:
-	bpl _drawObject_L010D
-	lda _drawObject_L00FC
+	cpx #$00
+	beq dob_pos
+	cpx #$ff
+	jne dob_ret
+	cmp #$c1
+	jcc dob_ret
+	bcs dob_in
+dob_pos:
 	cmp #$40
-	lda _drawObject_L00FC+1
-	sbc #$00
-	bvc _drawObject_L010E
-	eor #$80
-_drawObject_L010E:
-	bmi _drawObject_L010B
-_drawObject_L010D:
-	lda #$00
-	jmp _drawObject_L010F
-_drawObject_L010B:
-	lda #$01
-_drawObject_L010F:
-	jsr bnega
-; return;
-	jne _drawObject_ret
-; leftX = startX = sx - w;
-	lda _drawObject_L00FC
-	sec
-	sbc _drawObject_L00F2
-	pha
-	lda _drawObject_L00FC+1
-	sbc #$00
-	pla
-	sta _drawObject_L0100
-	sta _drawObject_L00FF
-; endX = sx + w;
-	lda _drawObject_L00FC
+	jcs dob_ret
+dob_in:
+	sta dobSx
+	sec	; leftX = startX = sx - w, endX = sx + w (bytes)
+	sbc dobW
+	sta dobLeft
+	sta dobStart
+	lda dobSx
 	clc
-	adc _drawObject_L00F2
-	sta _drawObject_L0101
-; if (startX >= x_R || endX <= x_L)
-; the chars compare as signed bytes (a - b, N corrected by V); a <= b is b - a >= 0, a > b is b - a < 0
-	lda _drawObject_L0100
+	adc dobW
+	sta dobEnd
+	lda dobStart	; no part in the span x_L .. x_R: nothing (startX >= x_R or endX <= x_L, signed)
 	sec
 	sbc _drawObject_args+1
-	bvc _drawObject_L0117
+	bvc dob_c1
 	eor #$80
-_drawObject_L0117:
-	jpl _drawObject_ret
+dob_c1:
+	jpl dob_ret
 	lda _drawObject_args+2
 	sec
-	sbc _drawObject_L0101
-	bvc _drawObject_L0119
+	sbc dobEnd
+	bvc dob_c2
 	eor #$80
-_drawObject_L0119:
-	jpl _drawObject_ret
-; if (startX < x_L)
-	lda _drawObject_L0100
+dob_c2:
+	jpl dob_ret
+	lda dobStart	; the span clips it
 	sec
 	sbc _drawObject_args+2
-	bvc _drawObject_L011E
+	bvc dob_c3
 	eor #$80
-_drawObject_L011E:
-	bpl _drawObject_L011C
-; startX = x_L;
+dob_c3:
+	bpl dob_c4
 	lda _drawObject_args+2
-	sta _drawObject_L0100
-; if (endX > x_R)
-_drawObject_L011C:
+	sta dobStart
+dob_c4:
 	lda _drawObject_args+1
 	sec
-	sbc _drawObject_L0101
-	bvc _drawObject_L0125
+	sbc dobEnd
+	bvc dob_c5
 	eor #$80
-_drawObject_L0125:
-	bpl _drawObject_L0123
-; endX = x_R;
+dob_c5:
+	bpl dob_c6
 	lda _drawObject_args+1
-	sta _drawObject_L0101
-; if ((startX <= 0) && (endX > 0) && testFilled(0) < hc) {
-_drawObject_L0123:
-	lda _drawObject_L0100
-	sec
-	sbc #$01
-	bvc _drawObject_L012E
-	eor #$80
-_drawObject_L012E:
-	bpl _drawObject_L012A
-	lda _drawObject_L0101
-	sec
-	sbc #$01
-	bvs _drawObject_L0132
-	eor #$80
-_drawObject_L0132:
-	bpl _drawObject_L012A
-	lda #$00
-	jsr _testFilled
-	cmp _drawObject_L00E7
-	txa
-	sbc #$00
-	bcs _drawObject_L012A
-; recordObjectAtCenterOfView(o, transparent);
+	sta dobEnd
+dob_c6:
+	lda dobStart	; the centre of the view is in it, and not covered: it is what the player is looking at
+	beq dob_c7
+	bpl dob_look
+dob_c7:
+	lda dobEnd
+	beq dob_look
+	bmi dob_look
+	lda filled+BV_HW
+	cmp dobH
+	bcs dob_look
 	lda _drawObject_args+7
 	sta _recordObjectAtCenterOfView_args+1
 	lda _drawObject_args
 	jsr _recordObjectAtCenterOfView
-; if (objectType < 5)
-_drawObject_L012A:
-	lda _drawObject_L00EF
-	cmp #$05
-	bcs _drawObject_L0138
-; p_enemy_wasseenthisframe(o);
-	lda _drawObject_args+7
+dob_look:
+	lda #$00
+	sta dobFlip
+	ldy dobType	; the texture
+	cpy #$05
+	bcs dob_item
+	lda _drawObject_args+7	; an enemy: it thinks about being seen, its texture is its state's
 	jsr _p_enemy_wasseenthisframe
-; textureIndex = p_enemy_get_texture(o);
 	lda _drawObject_args+7
 	jsr _p_enemy_get_texture
-	sta _drawObject_L00F9
-; if (textureIndex & TEX_ANIMATE)
+	sta dobTex
 	and #$40
-	beq _drawObject_L0149
-; textureIndex &= ~TEX_ANIMATE;
-	lda _drawObject_L00F9
-	and #$BF
-	sta _drawObject_L00F9
-; fliptexture = frame & 2;
+	beq dob_u
+	lda dobTex
+	and #$bf
+	sta dobTex
 	lda _frame
 	and #$02
-	sta _drawObject_L00F7
-; else
-	jmp _drawObject_L0149
-; textureIndex = texFrameTexture(objectType);
-_drawObject_L0138:
-	lda _drawObject_L00EF
-	jsr _texFrameTexture
-	sta _drawObject_L00F9
-; if (transparent)
+	sta dobFlip
+	jmp dob_u
+dob_item:
+	lda texFrameTexture,y
+	sta dobTex
 	lda _drawObject_args
-	beq _drawObject_L0149
-; startY = texFrameStartY(objectType);
-	lda _drawObject_L00EF
-	jsr _texFrameStartY
-	sta _drawObject_L00FA
-; height = texFrameHeight(objectType);
-	lda _drawObject_L00EF
-	jsr _texFrameHeight
-	sta _drawObject_L00FB
-;; u = TEXWIDTH*(2*(startX-leftX)+1)/(4*w) = (TEXWIDTH/4)*(2*(startX-leftX)+1)*widthScale/h
-;; = (TEXWIDTH/512)*(2*(startX-leftX)+1)*widthScale*yc
-;; du = TEXWIDTH*2/(4*w) = TEXWIDTH*widthScale/(2*h) = (TEXWIDTH/256)*widthScale*yc
-;; texI = getObjectTexIndex(w, startX - leftX);
-;; u = texI << 8;
-; u = getObjectTexIndex(w, startX - leftX) << 8;
-_drawObject_L0149:
-	lda _drawObject_L00F2
-	ldx #$00
+	beq dob_u
+	lda texFrameStartY,y
+	sta dobStartY
+	lda texFrameHeight,y
+	sta dobHeight
+dob_u:
+	lda dobW	; u = the column of the texture at startX, du = 8 / w (8.8)
 	sta _getObjectTexIndex_args
-	stx _getObjectTexIndex_args+1
-	lda _drawObject_L0100
-	bpl _drawObject_L0155
-	ldx #$FF
-_drawObject_L0155:
-	sta _tosc
-	stx _tosc+1
-	ldx #$00
-	lda _drawObject_L00FF
-	bpl _drawObject_L0156
-	dex
-_drawObject_L0156:
-	jsr tossubax_c
-	jsr _getObjectTexIndex
-	sta _drawObject_L00FD+1
 	lda #$00
-	sta _drawObject_L00FD
-; du = div88(8, w);
+	sta _getObjectTexIndex_args+1
+	sta dobU
+	tax
+	lda dobStart	; (startX - leftX: not negative, startX is leftX or x_L above it)
+	sec
+	sbc dobLeft
+	jsr _getObjectTexIndex
+	sta dobU+1
 	lda #$08
 	ldx #$00
 	sta _div88_args
 	stx _div88_args+1
-	lda _drawObject_L00F2
+	lda dobW
 	jsr _div88
-	sta _drawObject_L00FE
-	stx _drawObject_L00FE+1
-; if (transparent && (texFrameWidth(objectType) != 16))
+	sta dobDu
+	stx dobDu+1
+	ldy dobType
 	lda _drawObject_args
-	beq _drawObject_L015B
-	lda _drawObject_L00EF
-	jsr _texFrameWidth
+	beq dob_noHalf
+	lda texFrameWidth,y
 	cmp #$10
-	beq _drawObject_L015B
-;; texI = texFrameStartX(objectType) + (texI >> 1);
-; du = du >> 1;
-	lda _drawObject_L00FE
-	ldx _drawObject_L00FE+1
-	jsr asrax1
-	sta _drawObject_L00FE
-	stx _drawObject_L00FE+1
-; u = u >> 1;
-	lda _drawObject_L00FD
-	ldx _drawObject_L00FD+1
-	jsr asrax1
-	sta _drawObject_L00FD
-	stx _drawObject_L00FD+1
-; the half width texture's start column: the red and the blue key card are the right halves of the sheet of the health pack and the green card (the original left this out: texI = texFrameStartX + (texI >> 1) was only a comment)
-	lda _drawObject_L00EF
-	jsr _texFrameStartX
+	beq dob_noHalf
+	lsr dobDu+1	; half the steps, and the sheet's left or right 8 columns
+	ror dobDu
+	lsr dobU+1
+	ror dobU
+	lda texFrameStartX,y	; (the original left the start column out: texI = texFrameStartX + (texI >> 1) was only a comment)
 	clc
-	adc _drawObject_L00FD+1
-	sta _drawObject_L00FD+1
-; else if (fliptexture)
-	jmp _drawObject_L0166
-_drawObject_L015B:
-	lda _drawObject_L00F7
-	beq _drawObject_L0166
-;; texI = (TEXWIDTH - 1) ^ texI;
-; du = -du;
-	lda _drawObject_L00FE
-	ldx _drawObject_L00FE+1
-	jsr negax
-	sta _drawObject_L00FE
-	stx _drawObject_L00FE+1
+	adc dobU+1
+	sta dobU+1
+	jmp dob_cols
+dob_noHalf:
+	lda dobFlip
+	beq dob_cols
+	sec	; du = -du
+	lda #$00
+	sbc dobDu
+	sta dobDu
+	lda #$00
+	sbc dobDu+1
+	sta dobDu+1
 !ifopt CHARQUAD=1
 ; the mirror image: texI = 15 - texI, in 8.8: u = $0fff - u, then du = -du walks it down. The original's `u += 255` only did that for a start at texture column 0: the first column of a
 ; flipped object came out as column 0 (the far edge of what it should show) and the next ones as 254, 251, ... (below 0, which the original's addressing wrapped into the next texture)
 	sec
-	lda #$FF
-	sbc _drawObject_L00FD
-	sta _drawObject_L00FD
-	lda #$0F
-	sbc _drawObject_L00FD+1
-	sta _drawObject_L00FD+1
+	lda #$ff
+	sbc dobU
+	sta dobU
+	lda #$0f
+	sbc dobU+1
+	sta dobU+1
 !else
-; u += 255;
-	lda #$FF
+	lda dobU	; u += 255
 	clc
-	adc _drawObject_L00FD
-	sta _drawObject_L00FD
-	bcc _drawObject_L0166
-	inc _drawObject_L00FD+1
+	adc #$ff
+	sta dobU
+	bcc dob_cols
+	inc dobU+1
 !endif
-; if (transparent) {
-_drawObject_L0166:
-	ldy #$00
+dob_cols:
+	lda dobStart
+	sta dobCur
+dob_col:
+	lda dobCur
+	cmp dobEnd
+	jeq dob_ret
+	clc
+	adc #BV_HW	; filled[column]: what is drawn there already, in rows; an object is drawn where it is higher
+	tax
+	lda filled,x
+	cmp dobH
+	bcs dob_next
 	lda _drawObject_args
-	beq _drawObject_L016D
-; for (curX = startX; curX != endX; ++curX, u+=du) {
-	lda _drawObject_L0100
-	sta _drawObject_L0102
-_drawObject_L016F:
-	ldx #$00
-	lda _drawObject_L0102
-	bpl _drawObject_L0177
-	dex
-_drawObject_L0177:
-	sta ptr1
-	stx ptr1+1
-	ldx #$00
-	lda _drawObject_L0101
-	bpl _drawObject_L0178
-	dex
-_drawObject_L0178:
-	cpx ptr1+1
-	bne _drawObject_L0394
-	cmp ptr1
-	jeq _drawObject_ret
-;; TODO I think there is a bug with half-width textures here
-; if (testFilled(curX) < hc)
-_drawObject_L0394:
-	lda _drawObject_L0102
-	jsr _testFilled
-	cmp _drawObject_L00E7
-	txa
-	sbc #$00
-	bcs _drawObject_L0171
-; drawColumnTransparent(textureIndex, startY, height, u>>8, curX, vy, hc);
-	lda _drawObject_L00F9
+	beq dob_solid
+	lda dobTex
 	sta dct_texIndex
-	lda _drawObject_L00FA
+	lda dobStartY
 	sta dct_texYStart
-	lda _drawObject_L00FB
+	lda dobHeight
 	sta dct_texYEnd
-	lda _drawObject_L00FD+1
+	lda dobU+1
 	sta dct_texI
-	lda _drawObject_L0102
+	lda dobCur
 	sta dct_curX
 	lda _drawObject_args+3
 	sta dct_curY
 	lda _drawObject_args+4
 	sta dct_curY+1
-	lda _drawObject_L00E7
+	lda dobH
 	jsr _drawColumnTransparent
-; for (curX = startX; curX != endX; ++curX, u+=du) {
-_drawObject_L0171:
-	inc _drawObject_L0102
-	lda _drawObject_L00FE
-	clc
-	adc _drawObject_L00FD
-	sta _drawObject_L00FD
-	lda _drawObject_L00FE+1
-	adc _drawObject_L00FD+1
-	sta _drawObject_L00FD+1
-	jmp _drawObject_L016F
-; for (curX = startX; curX != endX; ++curX, u+=du) {
-_drawObject_L016D:
-	lda _drawObject_L0100
-	sta _drawObject_L0102
-_drawObject_L018A:
-	ldx #$00
-	lda _drawObject_L0102
-	bpl _drawObject_L0192
-	dex
-_drawObject_L0192:
-	sta ptr1
-	stx ptr1+1
-	ldx #$00
-	lda _drawObject_L0101
-	bpl _drawObject_L0193
-	dex
-_drawObject_L0193:
-	cpx ptr1+1
-	bne _drawObject_L0395
-	cmp ptr1
-	jeq _drawObject_ret
-; if (testFilled(curX) < hc) 
-_drawObject_L0395:
-	lda _drawObject_L0102
-	jsr _testFilled
-	cmp _drawObject_L00E7
-	txa
-	sbc #$00
-	bcs _drawObject_L018C
-; drawColumn(textureIndex, u>>8, curX, vy, hc);
-	lda _drawObject_L00F9
+	jmp dob_next
+dob_solid:
+	lda dobTex
 	sta dc_texIndex
-	lda _drawObject_L00FD+1
+	lda dobU+1
 	sta dc_texI
-	lda _drawObject_L0102
+	lda dobCur
 	sta dc_curX
 	lda _drawObject_args+3
 	sta dc_curY
 	lda _drawObject_args+4
 	sta dc_curY+1
-	lda _drawObject_L00E7
+	lda dobH
 	jsr _drawColumn
-; for (curX = startX; curX != endX; ++curX, u+=du) {
-_drawObject_L018C:
-	inc _drawObject_L0102
-	lda _drawObject_L00FE
+dob_next:
+	inc dobCur
+	lda dobU
 	clc
-	adc _drawObject_L00FD
-	sta _drawObject_L00FD
-	lda _drawObject_L00FE+1
-	adc _drawObject_L00FD+1
-	sta _drawObject_L00FD+1
-	jmp _drawObject_L018A
-
-_drawObject_ret:
+	adc dobDu
+	sta dobU
+	lda dobU+1
+	adc dobDu+1
+	sta dobU+1
+	jmp dob_col
+dob_ret:
 !ifopt HALFRES=1
 	jmp cqoFlush	; the object's last column may be waiting for its partner
 !else
 	rts
 !endif
-			; .endproc
+
 
 !ifopt HALFRES=1
 !else
@@ -1813,8 +1655,9 @@ _drawDoor_L01AE:
 _drawDoor_L01B2:
 	bpl _drawDoor_L01AA
 	tya
-	jsr _testFilled
-	cmp #$00
+	tax
+	axs #-BV_HW
+	lda filled,x
 	bne _drawDoor_L01AA
 ; typeAtCenterOfView = TYPE_DOOR;
 	lda #$01
@@ -1999,9 +1842,8 @@ dos_think:
 	lda dosO
 	jsr _p_enemy_add_thinker
 dos_nothink:
-	lda dosT
-	jsr _texFrameSolid
-	tax
+	ldy dosT
+	lda texFrameSolid,y
 	beq dos_queue
 	lda dosO	; drawObject(o, x, y, x_L, x_R, 0)
 	sta _drawObject_args+7
@@ -2520,9 +2362,7 @@ _drawSpans_L033D:
 	eor #$80
 _drawSpans_L0340:
 	bpl _drawSpans_L0337
-	lda #$00
-	jsr _testFilled
-	cmp #$00
+	lda filled+BV_HW
 	bne _drawSpans_L0337
 ; typeAtCenterOfView = TYPE_SWITCH;
 	lda #$03
