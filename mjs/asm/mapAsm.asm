@@ -275,8 +275,7 @@ getSectorVertexXY:	; .proc getSectorVertexXY
 	ldy edgeIndex
 	lda (ptr1),y
 	tay
-	lda vertX,y
-	tax
+	lax vertX,y
 	lda vertY,y
 	tay
 	rts
@@ -381,8 +380,7 @@ _getOtherSector:	; .proc _getOtherSector
 ; A - sector index
 ; TOS - global edgeIndex
 	sta sectorIndex
-	lda _getOtherSector_args
-	tay
+	ldy _getOtherSector_args
 	lda edgeSec1,y
 	cmp #$ff
 	beq _getOtherSector_end
@@ -500,8 +498,7 @@ mapC_s:
 	sta mapC_cnt
 mapC_e:
 	ldy #0
-	lda (ptr1),y
-	tax
+	lax (ptr1),y
 	lda edgeSec1,x
 	cmp #$ff
 	beq mapC_st
@@ -582,8 +579,7 @@ _setObjectX:	; .proc _setObjectX
 ; A,X - ObjectX
 ; TOS - object
 	pha
-	lda _setObjectX_args
-	tay
+	ldy _setObjectX_args
 	pla
 	sta objXlo,y
 	txa
@@ -593,8 +589,7 @@ _setObjectX:	; .proc _setObjectX
 
 _setObjectY:	; .proc _setObjectY
 	pha
-	lda _setObjectY_args
-	tay
+	ldy _setObjectY_args
 	pla
 	sta objYlo,y
 	txa
@@ -642,8 +637,7 @@ mapAsm_u1:
 	lda #$ff	; A = ff, Y = sec, X = o
 	sta sectorPrevObj,x	; o->prev = ff
 	stx objectIndex	; A = ff, Y = sec, X = o, tmp = o
-	lda sectorFirstObj,y	; A = next, Y = sec, X = tmp = o
-	tax	; A = next, Y = sec, X = next, tmp = o
+	lax sectorFirstObj,y	; A = next, Y = sec, X = tmp = o
 	bmi addObjectToSector_top_skip
 	lda objectIndex	; A = o, Y = sec, X = next, tmp = o
 	sta sectorPrevObj,x	; next->prev = o
@@ -683,8 +677,7 @@ _removeObjectFromSector:	; .proc _removeObjectFromSector
 ; note that after the operation, the prev and next pointers are still valid for the sector
 
 	tay
-	lda objSec,y
-	tax
+	lax objSec,y
 	tya
 	cmp sectorFirstObj,x
 	bne _removeObjectFromSector_top_notfirst
@@ -916,8 +909,7 @@ _preTransformSectors:	; .proc _preTransformSectors
 _transformSectorToScreenSpace:	; .proc _transformSectorToScreenSpace
 ; A is the sector index
 	tax
-	lda secNumVerts,x
-	tay
+	ldy secNumVerts,x
 	dey
 	sty vertexCount
 

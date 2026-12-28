@@ -5,80 +5,67 @@
 !segment LOWCODE
 
 ;
-; P_ApproxDistance
-; Gives an estimation of distance (not exact)
+; the distance of an object from the player, and P_ApproxDistance: an estimation of a distance (not exact)
 ;
 
-_P_ApproxDistance:
-
-; TOS - dx
-; AX - dy
-
+_objectDistanceFromPlayer:
+; Y - an object: A - its approximate distance from the player (the object's position minus his); tmp1 - tmp4, X, Y clobbered
+	lda objXlo,y
+	sec
+	sbc _playerx
 	sta tmp1
+	lda objXhi,y
+	sbc _playerx+1
+	sta tmp2
+	lda objYlo,y
+	sec
+	sbc _playery
+	sta tmp3
+	lda objYhi,y
+	sbc _playery+1
+	sta tmp4
 
-; abs
-	txa
+_P_ApproxDistance:
+; dx in tmp1 (low), tmp2 (high), dy in tmp3, tmp4 (signed 16 bit): A - max(|dx|, |dy|) + min / 2, in units of 256 (the sum of the two high bytes, rounded by the low); tmp1 - tmp4, X, Y clobbered
+; (the absolute value is the complement of a negative number: one less)
+	lda tmp2
 	bpl enemy_u1
-	eor #$ff
-	tax
 	lda tmp1
 	eor #$ff
 	sta tmp1
-enemy_u1:
-	stx tmp2
-
-; pop y
-	ldy #0
-	lda _P_ApproxDistance_args
-	sta tmp3
-	iny
-	lda _P_ApproxDistance_args+1
-	tax
-
-; abs
-	bpl enemy_u2
+	lda tmp2
 	eor #$ff
-	tax
+	sta tmp2
+enemy_u1:
+	lda tmp4
+	bpl enemy_u2
 	lda tmp3
 	eor #$ff
 	sta tmp3
+	lda tmp4
+	eor #$ff
+	sta tmp4
 enemy_u2:
-	stx tmp4
-
-; dx > dy, dx+dy/2
-; dx < dy, dx/2+dy
-
-; shift
-	cpx tmp2
-	bcs shiftY
-	lsr tmp4
-	ror tmp3
-	jmp enemy_u3
-shiftY:
+; the smaller is halved: dx > dy: dx + dy / 2, dx < dy: dx / 2 + dy (compared by the high bytes)
+	lda tmp2
+	cmp tmp4
+	bcs enemy_halfY
 	lsr tmp2
 	ror tmp1
+	jmp enemy_u3
+enemy_halfY:
+	lsr tmp4
+	ror tmp3
 enemy_u3:
-
-; sum
+; the sum, rounded
 	clc
 	lda tmp1
 	adc tmp3
-	sta tmp1
-
+	tay
 	lda tmp2
 	adc tmp4
-	sta tmp2
-
-; round
-	clc
-	lda tmp1
-	bpl enemy_u4
-	inc tmp2
-enemy_u4:
-
-; return
-	lda tmp2
-
+	cpy #$80
+	adc #$00
 	rts
 
 !segment CODE
@@ -254,7 +241,3 @@ isPickup:
 	!byte 1, 1, 1, 0, 1, 0, 0, 0
 	!byte 0, 0, 0
 
-!segment BSS
-; _P_ApproxDistance: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
-_P_ApproxDistance_args:
-	!fill 2, $00

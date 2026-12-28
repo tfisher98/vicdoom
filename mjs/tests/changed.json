@@ -175,5 +175,10 @@
  "_drawObject_L00FB": "drawObject is written afresh (asm/display_geometry.asm): its C locals are variables of its own (dob...), what it draws is the same (the frames and the render checks of test-all)",
  "_drawObject_L00FC": "drawObject is written afresh (asm/display_geometry.asm): its C locals are variables of its own (dob...), what it draws is the same (the frames and the render checks of test-all)",
  "_drawObject_L00FF": "drawObject is written afresh (asm/display_geometry.asm): its C locals are variables of its own (dob...), what it draws is the same (the frames and the render checks of test-all)",
- "_drawObject_L0101": "drawObject is written afresh (asm/display_geometry.asm): its C locals are variables of its own (dob...), what it draws is the same (the frames and the render checks of test-all)"
+ "_drawObject_L0101": "drawObject is written afresh (asm/display_geometry.asm): its C locals are variables of its own (dob...), what it draws is the same (the frames and the render checks of test-all)",
+ "_updateAcid_L0064": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
+ "_updateAcid_L0065": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
+ "_updateAcid_L0066": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
+ "_updateBarrels_L02DD": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
+ "_updateBarrels_L02DE": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone"
 }

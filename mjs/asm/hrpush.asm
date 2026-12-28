@@ -237,8 +237,7 @@ ppScan:
 	sta ptr3+1
 	ldy #0
 ppV:
-	lda (ptr1),y
-	tax
+	lax (ptr1),y
 	lda vertY,x
 	sta pvy,y
 	eor #$80
@@ -390,8 +389,7 @@ ppOpen:
 	lda (ptr3),y
 	cmp #$ff
 	beq ppOn
-	lda (ptr2),y
-	tax
+	lax (ptr2),y
 	lda doorStatus,x
 	and #$0f
 	bne ppOn

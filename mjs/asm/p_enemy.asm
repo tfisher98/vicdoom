@@ -1415,24 +1415,21 @@ _p_enemy_single_think_L00FA:
 	lda _state_actionIndex,y
 	sta _actionIndex
 ; distanceFromPlayer = P_ApproxDistance(playerx - getObjectX(objIndex), playery - getObjectY(objIndex));
+	ldy _objIndex
 	lda _playerx
-	ldx _playerx+1
-	sta _tosc
-	stx _tosc+1
-	ldy _objIndex
-	ldx objXhi,y
-	lda objXlo,y
-	jsr tossubax_c
-	sta _P_ApproxDistance_args
-	stx _P_ApproxDistance_args+1
+	sec
+	sbc objXlo,y
+	sta tmp1
+	lda _playerx+1
+	sbc objXhi,y
+	sta tmp2
 	lda _playery
-	ldx _playery+1
-	sta _tosc
-	stx _tosc+1
-	ldy _objIndex
-	ldx objYhi,y
-	lda objYlo,y
-	jsr tossubax_c
+	sec
+	sbc objYlo,y
+	sta tmp3
+	lda _playery+1
+	sbc objYhi,y
+	sta tmp4
 	jsr _P_ApproxDistance
 	sta _distanceFromPlayer
 ; if (distanceFromPlayer > 12)

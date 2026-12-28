@@ -72,8 +72,7 @@ _try_move:
 	jsr secSlots	; the sector's slots: vertices, edges, the sector across
 	ldy #0
 	sty mvI
-	lda (ptr1),y
-	tax
+	lax (ptr1),y
 	lda vertX,x
 	sta mvV1x
 	lda vertY,x
@@ -85,8 +84,7 @@ mvLoop:
 	bcc mvE1
 	ldy #0
 mvE1:
-	lda (ptr1),y
-	tax
+	lax (ptr1),y
 	lda vertX,x
 	sta mvNx
 	sec
@@ -140,8 +138,7 @@ mvHz2:
 	sta mvH+1
 mvH3:
 	ldy mvI	; the edge's length (units)
-	lda (ptr2),y
-	tax
+	lax (ptr2),y
 	lda edgeLen,x
 	sta mvLen
 	lda mvH	; height < len ?
@@ -227,8 +224,7 @@ mvS3:
 	lda (ptr3),y
 	cmp #$ff
 	beq mvWall
-	lda (ptr2),y
-	tax
+	lax (ptr2),y
 	lda doorStatus,x
 	and #$0f
 	bne mvWall

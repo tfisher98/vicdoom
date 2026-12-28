@@ -83,8 +83,7 @@ _load_file:	; .proc _load_file
 !endif
 	pha
 	lax _load_file_args
-	lda _load_file_args+1
-	tay	; y contains high byte
+	ldy _load_file_args+1
 	pla
 
 	jsr SETNAM	; $FFBD

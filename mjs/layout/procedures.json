@@ -1342,7 +1342,7 @@
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
-   "callers": 4,
+   "callers": 2,
    "converted": true
   },
   {
@@ -1462,7 +1462,7 @@
    "kind": "asm",
    "module": "tosc",
    "argBytes": null,
-   "callers": 6,
+   "callers": 4,
    "converted": false
   },
   {

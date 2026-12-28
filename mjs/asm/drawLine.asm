@@ -275,8 +275,7 @@ drawLine_inY:
 
 drawLine_loop_drawAPixel:
 !ifopt BIGVIEW=1
-	lda x0
-	tax
+	lax x0
 	lsr
 	lsr
 	lsr
@@ -287,8 +286,7 @@ drawLine_loop_drawAPixel:
 	lda colHi,y
 	sta addr+1
 !else
-	lda x0
-	tax
+	lax x0
 	and #$38
 	asl
 	asl
@@ -340,8 +338,7 @@ drawLine_loop_updateXandY:
 ;   y0 += sy;
 ; }
 
-	lda err
-	tax
+	lax err
 	cmp ndxp1
 	bmi drawLine_noxinc
 	sec

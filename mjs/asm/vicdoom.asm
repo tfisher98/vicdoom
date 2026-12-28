@@ -426,12 +426,6 @@ _updateAcid:	; .proc _updateAcid
 
 _updateAcid_L0063:
 	!fill 1, $00
-_updateAcid_L0064:
-	!fill 1, $00
-_updateAcid_L0065:
-	!fill 2, $00
-_updateAcid_L0066:
-	!fill 2, $00
 
 !segment CODE
 
@@ -459,33 +453,8 @@ _updateAcid_L06FA:
 	lda objType,y
 	cmp #$0F
 	bne _updateAcid_L0070
-; dx = getObjectX(o) - playerx;
-	ldx objXhi,y
-	lda objXlo,y
-	sec
-	sbc _playerx
-	sta _updateAcid_L0065
-	txa
-	sbc _playerx+1
-	sta _updateAcid_L0065+1
-; dy = getObjectY(o) - playery;
-	ldx objYhi,y
-	lda objYlo,y
-	sec
-	sbc _playery
-	sta _updateAcid_L0066
-	txa
-	sbc _playery+1
-	sta _updateAcid_L0066+1
-; d = P_ApproxDistance(dx, dy);
-	lda _updateAcid_L0065
-	ldx _updateAcid_L0065+1
-	sta _P_ApproxDistance_args
-	stx _P_ApproxDistance_args+1
-	lda _updateAcid_L0066
-	ldx _updateAcid_L0066+1
-	jsr _P_ApproxDistance
-	sta _updateAcid_L0064
+; d = P_ApproxDistance(getObjectX(o) - playerx, getObjectY(o) - playery);
+	jsr _objectDistanceFromPlayer
 ; if (d < 3)
 	cmp #$03
 	bcs _updateAcid_L0070
@@ -812,10 +781,6 @@ _updateBarrels_L02DB:
 	!fill 1, $00
 _updateBarrels_L02DC:
 	!fill 1, $00
-_updateBarrels_L02DD:
-	!fill 2, $00
-_updateBarrels_L02DE:
-	!fill 2, $00
 _updateBarrels_L0302:
 	!fill 1, $00
 
@@ -890,38 +855,24 @@ _updateBarrels_L02F7:
 	lda _updateBarrels_L0302
 	cmp #$0C
 	bne _updateBarrels_L02F9
-; dx = getObjectX(k) - getObjectX(o);
+; d = P_ApproxDistance(getObjectX(k) - getObjectX(o), getObjectY(k) - getObjectY(o));
 _updateBarrels_L0306:
-	ldy _updateBarrels_L02DA
-	ldx objXhi,y
-	lda objXlo,y
-	sta _tosc
-	stx _tosc+1
+	ldx _updateBarrels_L02DA
 	ldy _updateBarrels_L02DC
-	ldx objXhi,y
-	lda objXlo,y
-	jsr tossubax_c
-	sta _updateBarrels_L02DD
-	stx _updateBarrels_L02DD+1
-; dy = getObjectY(k) - getObjectY(o);
-	ldy _updateBarrels_L02DA
-	ldx objYhi,y
-	lda objYlo,y
-	sta _tosc
-	stx _tosc+1
-	ldy _updateBarrels_L02DC
-	ldx objYhi,y
-	lda objYlo,y
-	jsr tossubax_c
-	sta _updateBarrels_L02DE
-	stx _updateBarrels_L02DE+1
-; d = P_ApproxDistance(dx, dy);
-	lda _updateBarrels_L02DD
-	ldx _updateBarrels_L02DD+1
-	sta _P_ApproxDistance_args
-	stx _P_ApproxDistance_args+1
-	lda _updateBarrels_L02DE
-	ldx _updateBarrels_L02DE+1
+	lda objXlo,x
+	sec
+	sbc objXlo,y
+	sta tmp1
+	lda objXhi,x
+	sbc objXhi,y
+	sta tmp2
+	lda objYlo,x
+	sec
+	sbc objYlo,y
+	sta tmp3
+	lda objYhi,x
+	sbc objYhi,y
+	sta tmp4
 	jsr _P_ApproxDistance
 	sta _updateBarrels_L02DB
 ; if (d < 7)
@@ -946,34 +897,10 @@ _updateBarrels_L0316:
 _updateBarrels_L02F9:
 	inc _updateBarrels_L02DA
 	jmp _updateBarrels_L02F7
-; dx = getObjectX(o) - playerx;
+; d = P_ApproxDistance(getObjectX(o) - playerx, getObjectY(o) - playery);
 _updateBarrels_L02F8:
 	ldy _updateBarrels_L02DC
-	ldx objXhi,y
-	lda objXlo,y
-	sec
-	sbc _playerx
-	sta _updateBarrels_L02DD
-	txa
-	sbc _playerx+1
-	sta _updateBarrels_L02DD+1
-; dy = getObjectY(o) - playery;
-	ldx objYhi,y
-	lda objYlo,y
-	sec
-	sbc _playery
-	sta _updateBarrels_L02DE
-	txa
-	sbc _playery+1
-	sta _updateBarrels_L02DE+1
-; d = P_ApproxDistance(dx, dy);
-	lda _updateBarrels_L02DD
-	ldx _updateBarrels_L02DD+1
-	sta _P_ApproxDistance_args
-	stx _P_ApproxDistance_args+1
-	lda _updateBarrels_L02DE
-	ldx _updateBarrels_L02DE+1
-	jsr _P_ApproxDistance
+	jsr _objectDistanceFromPlayer
 	sta _updateBarrels_L02DB
 ; if (d < 5)
 	cmp #$05
@@ -1070,8 +997,7 @@ cp_sector:
 	lda (ptr3),y
 	cmp #$ff
 	jeq cp_edge
-	lda (ptr2),y
-	tax
+	lax (ptr2),y
 	lda doorStatus,x
 	and #$0f
 	jne cp_edge
@@ -1087,22 +1013,7 @@ cp_object:
 	ldx objType,y
 	lda isPickup,x
 	beq cp_more
-	lda objXlo,y	; within 3 units: P_ApproxDistance of his distance
-	sec
-	sbc _playerx
-	sta _P_ApproxDistance_args
-	lda objXhi,y
-	sbc _playerx+1
-	sta _P_ApproxDistance_args+1
-	lda objYlo,y
-	sec
-	sbc _playery
-	pha
-	lda objYhi,y
-	sbc _playery+1
-	tax
-	pla
-	jsr _P_ApproxDistance
+	jsr _objectDistanceFromPlayer	; within 3 units
 	cmp #$03
 	bcc cp_take
 cp_more:
@@ -2549,8 +2460,7 @@ _main_L06B1:
 	lda #$24
 	jsr _print2DigitNumToScreen
 ; setSectorVisited(playerSector);
-	lda _playerSector
-	tax
+	lax _playerSector
 	lda #1
 	sta visitedSectors,x
 ; p_enemy_startframe();

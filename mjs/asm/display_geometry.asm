@@ -292,21 +292,18 @@ lwTd:
 	lda edgeLen,y
 	sta _drawWall_L0030
 ; int x1 = getTransformedX(curEdgeIndex),       y1 = getTransformedY(curEdgeIndex);
-	lda _drawWall_args+3
-	tay
+	ldy _drawWall_args+3
 	ldx xfvertXhi,y
 	lda xfvertXlo,y
 	sta _drawWall_L0033
 	stx _drawWall_L0033+1
-	lda _drawWall_args+3
-	tay
+	ldy _drawWall_args+3
 	ldx xfvertYhi,y
 	lda xfvertYlo,y
 	sta _drawWall_L0036
 	stx _drawWall_L0036+1
 ; int dx = getTransformedX(nextEdgeIndex) - x1, dy = getTransformedY(nextEdgeIndex) - y1;
-	lda _drawWall_args+2
-	tay
+	ldy _drawWall_args+2
 	ldx xfvertXhi,y
 	lda xfvertXlo,y
 	sec
@@ -315,8 +312,7 @@ lwTd:
 	txa
 	sbc _drawWall_L0033+1
 	sta _drawWall_L0039+1
-	lda _drawWall_args+2
-	tay
+	ldy _drawWall_args+2
 	ldx xfvertYhi,y
 	lda xfvertYlo,y
 	sec
@@ -388,8 +384,7 @@ _drawWall_L0062:
 	beq _drawWall_L005D
 ; if (testFilled(x_L) == 0) break; 
 _drawWall_L038B:
-	lda _drawWall_args+1
-	tax
+	lax _drawWall_args+1
 	axs #-BV_HW
 	lda filled,x
 	beq _drawWall_L005D
@@ -621,8 +616,7 @@ _drawWall_Lbeyond:
 _drawWall_Lnostep:
 !endif
 ; if (testFilled(curX) != 0) continue; // any filled object drawn first should obstruct the wall
-	lda _drawWall_L003F
-	tax
+	lax _drawWall_L003F
 	axs #-BV_HW
 	lda filled,x
 	jne _drawWall_L0077
@@ -1971,15 +1965,13 @@ _ffeis_L026E:
 	lda xfvertScreenX,y
 	sta _ffeis_L0268
 ; ty1 = getTransformedY(i);
-	lda _ffeis_L025B
-	tay
+	ldy _ffeis_L025B
 	ldx xfvertYhi,y
 	lda xfvertYlo,y
 	sta _ffeis_L0269
 	stx _ffeis_L0269+1
 ; ty2 = getTransformedY(ni);
-	lda _ffeis_L026B
-	tay
+	ldy _ffeis_L026B
 	ldx xfvertYhi,y
 	lda xfvertYlo,y
 	sta _ffeis_L026A
