@@ -651,13 +651,6 @@ _getObjectSector:	; .proc _getObjectSector
 	rts
 			; .endproc
 
-_getObjectX:	; .proc _getObjectX
-	tay
-	ldx objXhi,y
-	lda objXlo,y
-	rts
-			; .endproc
-
 _setObjectX:	; .proc _setObjectX
 ; A,X - ObjectX
 ; TOS - object
@@ -679,19 +672,6 @@ _setObjectY:	; .proc _setObjectY
 	sta objYlo,y
 	txa
 	sta objYhi,y
-	rts
-			; .endproc
-
-_getObjectY:	; .proc _getObjectY
-	tay
-	ldx objYhi,y
-	lda objYlo,y
-	rts
-			; .endproc
-
-_getObjectType:	; .proc _getObjectType
-	tay
-	lda objType,y
 	rts
 			; .endproc
 

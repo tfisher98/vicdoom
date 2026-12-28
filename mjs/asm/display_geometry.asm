@@ -1273,8 +1273,8 @@ _recordObjectAtCenterOfView_L00D3:
 ; {
 	sta _recordObjectAtCenterOfView_args
 ; char objectType = getObjectType(o);
-	lda _recordObjectAtCenterOfView_args+1
-	jsr _getObjectType
+	ldy _recordObjectAtCenterOfView_args+1
+	lda objType,y
 	sta _recordObjectAtCenterOfView_L00D3
 ; if (!transparent)
 	lda _recordObjectAtCenterOfView_args
@@ -1376,8 +1376,8 @@ _drawObject_L00ED:
 	sta _drawObject_L00E7
 !endif
 ; char objectType = getObjectType(o);
-	lda _drawObject_args+7
-	jsr _getObjectType
+	ldy _drawObject_args+7
+	lda objType,y
 	sta _drawObject_L00EF
 ; unsigned char w = getWidthFromHeight(texFrameWidthScale(objectType), hc);
 	jsr _texFrameWidthScale
@@ -1889,11 +1889,13 @@ dos_collect:
 	cmp #$ff
 	beq dos_sort
 	sta dosO
-	jsr _getObjectX
+	tay
+	ldx objXhi,y
+	lda objXlo,y
 	sta _transformxy_args
 	stx _transformxy_args+1
-	lda dosO
-	jsr _getObjectY
+	ldx objYhi,y
+	lda objYlo,y
 	jsr _transformxy	; A:X = the depth: the object counts when it is more than 256
 	sta dosVy
 	stx dosVy+1
@@ -1986,7 +1988,8 @@ dos_di:
 	sty dosK
 	lda _objO,y
 	sta dosO
-	jsr _getObjectType
+	tay
+	lda objType,y
 	sta dosT
 	cmp #$05	; the enemies and the imp's fireball (type 25) think
 	bcc dos_think

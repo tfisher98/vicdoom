@@ -706,14 +706,6 @@
    "converted": false
   },
   {
-   "name": "_getObjectX",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 8,
-   "converted": false
-  },
-  {
    "name": "_setObjectX",
    "kind": "asm",
    "module": "mapAsm",
@@ -728,22 +720,6 @@
    "argBytes": null,
    "callers": 2,
    "converted": true
-  },
-  {
-   "name": "_getObjectY",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 8,
-   "converted": false
-  },
-  {
-   "name": "_getObjectType",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 10,
-   "converted": false
   },
   {
    "name": "_setObjectType",

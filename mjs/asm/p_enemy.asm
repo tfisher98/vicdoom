@@ -222,7 +222,8 @@ _p_enemy_startframe_L00A0:
 	jsr _objForMobj
 	sta _p_enemy_startframe_L00B1
 ; char t = getObjectType(o);
-	jsr _getObjectType
+	tay
+	lda objType,y
 	sta _p_enemy_startframe_L00B4
 ; if (t < 5 || t == kOT_ImpShot) {
 	cmp #$05
@@ -351,8 +352,8 @@ _allocMobj_L0071:
 	lda #$00
 	jsr _setMobjMovecount
 ; ot = getObjectType(o);
-	lda _allocMobj_args
-	jsr _getObjectType
+	ldy _allocMobj_args
+	lda objType,y
 	sta _allocMobj_L007C
 ; setMobjInfoType(ot);
 	jsr _setMobjInfoType
@@ -477,8 +478,8 @@ _p_enemy_damage_L00EA:
 ; {
 	sta _p_enemy_damage_args
 ; char ot = getObjectType(o);
-	lda _p_enemy_damage_args+1
-	jsr _getObjectType
+	ldy _p_enemy_damage_args+1
+	lda objType,y
 	sta _p_enemy_damage_L00EA
 ; if (ot < 5)
 	cmp #$05
@@ -815,8 +816,9 @@ _A_Missile_L0333:
 	ldx _playerx+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectX
+	ldy _objIndex
+	ldx objXhi,y
+	lda objXlo,y
 	jsr tossubax_c
 	jsr asrax4
 	jsr axlong
@@ -831,8 +833,9 @@ _A_Missile_L0333:
 	ldx _playery+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectY
+	ldy _objIndex
+	ldx objYhi,y
+	lda objYlo,y
 	jsr tossubax_c
 	jsr asrax4
 	jsr axlong
@@ -930,14 +933,16 @@ _A_Missile_L0341:
 ; setObjectX(MAX_OBJ-1, getObjectX(objIndex));
 	lda #$2F
 	sta _setObjectX_args
-	lda _objIndex
-	jsr _getObjectX
+	ldy _objIndex
+	ldx objXhi,y
+	lda objXlo,y
 	jsr _setObjectX
 ; setObjectY(MAX_OBJ-1, getObjectY(objIndex));
 	lda #$2F
 	sta _setObjectY_args
-	lda _objIndex
-	jsr _getObjectY
+	ldy _objIndex
+	ldx objYhi,y
+	lda objYlo,y
 	jsr _setObjectY
 ; setObjectSector(MAX_OBJ-1, getObjectSector(objIndex));
 	lda #$2F
@@ -1338,8 +1343,9 @@ _p_enemy_single_think_L00FA:
 	ldx _playerx+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectX
+	ldy _objIndex
+	ldx objXhi,y
+	lda objXlo,y
 	jsr tossubax_c
 	sta _P_ApproxDistance_args
 	stx _P_ApproxDistance_args+1
@@ -1347,8 +1353,9 @@ _p_enemy_single_think_L00FA:
 	ldx _playery+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectY
+	ldy _objIndex
+	ldx objYhi,y
+	lda objYlo,y
 	jsr tossubax_c
 	jsr _P_ApproxDistance
 	sta _distanceFromPlayer
@@ -1657,8 +1664,9 @@ _P_TryMove_L0236:
 ; setObjectX(objIndex, getObjectX(objIndex) + trydx);
 	lda _objIndex
 	sta _setObjectX_args
-	lda _objIndex
-	jsr _getObjectX
+	ldy _objIndex
+	ldx objXhi,y
+	lda objXlo,y
 	sta ptr1
 	stx ptr1+1
 	ldx _P_TryMove_args+3
@@ -1674,8 +1682,9 @@ _P_TryMove_L0236:
 ; setObjectY(objIndex, getObjectY(objIndex) + trydy);
 	lda _objIndex
 	sta _setObjectY_args
-	lda _objIndex
-	jsr _getObjectY
+	ldy _objIndex
+	ldx objYhi,y
+	lda objYlo,y
 	sta ptr1
 	stx ptr1+1
 	ldx _P_TryMove_args+1
@@ -1883,8 +1892,9 @@ _P_NewChaseDir_L03CF:
 	ldx _playerx+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectX
+	ldy _objIndex
+	ldx objXhi,y
+	lda objXlo,y
 	jsr tossubax_c
 	cpx #$80
 	stx _P_NewChaseDir_L0283
@@ -1893,8 +1903,9 @@ _P_NewChaseDir_L03CF:
 	ldx _playery+1
 	sta _tosc
 	stx _tosc+1
-	lda _objIndex
-	jsr _getObjectY
+	ldy _objIndex
+	ldx objYhi,y
+	lda objYlo,y
 	jsr tossubax_c
 	cpx #$80
 	stx _P_NewChaseDir_L0284

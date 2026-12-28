@@ -456,13 +456,13 @@ _updateAcid_L06FA:
 	cmp #$FF
 	beq _updateAcid_L006F
 ; if (getObjectType(o) == kOT_Acid)
-	lda _updateAcid_L0063
-	jsr _getObjectType
+	ldy _updateAcid_L0063
+	lda objType,y
 	cmp #$0F
 	bne _updateAcid_L0070
 ; dx = getObjectX(o) - playerx;
-	lda _updateAcid_L0063
-	jsr _getObjectX
+	ldx objXhi,y
+	lda objXlo,y
 	sec
 	sbc _playerx
 	sta _updateAcid_L0065
@@ -470,8 +470,8 @@ _updateAcid_L06FA:
 	sbc _playerx+1
 	sta _updateAcid_L0065+1
 ; dy = getObjectY(o) - playery;
-	lda _updateAcid_L0063
-	jsr _getObjectY
+	ldx objYhi,y
+	lda objYlo,y
 	sec
 	sbc _playery
 	sta _updateAcid_L0066
@@ -886,8 +886,8 @@ _updateBarrels_L02F7:
 	cmp #$FF
 	jeq _updateBarrels_L02F9
 ; char ot = getObjectType(k);
-	lda _updateBarrels_L02DA
-	jsr _getObjectType
+	ldy _updateBarrels_L02DA
+	lda objType,y
 	sta _updateBarrels_L0302
 ; if (ot < 5 || ot == kOT_Barrel)
 	cmp #$05
@@ -897,22 +897,26 @@ _updateBarrels_L02F7:
 	bne _updateBarrels_L02F9
 ; dx = getObjectX(k) - getObjectX(o);
 _updateBarrels_L0306:
-	lda _updateBarrels_L02DA
-	jsr _getObjectX
+	ldy _updateBarrels_L02DA
+	ldx objXhi,y
+	lda objXlo,y
 	sta _tosc
 	stx _tosc+1
-	lda _updateBarrels_L02DC
-	jsr _getObjectX
+	ldy _updateBarrels_L02DC
+	ldx objXhi,y
+	lda objXlo,y
 	jsr tossubax_c
 	sta _updateBarrels_L02DD
 	stx _updateBarrels_L02DD+1
 ; dy = getObjectY(k) - getObjectY(o);
-	lda _updateBarrels_L02DA
-	jsr _getObjectY
+	ldy _updateBarrels_L02DA
+	ldx objYhi,y
+	lda objYlo,y
 	sta _tosc
 	stx _tosc+1
-	lda _updateBarrels_L02DC
-	jsr _getObjectY
+	ldy _updateBarrels_L02DC
+	ldx objYhi,y
+	lda objYlo,y
 	jsr tossubax_c
 	sta _updateBarrels_L02DE
 	stx _updateBarrels_L02DE+1
@@ -949,8 +953,9 @@ _updateBarrels_L02F9:
 	jmp _updateBarrels_L02F7
 ; dx = getObjectX(o) - playerx;
 _updateBarrels_L02F8:
-	lda _updateBarrels_L02DC
-	jsr _getObjectX
+	ldy _updateBarrels_L02DC
+	ldx objXhi,y
+	lda objXlo,y
 	sec
 	sbc _playerx
 	sta _updateBarrels_L02DD
@@ -958,8 +963,8 @@ _updateBarrels_L02F8:
 	sbc _playerx+1
 	sta _updateBarrels_L02DD+1
 ; dy = getObjectY(o) - playery;
-	lda _updateBarrels_L02DC
-	jsr _getObjectY
+	ldx objYhi,y
+	lda objYlo,y
 	sec
 	sbc _playery
 	sta _updateBarrels_L02DE
@@ -1065,21 +1070,23 @@ csp_object:
 	cmp #$ff
 	jeq csp_ret
 	sta cspO
-	jsr _getObjectType
+	tay
+	lda objType,y
 	sta cspT
 	jsr _isPickup
 	tax
 	jeq csp_more
-	lda cspO	; within 3 units (the distance of his position)
-	jsr _getObjectX
+	ldy cspO	; within 3 units (the distance of his position)
+	ldx objXhi,y
+	lda objXlo,y
 	sec
 	sbc _playerx
 	sta _P_ApproxDistance_args
 	txa
 	sbc _playerx+1
 	sta _P_ApproxDistance_args+1
-	lda cspO
-	jsr _getObjectY
+	ldx objYhi,y
+	lda objYlo,y
 	sec
 	sbc _playery
 	pha
@@ -2113,8 +2120,8 @@ _main_L05C0:
 	cmp _main_L0527
 	bcs _main_L05C1
 ; if (getObjectType(i) < 5)
-	lda _main_L0524
-	jsr _getObjectType
+	ldy _main_L0524
+	lda objType,y
 	cmp #$05
 	bcs _main_L05C2
 ; allocMobj(i);
