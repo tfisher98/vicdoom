@@ -1883,8 +1883,8 @@ _drawObjectsInSector:
 	sta _drawObjectsInSector_args
 	lda #$00
 	sta _numSorted
-	lda _drawObjectsInSector_args+2
-	jsr _getFirstObjectInSector
+	ldy _drawObjectsInSector_args+2
+	lda sectorFirstObj,y
 dos_collect:
 	cmp #$ff
 	beq dos_sort

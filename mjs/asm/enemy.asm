@@ -425,11 +425,6 @@ isPickup:
 	!byte 1, 1, 1, 0, 1, 0, 0, 0
 	!byte 0, 0, 0
 
-_isPickup:
-	tax
-	lda isPickup,x
-	rts
-
 _texFrameTexture:
 	tay
 	lda texFrameTexture,y

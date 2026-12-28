@@ -776,13 +776,6 @@ _addObjectsToSectors_top_loop:
 	rts
 			; .endproc
 
-_getFirstObjectInSector:	; .proc _getFirstObjectInSector
-	tay
-	lda sectorFirstObj,y
-	ldx #0
-	rts
-			; .endproc
-
 _getNextObjectInSector:	; .proc _getNextObjectInSector
 	tay
 	lda sectorNextObj,y
@@ -833,24 +826,28 @@ _addObjectToSector:	; .proc _addObjectToSector
 	jmp incsp1
 			; .endproc
 
-_setObjectSector:	; .proc _setObjectSector
-; TOS - object
-; A - sector
+moveObjectToSector:
+; A - the sector, X - the object: out of its sector's list, into the new one's (the sector $ff: into none)
 	sta sectorIndex
-	lda _setObjectSector_args
-	sta objectIndex
+	stx objectIndex
+	txa
 	jsr _removeObjectFromSector
-
 	lda sectorIndex
 	ldx objectIndex
 	jsr addObjectToSector
-; x is unchanged
-
 	lda sectorIndex
 	sta objSec,x
-
 	rts
-			; .endproc
+
+takeObjectOut:
+; A - the object: out of the world (of its sector's list, and in no sector)
+	pha
+	jsr _removeObjectFromSector
+	pla
+	tay
+	lda #$ff
+	sta objSec,y
+	rts
 
 _getNumEnemies:	; .proc _getNumEnemies
 	lda numEnemies
@@ -1243,10 +1240,6 @@ _setObjectY_args:
 	!fill 1, $00
 
 !segment BSS
-; _setObjectSector: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
-_setObjectSector_args:
-	!fill 1, $00
-
 !segment BSS
 ; _setObjectType: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _setObjectType_args:

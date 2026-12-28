@@ -702,7 +702,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 5,
+   "callers": 4,
    "converted": false
   },
   {
@@ -774,7 +774,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 3,
+   "callers": 2,
    "converted": false
   },
   {
@@ -783,14 +783,6 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getFirstObjectInSector",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 3,
    "converted": false
   },
   {
@@ -806,7 +798,7 @@
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
-   "callers": 1,
+   "callers": 0,
    "converted": false
   },
   {
@@ -816,14 +808,6 @@
    "argBytes": null,
    "callers": 0,
    "converted": false
-  },
-  {
-   "name": "_setObjectSector",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 5,
-   "converted": true
   },
   {
    "name": "_getNumEnemies",
@@ -1887,14 +1871,6 @@
    "module": "enemy",
    "argBytes": null,
    "callers": 6,
-   "converted": false
-  },
-  {
-   "name": "_isPickup",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
    "converted": false
   },
   {

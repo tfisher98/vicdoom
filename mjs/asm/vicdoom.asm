@@ -449,8 +449,8 @@ _updateAcid_L0067:
 	lda #$04
 	sta _acidBurn
 ; for (o = getFirstObjectInSector(playerSector); o != 0xff; o = getNextObjectInSector(o))
-	lda _playerSector
-	jsr _getFirstObjectInSector
+	ldy _playerSector
+	lda sectorFirstObj,y
 _updateAcid_L06FA:
 	sta _updateAcid_L0063
 	cmp #$FF
@@ -993,9 +993,7 @@ _updateBarrels_L02F5:
 	bne _updateBarrels_L02E1
 ; setObjectSector(o, -1);
 	lda _updateBarrels_L02DC
-	sta _setObjectSector_args
-	lda #$FF
-	jsr _setObjectSector
+	jsr takeObjectOut
 ; explodingBarrelsObject[i] = -1;
 	ldy _updateBarrels_L02D8
 	lda #$FF
@@ -1065,7 +1063,8 @@ cspWeapon:
 	!byte 1, 3, 4	; the chainsaw, the shotgun and the chaingun (the types 16, 17, 18): the weapon's number
 
 _checkSectorForPickups:
-	jsr _getFirstObjectInSector
+	tay
+	lda sectorFirstObj,y
 csp_object:
 	cmp #$ff
 	jeq csp_ret
@@ -1073,8 +1072,8 @@ csp_object:
 	tay
 	lda objType,y
 	sta cspT
-	jsr _isPickup
-	tax
+	tay
+	lda isPickup,y
 	jeq csp_more
 	ldy cspO	; within 3 units (the distance of his position)
 	ldx objXhi,y
@@ -1247,9 +1246,7 @@ csp_got:
 	lda cspR
 	jeq csp_ret
 	lda cspO
-	sta _setObjectSector_args
-	lda #$ff
-	jsr _setObjectSector
+	jsr takeObjectOut
 	inc _numItemsGot
 csp_ret:
 	rts

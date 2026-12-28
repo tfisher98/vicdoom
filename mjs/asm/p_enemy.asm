@@ -945,11 +945,10 @@ _A_Missile_L0341:
 	lda objYlo,y
 	jsr _setObjectY
 ; setObjectSector(MAX_OBJ-1, getObjectSector(objIndex));
-	lda #$2F
-	sta _setObjectSector_args
-	lda _objIndex
-	jsr _getObjectSector
-	jsr _setObjectSector
+	ldy _objIndex
+	lda objSec,y
+	ldx #$2F
+	jsr moveObjectToSector
 ; enemyIndex = actorIndex;
 	lda _actorIndex
 	sta _A_Missile_L0335
@@ -1132,9 +1131,7 @@ _A_Fly_L03B3:
 	beq _A_Fly_L03B7
 ; setObjectSector(objIndex, -1);
 	lda _objIndex
-	sta _setObjectSector_args
-	lda #$FF
-	jsr _setObjectSector
+	jsr takeObjectOut
 ; setMobjAllocated(0);
 	lda #$00
 	jmp _setMobjAllocated
@@ -1707,10 +1704,9 @@ _P_TryMove_L0236:
 	beq _P_TryMove_L0244
 ; setObjectSector(objIndex, nextSector);
 _P_TryMove_L03C7:
-	lda _objIndex
-	sta _setObjectSector_args
+	ldx _objIndex
 	lda _P_TryMove_L0236
-	jsr _setObjectSector
+	jsr moveObjectToSector
 ; return true;
 _P_TryMove_L0244:
 	ldx #$00
