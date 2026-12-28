@@ -4,10 +4,6 @@
 
 !segment CODE
 
-
-
-
-
 !segment LOWCODE2
 
 ; "a key was pressed": the text screens only ask whether a key has gone down since the last clear (KEY_COUNT <> 0), never which one. All the columns (and the C128's extra lines) are selected and
@@ -49,11 +45,6 @@ _clear_keyboard_buffer:	; .proc _clear_keyboard_buffer
 	jsr _scan_keyboard
 	lda #0
 	sta KEY_COUNT	; $d0
-	rts
-			; .endproc
-
-_get_key_count:	; .proc _get_key_count
-	lda KEY_COUNT	; $d0
 	rts
 			; .endproc
 
@@ -288,18 +279,6 @@ _readInput_end:
 	lda storedKeys
 	rts
 			; .endproc
-
-_getControlKeys:	; .proc _getControlKeys
-	lda storedCtrlKeys
-	rts
-			; .endproc
-
-_getNumKeys:	; .proc _getNumKeys
-	lda storedNumKeys
-	rts
-			; .endproc
-
-
 
 !segment BSS
 ; _load_file: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

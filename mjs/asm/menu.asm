@@ -135,7 +135,7 @@ _runMenu_L00E1:
 	jsr incaxy
 	sta _enterNumberInMenuItem_args+1
 	stx _enterNumberInMenuItem_args+2
-	jsr _getEffectsVolume
+	lda effectsVolume
 	jsr _enterNumberInMenuItem
 ; enterNumberInMenuItem(caMenus[2][1] + 13, getMusicVolume());
 	lda _caMenus+18
@@ -144,7 +144,7 @@ _runMenu_L00E1:
 	jsr incaxy
 	sta _enterNumberInMenuItem_args+1
 	stx _enterNumberInMenuItem_args+2
-	jsr _getMusicVolume
+	lda musicVolume
 	jsr _enterNumberInMenuItem
 ; menu = 0;
 	lda #$00
@@ -173,7 +173,7 @@ _runMenu_L00F9:
 	jsr _readInput
 	sta _moveKeys
 ; ctrlKeys = getControlKeys();
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	sta _ctrlKeys
 ; if (keyPressed(KEY_FORWARD))
 	lda #$08
@@ -313,7 +313,6 @@ _runMenu_L0143:
 	lda _menuStack,y
 	sta _menu
 ; item = itemStack[stackDepth];
-	ldy _stackDepth
 	lda _itemStack,y
 	sta _item
 ; drawMenu(canReturn);
@@ -391,7 +390,6 @@ _runMenu_L0176:
 	lda _menu
 	sta _menuStack,y
 ; itemStack[stackDepth] = item;
-	ldy _stackDepth
 	lda _item
 	sta _itemStack,y
 ; ++stackDepth;
@@ -554,7 +552,7 @@ _waitForEscReleased_L0044:
 	jsr _readInput
 	sta _moveKeys
 ; ctrlKeys = getControlKeys();
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	sta _ctrlKeys
 ; while (ctrlKeys & KEY_ESC);
 	and #$80
@@ -880,7 +878,7 @@ _addToEffectsVolume_L00C3:
 ; {
 	sta _addToEffectsVolume_args
 ; char effectsVolume = getEffectsVolume() + add;
-	jsr _getEffectsVolume
+	lda effectsVolume
 	sta ptr1
 	lda _addToEffectsVolume_args
 	clc
@@ -909,7 +907,7 @@ _addToEffectsVolume_L00C3:
 	jsr _drawMenuItem
 ; setEffectsVolume(effectsVolume);
 	lda _addToEffectsVolume_L00C3
-	jsr _setEffectsVolume
+	sta effectsVolume
 ; playSound(SOUND_PISTOL);
 	lda #$07
 	jmp _playSound
@@ -935,7 +933,7 @@ _addToMusicVolume_L00D3:
 ; {
 	sta _addToMusicVolume_args
 ; char musicVolume = getMusicVolume() + add;
-	jsr _getMusicVolume
+	lda musicVolume
 	sta ptr1
 	lda _addToMusicVolume_args
 	clc

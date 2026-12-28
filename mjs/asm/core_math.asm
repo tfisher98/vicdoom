@@ -3,11 +3,6 @@
 ; exports: log2 exp2 _div88 _div128over _transformxy _transformx _leftShift4ThenDiv _getObjectTexIndex _setCameraAngle _get_sin _get_cos _getSinOf _getCosOf _generateMulTab _fastMultiplySetup8x8 _fastMultiply8x8 _fastMultiplySetup16x8 _fastMultiply16x8 _fastMultiplySetup16x8e24 _fastMultiply16x8e24 _sqrt24
 ; imports: sp sreg tmple tmps tmp savex angle cosa sina cameraX cameraY T1 T2 PRODUCT xToTransform yToTransform
 
-
-
-
-
-
 ;; cc65 zeropage
 
 ;; zeropage used locally -- candidate for consolidation
@@ -29,10 +24,6 @@ sintab:
 	!gen sintab
 
 !segment CODE
-
-
-
-
 
 ; ---------------------------------------------------------------
 ; unsigned int __near__ __fastcall__ log2 (unsigned int x)
@@ -130,7 +121,6 @@ exp2_done:
 	ldx tmple
 	rts
 			; .endproc
-
 
 ; ---------------------------------------------------------------
 ; unsigned int __near__ __fastcall__ _div88(unsigned int x, unsigned int y)
@@ -424,7 +414,6 @@ _getObjectTexIndex_txnotzero:
 
 			; .endproc
 
-
 ; ---------------------------------------------------------------
 ; void __fastcall__ _setCameraAngle(unsigned char a);
 ; ---------------------------------------------------------------
@@ -446,28 +435,6 @@ _setCameraAngle:	; .proc _setCameraAngle
 	rts
 
 			; .endproc
-
-_get_sin:
-	lda sina
-	rts
-
-_get_cos:
-	lda cosa
-	rts
-
-_getSinOf:
-	tay
-	lda sintab,y
-	rts
-
-_getCosOf:
-	clc
-	adc #16
-	and #63
-	tay
-	lda sintab,y
-	rts
-
 
 ;-----------------------------------------------------------
 ; fast multiply with tables
@@ -766,7 +733,6 @@ core_math_u10:
 	rts
 !endif
 
-
 !segment LOWCODE2
 ;; 24 bit SQRT function -- this is pretty slow! 
 
@@ -886,7 +852,6 @@ core_math__sqrt24_noround:
 	ldx yyyy+1
 
 	rts
-
 
 ;; ; these are zp addresses for ptr1-4 and tmp1-4
 ;; xxxx = $a
@@ -1012,9 +977,6 @@ core_math__sqrt24_noround:
 ;; ldx yyyy+1
 
 ;; rts
-
-
-
 
 !segment BSS
 ; _div88: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

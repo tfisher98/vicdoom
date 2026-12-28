@@ -235,7 +235,7 @@ _load_full_text_screen_L0066:
 ; scan_keyboard();
 	jsr _scan_keyboard
 ; if (get_key_count() == 0)
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	bne _load_full_text_screen_L006D
 ; waitForRaster(wait);    
@@ -275,7 +275,7 @@ _load_full_text_screen_L0079:
 ; scan_keyboard();
 	jsr _scan_keyboard
 ; if (get_key_count() != 0)
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 ; break;
 	bne _load_full_text_screen_L007A
@@ -293,7 +293,7 @@ _load_full_text_screen_L0079:
 ; scan_keyboard();
 	jsr _scan_keyboard
 ; if (get_key_count() != 0)
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	beq _load_full_text_screen_L0079
 ; clearScreen();
@@ -378,7 +378,7 @@ _drawHudArmor_L0092:
 	sta hudcol+13
 ; setTextColor(armorColor);
 	lda _drawHudArmor_L0092
-	jsr _setTextColor
+	sta textcolor
 	jsr _drawHudKeys	; (the key cards are drawn wherever the armor is)
 ; print3DigitNumToScreen(armor, 0x0400 + 40*21 + 14);
 	lda _armor
@@ -461,7 +461,7 @@ _drawHudAmmo_L00A9:
 ; setTextColor(3);
 _drawHudAmmo_L00B7:
 	lda #$03
-	jsr _setTextColor
+	sta textcolor
 ; print2DigitNumToScreen(weapon == 3 ? shells : bullets, 0x0400 + 40*21 + 2);
 	lda _weapon
 	cmp #$03
@@ -500,7 +500,7 @@ _drawHudHealth:	; .proc _drawHudHealth
 	lda #$02
 	sta hudcol+5
 ; setTextColor(2);
-	jsr _setTextColor
+	sta textcolor
 ; print3DigitNumToScreen(health, 0x0400 + 40*21 + 6);
 	lda _health
 	sta _print3DigitNumToScreen_args

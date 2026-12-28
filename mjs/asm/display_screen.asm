@@ -4,9 +4,6 @@
 
 !segment CODE
 
-
-
-
 !segment CODE
 
 charrowsize = 40
@@ -217,10 +214,6 @@ _drawBorders:	; .proc _drawBorders
 !segment LOWCODE2
 textcolor:
 	!byte 1
-_setTextColor:	; .proc _setTextColor
-	sta textcolor
-	rts
-			; .endproc
 
 !ifopt BIGVIEW=1
 !segment LOWCODE2	; (HICODE has no room left for the larger melt)
@@ -303,7 +296,7 @@ _meltScreen_sm:
 	rts
 display_screen_u5:
 	jsr _readInput
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	and #$01	; KEY_RETURN (0x80 on VIC)
 	beq _meltScreen_again
 	rts
@@ -500,8 +493,6 @@ _print2DigitNumToScreen_sm2:
 	bne display_screen_u11
 	rts
 			; .endproc
-
-
 
 !segment BSS
 ; _print2DigitNumToScreen: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

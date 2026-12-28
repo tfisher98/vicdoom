@@ -2,13 +2,10 @@
 ; exports: _playSoundInitialize _playSound _getEffectsVolume _setEffectsVolume _getMusicVolume _setMusicVolume _getTickCount _setTickCount _resetMapTime _pauseMapTimer _playMapTimer _getMapTime _startMusic _stopMusic
 ; imports: soundTable updateInput
 
-
-
 irqVector = $314
 irqContinue = $ff33
 ;; $fa65 ; normal c128 $314 vector : does basic spr move, screen split, etc
 ;; $ff33 ; interrupt exit point
-
 
 ; format of a song is
 ; [statusByte [note]]+ $ff
@@ -416,50 +413,7 @@ _stopMusic:
 	cli
 	rts
 
-_getEffectsVolume:
-	lda effectsVolume
-	rts
-
-_setEffectsVolume:
-	sta effectsVolume
-	rts
-
-_getMusicVolume:
-	lda musicVolume
-	rts
-
 _setMusicVolume:
 	sta musicVolume
-	rts
-
-_getTickCount:
-	lda tickCount
-	rts
-
-_setTickCount:
-	lda #0
-	sta tickCount
-	rts
-
-_resetMapTime:
-	lda #0
-	sta mapTimeJiffies
-	sta mapTimeSeconds
-	sta mapTimeSeconds+1
-	rts
-
-_getMapTime:
-	lda mapTimeSeconds
-	ldx mapTimeSeconds+1
-	rts
-
-_pauseMapTimer:
-	lda #0
-	sta mapTimerOn
-	rts
-
-_playMapTimer:
-	lda #1
-	sta mapTimerOn
 	rts
 

@@ -122,14 +122,6 @@
    "converted": false
   },
   {
-   "name": "_get_key_count",
-   "kind": "asm",
-   "module": "core_system",
-   "argBytes": null,
-   "callers": 5,
-   "converted": false
-  },
-  {
    "name": "_load_bank",
    "kind": "asm",
    "module": "core_system",
@@ -175,22 +167,6 @@
    "module": "core_system",
    "argBytes": null,
    "callers": 6,
-   "converted": false
-  },
-  {
-   "name": "_getControlKeys",
-   "kind": "asm",
-   "module": "core_system",
-   "argBytes": null,
-   "callers": 6,
-   "converted": false
-  },
-  {
-   "name": "_getNumKeys",
-   "kind": "asm",
-   "module": "core_system",
-   "argBytes": null,
-   "callers": 1,
    "converted": false
   },
   {
@@ -311,14 +287,6 @@
    "module": "display_screen",
    "argBytes": null,
    "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_setTextColor",
-   "kind": "asm",
-   "module": "display_screen",
-   "argBytes": null,
-   "callers": 4,
    "converted": false
   },
   {
@@ -522,39 +490,7 @@
    "converted": false
   },
   {
-   "name": "_getScreenX",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_getTransformedX",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getTransformedY",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
    "name": "clampIntToChar",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getNumVerts",
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
@@ -618,27 +554,11 @@
    "converted": true
   },
   {
-   "name": "_getEdgeTexture",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 4,
-   "converted": false
-  },
-  {
    "name": "_setEdgeTexture",
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
    "callers": 0,
-   "converted": false
-  },
-  {
-   "name": "_getEdgeLen",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
    "converted": false
   },
   {
@@ -674,22 +594,6 @@
    "converted": true
   },
   {
-   "name": "_getNumObjects",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_getObjectSector",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 4,
-   "converted": false
-  },
-  {
    "name": "_setObjectX",
    "kind": "asm",
    "module": "mapAsm",
@@ -714,46 +618,6 @@
    "converted": true
   },
   {
-   "name": "_getNumSectors",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getPlayerSpawnX",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getPlayerSpawnY",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getPlayerSpawnAngle",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getPlayerSpawnSector",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "addObjectToSector",
    "kind": "asm",
    "module": "mapAsm",
@@ -767,14 +631,6 @@
    "module": "mapAsm",
    "argBytes": null,
    "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getNextObjectInSector",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 2,
    "converted": false
   },
   {
@@ -802,39 +658,7 @@
    "converted": false
   },
   {
-   "name": "_getNumItems",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getNumSecrets",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getParTime",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "_resetSectorsVisited",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_setSectorVisited",
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
@@ -858,23 +682,7 @@
    "converted": false
   },
   {
-   "name": "_isDoorClosed",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
    "name": "_basicOpenDoor",
-   "kind": "asm",
-   "module": "mapAsm",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_basicCloseDoor",
    "kind": "asm",
    "module": "mapAsm",
    "argBytes": null,
@@ -1410,38 +1218,6 @@
    "converted": false
   },
   {
-   "name": "_get_sin",
-   "kind": "asm",
-   "module": "core_math",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_get_cos",
-   "kind": "asm",
-   "module": "core_math",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getSinOf",
-   "kind": "asm",
-   "module": "core_math",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getCosOf",
-   "kind": "asm",
-   "module": "core_math",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "_fastMultiplySetup8x8",
    "kind": "asm",
    "module": "core_math",
@@ -1570,119 +1346,7 @@
    "converted": true
   },
   {
-   "name": "_setMobjCurrentType",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_getMobjSpeed",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjPainChance",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjSpawnHealth",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjChaseState",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjPainState",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjMeleeState",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_getMobjShootState",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjDeathState",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMobjDeathSound",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_setMobjIndex",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 9,
-   "converted": false
-  },
-  {
-   "name": "_mobjAllocated",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
    "name": "_setMobjAllocated",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 5,
-   "converted": false
-  },
-  {
-   "name": "_mobjMovedir",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_setMobjMovedir",
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
@@ -1698,67 +1362,11 @@
    "converted": false
   },
   {
-   "name": "_setMobjFlags",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_removeMobjFlags",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
    "name": "_addMobjFlags",
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
-   "callers": 5,
-   "converted": false
-  },
-  {
-   "name": "_testMobjFlags",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_mobjReactiontime",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_setMobjReactiontime",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_decMobjReactiontime",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
    "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_mobjMovecount",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
    "converted": false
   },
   {
@@ -1766,15 +1374,7 @@
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
-   "callers": 6,
-   "converted": false
-  },
-  {
-   "name": "_decMobjMovecount",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
+   "callers": 1,
    "converted": false
   },
   {
@@ -1786,55 +1386,7 @@
    "converted": false
   },
   {
-   "name": "_mobjHealth",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_setMobjHealth",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_mobjInfoType",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 3,
-   "converted": false
-  },
-  {
-   "name": "_setMobjInfoType",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_mobjStateIndex",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
    "name": "_setMobjStateIndex",
-   "kind": "asm",
-   "module": "enemy",
-   "argBytes": null,
-   "callers": 4,
-   "converted": false
-  },
-  {
-   "name": "_mobjTimeout",
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
@@ -1846,7 +1398,7 @@
    "kind": "asm",
    "module": "enemy",
    "argBytes": null,
-   "callers": 6,
+   "callers": 1,
    "converted": false
   },
   {
@@ -1874,83 +1426,11 @@
    "converted": false
   },
   {
-   "name": "_getEffectsVolume",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_setEffectsVolume",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMusicVolume",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
    "name": "_setMusicVolume",
    "kind": "asm",
    "module": "playSound_c128",
    "argBytes": null,
    "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getTickCount",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_setTickCount",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_resetMapTime",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_getMapTime",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_pauseMapTimer",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_playMapTimer",
-   "kind": "asm",
-   "module": "playSound_c128",
-   "argBytes": null,
-   "callers": 2,
    "converted": false
   },
   {
@@ -2010,35 +1490,11 @@
    "converted": false
   },
   {
-   "name": "_resetKeyCard",
-   "kind": "asm",
-   "module": "utilAsm_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
    "name": "_addKeyCard",
    "kind": "asm",
    "module": "utilAsm_c128",
    "argBytes": null,
    "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_keyCardColor",
-   "kind": "asm",
-   "module": "utilAsm_c128",
-   "argBytes": null,
-   "callers": 1,
-   "converted": false
-  },
-  {
-   "name": "_haveKeyCard",
-   "kind": "asm",
-   "module": "utilAsm_c128",
-   "argBytes": null,
-   "callers": 1,
    "converted": false
   },
   {
@@ -2048,22 +1504,6 @@
    "argBytes": null,
    "callers": 2,
    "converted": true
-  },
-  {
-   "name": "_objForMobj",
-   "kind": "asm",
-   "module": "utilAsm_c128",
-   "argBytes": null,
-   "callers": 2,
-   "converted": false
-  },
-  {
-   "name": "_mobjForObj",
-   "kind": "asm",
-   "module": "utilAsm_c128",
-   "argBytes": null,
-   "callers": 4,
-   "converted": false
   },
   {
    "name": "_checkForPickups",

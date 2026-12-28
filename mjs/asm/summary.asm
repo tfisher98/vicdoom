@@ -34,7 +34,7 @@ _waitASecond_L0004:
 _waitASecond_L0006:
 	jsr _scan_keyboard
 ; if (get_key_count() == 0)
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	bne _waitASecond_L000A
 ; waitForRaster(1);
@@ -114,7 +114,7 @@ _rollInPercentage_L001E:
 	lda #$07
 	jsr _playSound
 ; if (get_key_count() == 0)
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	bne _rollInPercentage_L0029
 ; waitForRaster(2);
@@ -232,7 +232,7 @@ _rollInTime_L003F:
 	lda #$07
 	jsr _playSound
 ; if (get_key_count() == 0) {
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	bne _rollInTime_L004F
 ; waitForRaster(2);
@@ -288,15 +288,17 @@ _summaryScreen_L005E:
 	jsr _getNumVisitedSecrets
 	jsr tosumulax
 	jsr pushax
-	jsr _getNumSecrets
+	lda numSecrets
+	ldx #0
 	jsr tosudivax
 	sta _summaryScreen_L0059
 ; int time = getMapTime();
-	jsr _getMapTime
+	lda mapTimeSeconds
+	ldx mapTimeSeconds+1
 	sta _summaryScreen_L005C
 	stx _summaryScreen_L005C+1
 ; int par = getParTime();
-	jsr _getParTime
+	lda parTime
 	ldx #$00
 	sta _summaryScreen_L005E
 	stx _summaryScreen_L005E+1
@@ -381,7 +383,7 @@ _summaryScreen_L005E:
 	jsr _cputsxy
 ; setTextColor(2);
 	lda #$02
-	jsr _setTextColor
+	sta textcolor
 ; clear_keyboard_buffer();
 	jsr _clear_keyboard_buffer
 ; rollInPercentage(kills, 0x0400+40*5+14);
@@ -463,7 +465,7 @@ _summaryScreen_L0098:
 	jsr _clear_keyboard_buffer
 ; while (get_key_count()==0) {
 _summaryScreen_L00A5:
-	jsr _get_key_count
+	lda KEY_COUNT
 	cmp #$00
 	jne _clearScreen
 ; waitForRaster(1);

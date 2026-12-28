@@ -149,10 +149,11 @@ _p_enemy_resetMap_L005A:
 	beq _p_enemy_resetMap_L005B
 ; setMobjIndex(i);
 	lda _p_enemy_resetMap_L0059
-	jsr _setMobjIndex
+	sta mobjIndex
 ; setMobjAllocated(0);
 	lda #$00
-	jsr _setMobjAllocated
+	ldx mobjIndex
+	sta mobjAllocated,x
 ;; ++numAllocated;
 ;; if (numAllocated > 1)
 ;; {
@@ -203,23 +204,27 @@ _p_enemy_startframe_L00A0:
 	cmp #$15
 	beq _p_enemy_startframe_L00A1
 ; if (mobjAllocated(i)) {
-	lda _p_enemy_startframe_L009D
-	jsr _mobjAllocated
+	ldx _p_enemy_startframe_L009D
+	lda mobjAllocated,x
 	tax
 	beq _p_enemy_startframe_L00A2
 ; setMobjIndex(i);
 	lda _p_enemy_startframe_L009D
-	jsr _setMobjIndex
+	sta mobjIndex
 ; removeMobjFlags(MF_WASSEENTHISFRAME|MF_THOUGHTTHISFRAME);
 	lda #$06
-	jsr _removeMobjFlags
+	ldx mobjIndex
+	eor #$ff
+	and mobjFlags,x
+	sta mobjFlags,x
 ; if (mobjTimeout() < 32) {
-	jsr _mobjTimeout
+	lda mobjTimeout,x
+	ldx #0
 	cmp #$20
 	bcs _p_enemy_startframe_L00A2
 ; char o = objForMobj(i);
-	lda _p_enemy_startframe_L009D
-	jsr _objForMobj
+	ldx _p_enemy_startframe_L009D
+	lda objForMobj,x
 	sta _p_enemy_startframe_L00B1
 ; char t = getObjectType(o);
 	tay
@@ -234,7 +239,9 @@ _p_enemy_startframe_L00A0:
 ; addMobjFlags(MF_THOUGHTTHISFRAME);
 _p_enemy_startframe_L00B8:
 	lda #$02
-	jsr _addMobjFlags
+	ldx mobjIndex
+	ora mobjFlags,x
+	sta mobjFlags,x
 ; thinkers[thinkercap] = i;
 	ldy _thinkercap
 	lda _p_enemy_startframe_L009D
@@ -320,10 +327,10 @@ _allocMobj_L007C:
 _allocMobj_L0071:
 	lda _allocMobj_L0070
 	cmp #$15
-	beq _allocMobj_L0072
+	jeq _allocMobj_L0072
 ; if (!mobjAllocated(i))
-	lda _allocMobj_L0070
-	jsr _mobjAllocated
+	ldx _allocMobj_L0070
+	lda mobjAllocated,x
 	tax
 	bne _allocMobj_L0073
 ; ++numEnemies;
@@ -335,37 +342,40 @@ _allocMobj_L0071:
 	jsr _setObjForMobj
 ; setMobjIndex(i);
 	lda _allocMobj_L0070
-	jsr _setMobjIndex
+	sta mobjIndex
 ; setMobjAllocated(1);
 	lda #$01
-	jsr _setMobjAllocated
+	ldx mobjIndex
+	sta mobjAllocated,x
 ; setMobjMovedir(0);
 	lda #$00
-	jsr _setMobjMovedir
+	sta mobjMovedir,x
 ; setMobjFlags(0);
 	lda #$00
-	jsr _setMobjFlags
+	sta mobjFlags,x
 ; setMobjReactiontime(2);
 	lda #$02
-	jsr _setMobjReactiontime
+	sta mobjReactiontime,x
 ; setMobjMovecount(0);
 	lda #$00
-	jsr _setMobjMovecount
+	sta mobjMovecount,x
 ; ot = getObjectType(o);
 	ldy _allocMobj_args
 	lda objType,y
 	sta _allocMobj_L007C
 ; setMobjInfoType(ot);
-	jsr _setMobjInfoType
+	sta mobjInfoType,x
 ; setMobjCurrentType(ot);
 	lda _allocMobj_L007C
-	jsr _setMobjCurrentType
+	sta mobjType
 ; setMobjHealth(getMobjSpawnHealth());
-	jsr _getMobjSpawnHealth
-	jsr _setMobjHealth
+	ldx mobjType
+	lda mobjSpawnHealth,x
+	ldx mobjIndex
+	sta mobjHealth,x
 ; setMobjTimeout(100);
 	lda #$64
-	jsr _setMobjTimeout
+	sta mobjTimeout,x
 ; goToChaseState();
 	jsr _goToChaseState
 ; return i;
@@ -403,18 +413,22 @@ _p_enemy_add_thinker_L00C4:
 ; {
 	sta _p_enemy_add_thinker_args
 ; char i = mobjForObj(o);
-	jsr _mobjForObj
+	tax
+	lda mobjForObj,x
 	sta _p_enemy_add_thinker_L00C4
 ; setMobjIndex(i);
-	jsr _setMobjIndex
+	sta mobjIndex
 ; if (!testMobjFlags(MF_THOUGHTTHISFRAME)) {
 	lda #$02
-	jsr _testMobjFlags
+	ldx mobjIndex
+	and mobjFlags,x
 	tax
 	jne _p_enemy_add_thinker_ret
 ; addMobjFlags(MF_THOUGHTTHISFRAME);
 	lda #$02
-	jsr _addMobjFlags
+	ldx mobjIndex
+	ora mobjFlags,x
+	sta mobjFlags,x
 ; thinkers[thinkercap] = i;
 	ldy _thinkercap
 	lda _p_enemy_add_thinker_L00C4
@@ -446,13 +460,16 @@ _p_enemy_wasseenthisframe_L00D4:
 ; {
 	sta _p_enemy_wasseenthisframe_args
 ; char i = mobjForObj(o);
-	jsr _mobjForObj
+	tax
+	lda mobjForObj,x
 	sta _p_enemy_wasseenthisframe_L00D4
 ; setMobjIndex(i);
-	jsr _setMobjIndex
+	sta mobjIndex
 ; addMobjFlags(MF_WASSEENTHISFRAME);
 	lda #$04
-	jsr _addMobjFlags
+	ldx mobjIndex
+	ora mobjFlags,x
+	sta mobjFlags,x
 ; setMobjTimeout(0);
 	lda #$00
 	jmp _setMobjTimeout
@@ -485,14 +502,14 @@ _p_enemy_damage_L00EA:
 	cmp #$05
 	jcs _p_enemy_damage_ret
 ; actorIndex = mobjForObj(o);
-	lda _p_enemy_damage_args+1
-	jsr _mobjForObj
+	ldx _p_enemy_damage_args+1
+	lda mobjForObj,x
 	sta _actorIndex
 ; setMobjIndex(actorIndex);
-	jsr _setMobjIndex
+	sta mobjIndex
 ; setMobjCurrentType(ot);
 	lda _p_enemy_damage_L00EA
-	jsr _setMobjCurrentType
+	sta mobjType
 ; P_DamageMobj(damage);
 	lda _p_enemy_damage_args
 	jmp _P_DamageMobj
@@ -522,12 +539,14 @@ _p_enemy_get_texture_L00E1:
 ; {
 	sta _p_enemy_get_texture_args
 ; char i = mobjForObj(o);
-	jsr _mobjForObj
+	tax
+	lda mobjForObj,x
 	sta _p_enemy_get_texture_L00DE
 ; setMobjIndex(i);
-	jsr _setMobjIndex
+	sta mobjIndex
 ; si = mobjStateIndex();
-	jsr _mobjStateIndex
+	ldx mobjIndex
+	lda mobjStateIndex,x
 	sta _p_enemy_get_texture_L00E1
 ; return state_texture[si];
 	ldy _p_enemy_get_texture_L00E1
@@ -571,26 +590,34 @@ _A_Chase:	; .proc _A_Chase
 !segment CODE
 
 ; if (mobjReactiontime()) decMobjReactiontime();
-	jsr _mobjReactiontime
+	ldx mobjIndex
+	lda mobjReactiontime,x
 	tax
 	beq _A_Chase_L02EF
-	jsr _decMobjReactiontime
+	ldx mobjIndex
+	dec mobjReactiontime,x
 ;; do not attack twice in a row
 ; if (testMobjFlags(MF_JUSTATTACKED))
 _A_Chase_L02EF:
 	lda #$01
-	jsr _testMobjFlags
+	ldx mobjIndex
+	and mobjFlags,x
 	tax
 	beq _A_Chase_L02F2
 ; removeMobjFlags(MF_JUSTATTACKED);
 	lda #$01
-	jsr _removeMobjFlags
+	ldx mobjIndex
+	eor #$ff
+	and mobjFlags,x
+	sta mobjFlags,x
 ; P_NewChaseDir();
 	jmp _P_NewChaseDir
 ;; check for melee attack
 ; if (getMobjMeleeState() != 0xff
 _A_Chase_L02F2:
-	jsr _getMobjMeleeState
+	ldx mobjType
+	lda mobjMeleeState,x
+	ldx #0
 ; && P_CheckMeleeRange())
 	cmp #$FF
 	beq _A_Chase_L02F8
@@ -599,34 +626,45 @@ _A_Chase_L02F2:
 	beq _A_Chase_L02F8
 ; setMobjMovecount(0);
 	lda #$00
-	jsr _setMobjMovecount
+	ldx mobjIndex
+	sta mobjMovecount,x
 ; P_SetMobjState(getMobjMeleeState());
-	jsr _getMobjMeleeState
+	ldx mobjType
+	lda mobjMeleeState,x
+	ldx #0
 	jmp _setMobjStateIndex
 ;; check for missile attack
 ; if (getMobjShootState() != 0xff
 _A_Chase_L02F8:
-	jsr _getMobjShootState
+	ldx mobjType
+	lda mobjShootState,x
+	ldx #0
 ; && !mobjMovecount()
 	cmp #$FF
 	beq _A_Chase_L0300
 ; && P_CheckMissileRange())
-	jsr _mobjMovecount
+	ldx mobjIndex
+	lda mobjMovecount,x
 	tax
 	bne _A_Chase_L0300
 	jsr _P_CheckMissileRange
 	tax
 	beq _A_Chase_L0300
 ; P_SetMobjState(getMobjShootState());
-	jsr _getMobjShootState
-	jsr _setMobjStateIndex
+	ldx mobjType
+	lda mobjShootState,x
+	ldx mobjIndex
+	sta mobjStateIndex,x
 ; addMobjFlags(MF_JUSTATTACKED);
 	lda #$01
 	jmp _addMobjFlags
 ;; chase towards player
 ; if (decMobjMovecount() < 0
 _A_Chase_L0300:
-	jsr _decMobjMovecount
+	ldx mobjIndex
+	dec mobjMovecount,x
+	lda mobjMovecount,x
+	ldx #0
 ; || !P_Move())
 	asl a
 	bcs _A_Chase_L0309
@@ -683,7 +721,9 @@ _A_Melee_L0378:
 !segment CODE
 
 ; if (mobjMovecount() == 0)
-	jsr _mobjMovecount
+	ldx mobjIndex
+	lda mobjMovecount,x
+	ldx #0
 	cmp #$00
 	jne _goToChaseState
 ; char damage = ((P_Random()&7)+1);
@@ -761,7 +801,8 @@ _A_Shoot_L0316:
 _A_Shoot_L031A:
 	jsr _P_Random
 	and #$07
-	jsr _setMobjReactiontime
+	ldx mobjIndex
+	sta mobjReactiontime,x
 ; goToChaseState();
 	jmp _goToChaseState
 
@@ -794,12 +835,15 @@ _A_Missile_L033E:
 
 ;; launch a missile
 ; if (mobjAllocated(MAX_MOBJ-1) == 0)
-	lda #$14
-	jsr _mobjAllocated
+	ldx #$14
+	lda mobjAllocated,x
+	ldx #0
 	cmp #$00
 	jne _A_Missile_L0329
 ; char ot = mobjInfoType();
-	jsr _mobjInfoType
+	ldx mobjIndex
+	lda mobjInfoType,x
+	ldx #0
 	sta _A_Missile_L032C
 ; char missileDamage = (ot == MOBJINFO_IMP ? 10 : 30);
 	cmp #$01
@@ -954,28 +998,29 @@ _A_Missile_L0341:
 	sta _A_Missile_L0335
 ; setMobjIndex(MAX_MOBJ-1);
 	lda #$14
-	jsr _setMobjIndex
+	sta mobjIndex
 ; setMobjAllocated(1);
 	lda #$01
-	jsr _setMobjAllocated
+	ldx mobjIndex
+	sta mobjAllocated,x
 ; setMobjInfoType(MOBJINFO_IMPSHOT);
 	lda #$04
-	jsr _setMobjInfoType
+	sta mobjInfoType,x
 ; setMobjStateIndex(STATE_IMPSHOTFLY);
 	lda #$12
-	jsr _setMobjStateIndex
+	sta mobjStateIndex,x
 ; setMobjHealth(missileDamage);
 	lda _A_Missile_L032E
-	jsr _setMobjHealth
+	sta mobjHealth,x
 ; setMobjMovecount(32);
 	lda #$20
-	jsr _setMobjMovecount
+	sta mobjMovecount,x
 ; setMobjTimeout(0);
 	lda #$00
-	jsr _setMobjTimeout
+	sta mobjTimeout,x
 ; setMobjIndex(enemyIndex);
 	lda _A_Missile_L0335
-	jsr _setMobjIndex
+	sta mobjIndex
 ; setObjForMobj(MAX_OBJ - 1, MAX_MOBJ - 1);
 	lda #$2F
 	sta _setObjForMobj_args
@@ -990,7 +1035,8 @@ _A_Missile_L0341:
 _A_Missile_L0329:
 	jsr _P_Random
 	and #$07
-	jsr _setMobjReactiontime
+	ldx mobjIndex
+	sta mobjReactiontime,x
 ; goToChaseState();
 	jmp _goToChaseState
 
@@ -1013,14 +1059,18 @@ _A_Fall_L0389:
 
 ; setMobjTimeout(0);
 	lda #$00
-	jsr _setMobjTimeout
+	ldx mobjIndex
+	sta mobjTimeout,x
 ; if (decMobjMovecount() == 0)
-	jsr _decMobjMovecount
+	dec mobjMovecount,x
+	lda mobjMovecount,x
+	ldx #0
 	cmp #$00
 	bne _A_Fall_L0387
 ;; make the object into a static corpse
 ; char ot = mobjInfoType();
-	jsr _mobjInfoType
+	ldx mobjIndex
+	lda mobjInfoType,x
 	sta _A_Fall_L0389
 ; setObjectType(objIndex, kOT_PossessedCorpseWithAmmo + ot);
 	lda _objIndex
@@ -1044,8 +1094,9 @@ _A_Fall_L0389:
 	bne _A_Fall_L0391
 ;; edge 3 is the door to the final switch
 ; basicOpenDoor(3);
-	lda #$03
-	jsr _basicOpenDoor
+	ldy #$03
+	lda #0
+	sta doorStatus,y
 ; playSound(SOUND_DOROPN);
 	lda #$02
 	jsr _playSound
@@ -1078,7 +1129,8 @@ _A_Fly_L039C:
 	lda #$00
 	sta _A_Fly_L039C
 ; setMobjTimeout(0);
-	jsr _setMobjTimeout
+	ldx mobjIndex
+	sta mobjTimeout,x
 ; if (distanceFromPlayer < 3)
 	lda _distanceFromPlayer
 	cmp #$03
@@ -1087,7 +1139,8 @@ _A_Fly_L039C:
 	lda #$01
 	sta _A_Fly_L039C
 ; damagePlayer(mobjHealth() + (P_Random()&15));
-	jsr _mobjHealth
+	lda mobjHealth,x
+	ldx #0
 	sta _tosc
 	stx _tosc+1
 	jsr _P_Random
@@ -1119,7 +1172,10 @@ _A_Fly_L03A0:
 ; else if (decMobjMovecount() < 0)
 	jmp _A_Fly_L03B3
 _A_Fly_L03AA:
-	jsr _decMobjMovecount
+	ldx mobjIndex
+	dec mobjMovecount,x
+	lda mobjMovecount,x
+	ldx #0
 	asl a
 	bcc _A_Fly_L03B3
 ; die = true;
@@ -1222,7 +1278,9 @@ _goToChaseState:	; .proc _goToChaseState
 !segment CODE
 
 ; setMobjStateIndex(getMobjChaseState());
-	jsr _getMobjChaseState
+	ldx mobjType
+	lda mobjChaseState,x
+	ldx #0
 	jmp _setMobjStateIndex
 
 			; .endproc
@@ -1240,7 +1298,9 @@ _P_DamageMobj:	; .proc _P_DamageMobj
 ; {
 	sta _P_DamageMobj_args
 ; if (mobjHealth() > 0)
-	jsr _mobjHealth
+	ldx mobjIndex
+	lda mobjHealth,x
+	ldx #0
 	sec
 	sbc #$01
 	bvs _P_DamageMobj_L015B
@@ -1248,16 +1308,20 @@ _P_DamageMobj:	; .proc _P_DamageMobj
 _P_DamageMobj_L015B:
 	jpl _P_DamageMobj_ret
 ; setMobjHealth(mobjHealth() - damage);
-	jsr _mobjHealth
+	ldx mobjIndex
+	lda mobjHealth,x
+	ldx #0
 	sec
 	sbc _P_DamageMobj_args
 	pha
 	txa
 	sbc #$00
 	pla
-	jsr _setMobjHealth
+	ldx mobjIndex
+	sta mobjHealth,x
 ; if (mobjHealth() <= 0)
-	jsr _mobjHealth
+	lda mobjHealth,x
+	ldx #0
 	sec
 	sbc #$01
 	bvc _P_DamageMobj_L0160
@@ -1267,13 +1331,18 @@ _P_DamageMobj_L0160:
 ;; kill actor
 ; setMobjMovecount(2);
 	lda #$02
-	jsr _setMobjMovecount
+	ldx mobjIndex
+	sta mobjMovecount,x
 ; playSound(getMobjDeathSound());
-	jsr _getMobjDeathSound
+	ldx mobjType
+	lda mobjDeathSound,x
+	ldx #0
 	jsr _playSound
 ; P_SetMobjState(getMobjDeathState());
-	jsr _getMobjDeathState
-	jsr _setMobjStateIndex
+	ldx mobjType
+	lda mobjDeathState,x
+	ldx mobjIndex
+	sta mobjStateIndex,x
 ; ++numKills;
 	inc _numKills
 ; else
@@ -1281,14 +1350,20 @@ _P_DamageMobj_L0160:
 ; addMobjFlags(MF_JUSTATTACKED);
 _P_DamageMobj_L015E:
 	lda #$01
-	jsr _addMobjFlags
+	ldx mobjIndex
+	ora mobjFlags,x
+	sta mobjFlags,x
 ;; maybe flinch, depending on threshold
 ; if (damage > getMobjPainChance())
-	jsr _getMobjPainChance	; both are unsigned bytes: damage <= painChance when painChance - damage does not borrow
+	ldx mobjType
+	lda mobjPainChance,x
+	ldx #0
 	cmp _P_DamageMobj_args
 	jcs _P_DamageMobj_ret
 ; P_SetMobjState(getMobjPainState());
-	jsr _getMobjPainState
+	ldx mobjType
+	lda mobjPainState,x
+	ldx #0
 	jmp _setMobjStateIndex
 ; }
 
@@ -1318,18 +1393,22 @@ _p_enemy_single_think_L00FA:
 ; actorIndex = mobjIndex;
 	sta _actorIndex
 ; objIndex = objForMobj(actorIndex);
-	jsr _objForMobj
+	tax
+	lda objForMobj,x
 	sta _objIndex
 ; setMobjIndex(mobjIndex);
 	lda _p_enemy_single_think_args
-	jsr _setMobjIndex
+	sta mobjIndex
 ; ot = mobjInfoType();
-	jsr _mobjInfoType
+	ldx mobjIndex
+	lda mobjInfoType,x
+	ldx #0
 	sta _p_enemy_single_think_L00F9
 ; setMobjCurrentType(ot);
-	jsr _setMobjCurrentType
+	sta mobjType
 ; si = mobjStateIndex();
-	jsr _mobjStateIndex
+	ldx mobjIndex
+	lda mobjStateIndex,x
 	sta _p_enemy_single_think_L00FA
 ; actionIndex = state_actionIndex[si];
 	ldy _p_enemy_single_think_L00FA
@@ -1360,10 +1439,13 @@ _p_enemy_single_think_L00FA:
 	cmp #$0D
 	bcc _p_enemy_single_think_L0112
 ; setMobjTimeout(mobjTimeout()+1);
-	jsr _mobjTimeout
+	ldx mobjIndex
+	lda mobjTimeout,x
+	ldx #0
 	clc
 	adc #$01
-	jsr _setMobjTimeout
+	ldx mobjIndex
+	sta mobjTimeout,x
 ; printAction();
 _p_enemy_single_think_L0112:
 	jsr _printAction
@@ -1386,14 +1468,15 @@ _p_enemy_single_think_L0112:
 	lda #$CD
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(getObjectSector(objIndex), 0x0400 + 40*6 +5);
-	lda _objIndex
-	jsr _getObjectSector
+	ldy _objIndex
+	lda objSec,y
 	sta _print3DigitNumToScreen_args
 	ldx #$04
 	lda #$F5
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(mobjStateIndex(), 0x0400 + 40*7 +5);
-	jsr _mobjStateIndex
+	ldx mobjIndex
+	lda mobjStateIndex,x
 	sta _print3DigitNumToScreen_args
 	ldx #$05
 	lda #$1D
@@ -1428,8 +1511,9 @@ _P_CheckSight:	; .proc _P_CheckSight
 !segment CODE
 
 ; if (getObjectSector(objIndex) == playerSector) return true;
-	lda _objIndex
-	jsr _getObjectSector
+	ldy _objIndex
+	lda objSec,y
+	ldx #0
 	cpx #$00
 	bne _P_CheckSight_L0147
 	cmp _playerSector
@@ -1441,7 +1525,8 @@ _P_CheckSight:	; .proc _P_CheckSight
 ; if (testMobjFlags(MF_WASSEENTHISFRAME)) return true;
 _P_CheckSight_L0147:
 	lda #$04
-	jsr _testMobjFlags
+	ldx mobjIndex
+	and mobjFlags,x
 	tax
 	beq _P_CheckSight_L014B
 	ldx #$00
@@ -1449,7 +1534,9 @@ _P_CheckSight_L0147:
 	rts
 ; if (mobjTimeout() < 10 && distanceFromPlayer < 10) return true;
 _P_CheckSight_L014B:
-	jsr _mobjTimeout
+	ldx mobjIndex
+	lda mobjTimeout,x
+	ldx #0
 	cmp #$0A
 	bcs _P_CheckSight_L014F
 	lda _distanceFromPlayer
@@ -1496,7 +1583,9 @@ _P_RadiusAttack:	; .proc _P_RadiusAttack
 	lda #$05
 	jsr _playSound
 ; damagePlayer(mobjHealth() + (P_Random()&15));
-	jsr _mobjHealth
+	ldx mobjIndex
+	lda mobjHealth,x
+	ldx #0
 	sta _tosc
 	stx _tosc+1
 	jsr _P_Random
@@ -1559,7 +1648,8 @@ _P_CheckMissileRange_L0180:
 !segment CODE
 
 ; if (mobjReactiontime())
-	jsr _mobjReactiontime
+	ldx mobjIndex
+	lda mobjReactiontime,x
 	tax
 	beq _P_CheckMissileRange_L0181
 ; return false; // do not attack yet
@@ -1580,7 +1670,9 @@ _P_CheckMissileRange_L0184:
 ;; almost impossible to dodge projectiles
 ;; (anything with a melee state also fires projectiles)
 ; if (getMobjMeleeState() != 0xff && dist < 6)
-	jsr _getMobjMeleeState
+	ldx mobjType
+	lda mobjMeleeState,x
+	ldx #0
 	cmp #$FF
 	beq _P_CheckMissileRange_L0189
 	lda _P_CheckMissileRange_L0180
@@ -1696,8 +1788,9 @@ _P_TryMove_L0236:
 	jsr _setObjectY
 ;; and, update the sector!
 ; if (getObjectSector(objIndex) != nextSector)
-	lda _objIndex
-	jsr _getObjectSector
+	ldy _objIndex
+	lda objSec,y
+	ldx #0
 	cpx #$00
 	bne _P_TryMove_L03C7
 	cmp _P_TryMove_L0236
@@ -1743,10 +1836,14 @@ _P_Move_L0263:
 !segment CODE
 
 ; char moveDir = mobjMovedir();
-	jsr _mobjMovedir
+	ldx mobjIndex
+	lda mobjMovedir,x
+	ldx #0
 	sta _P_Move_L0261
 ; signed char speed = getMobjSpeed();
-	jsr _getMobjSpeed
+	ldx mobjType
+	lda mobjSpeed,x
+	ldx #0
 	sta _P_Move_L0263
 ; if (moveDir == DI_NODIR)
 	lda _P_Move_L0261
@@ -1828,7 +1925,8 @@ _P_TryWalk_L027B:
 	and #$03
 	clc
 	adc #$03
-	jsr _setMobjMovecount
+	ldx mobjIndex
+	sta mobjMovecount,x
 ; return true;
 	ldx #$00
 	lda #$01
@@ -1874,7 +1972,8 @@ _P_NewChaseDir_L03CF:
 	lda #$01
 	sta _newChaseDirThisFrame
 ; olddir = mobjMovedir();
-	jsr _mobjMovedir
+	ldx mobjIndex
+	lda mobjMovedir,x
 	sta _P_NewChaseDir_L0287
 ; newdir = DI_NODIR;
 	lda #$08
@@ -2038,7 +2137,8 @@ _P_NewChaseDir_L03CE:
 ; setMobjMovedir(newdir);
 _P_NewChaseDir_L02E3:
 	lda _P_NewChaseDir_L0288
-	jsr _setMobjMovedir
+	ldx mobjIndex
+	sta mobjMovedir,x
 ; if (!P_TryWalk())
 	jsr _P_TryWalk
 	tax
@@ -2046,7 +2146,8 @@ _P_NewChaseDir_L02E3:
 ; setMobjMovedir(P_Random() & 7);
 	jsr _P_Random
 	and #$07
-	jsr _setMobjMovedir
+	ldx mobjIndex
+	sta mobjMovedir,x
 ; setMobjMovecount(3);
 	lda #$03
 	jmp _setMobjMovecount

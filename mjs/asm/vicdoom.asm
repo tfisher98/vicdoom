@@ -408,7 +408,8 @@ _getItemPercentage:	; .proc _getItemPercentage
 	lda _numItemsGot
 	jsr tosumula0
 	jsr pushax
-	jsr _getNumItems
+	lda numItems
+	ldx #0
 	jmp tosudivax
 
 			; .endproc
@@ -499,8 +500,9 @@ _updateAcid_L06FA:
 	jmp _damagePlayer
 ; for (o = getFirstObjectInSector(playerSector); o != 0xff; o = getNextObjectInSector(o))
 _updateAcid_L0070:
-	lda _updateAcid_L0063
-	jsr _getNextObjectInSector
+	ldy _updateAcid_L0063
+	lda sectorNextObj,y
+	ldx #0
 	jmp _updateAcid_L06FA
 ; }
 _updateAcid_L006F:
@@ -526,7 +528,9 @@ _openDoor_L008E:
 ; {
 	sta _openDoor_args
 ; if (isDoorClosed(edgeGlobalIndex))
-	jsr _isDoorClosed
+	tay
+	lda doorStatus,y
+	and #$0f
 	tax
 	jeq _openDoor_ret
 ; for (i = 0; i != 4; ++i)
@@ -565,8 +569,9 @@ _openDoor_L0094:
 	jmp _openDoor_L0092
 ; basicOpenDoor(edgeGlobalIndex);
 _openDoor_L0093:
-	lda _openDoor_args
-	jsr _basicOpenDoor
+	ldy _openDoor_args
+	lda #0
+	sta doorStatus,y
 ; playSound(SOUND_DOROPN);
 	lda #$02
 	jmp _playSound
@@ -598,7 +603,8 @@ _doEdgeSpecial_L00B3:
 ; {
 	sta _doEdgeSpecial_args
 ; char textureIndex = getEdgeTexture(edgeGlobalIndex);
-	jsr _getEdgeTexture
+	tay
+	lda edgeTex,y
 	sta _doEdgeSpecial_L00AB
 ; char type = textureIndex & EDGE_TYPE_MASK;
 	and #$C0
@@ -655,7 +661,9 @@ _doEdgeSpecial_L00C2:
 	adc _doEdgeSpecial_args
 	sta _doEdgeSpecial_args
 ; if (isDoorClosed(edgeGlobalIndex))
-	jsr _isDoorClosed
+	tay
+	lda doorStatus,y
+	and #$0f
 	tax
 	jeq _doEdgeSpecial_ret
 ; playSound(SOUND_DOROPN);
@@ -862,13 +870,14 @@ _updateBarrels_L02F0:
 	lda #$00
 	sta _updateBarrels_L02DA
 _updateBarrels_L02F7:
-	jsr _getNumObjects	; k < numObjects (both bytes): numObjects - k - 1 does not borrow
+	lda numObj
 	clc
 	sbc _updateBarrels_L02DA
 	jcc _updateBarrels_L02F8
 ; if (getObjectSector(k) != 255)
-	lda _updateBarrels_L02DA
-	jsr _getObjectSector
+	ldy _updateBarrels_L02DA
+	lda objSec,y
+	ldx #0
 	cmp #$FF
 	jeq _updateBarrels_L02F9
 ; char ot = getObjectType(k);
@@ -1293,7 +1302,8 @@ _setUpScreenForGameplay:	; .proc _setUpScreenForGameplay
 !ifopt HALFRES=1
 	jmp setUpScreenForGameplay_hud	; the level name and the HUD
 !else
-	jsr _playMapTimer
+	lda #1
+	sta mapTimerOn
 	lda #$01
 	jmp _addKeyCard
 !endif
@@ -1342,7 +1352,8 @@ _setUpScreenForGameplay_L070B:
 	lda #$12
 	jsr _printCentered
 ; playMapTimer();
-	jsr _playMapTimer
+	lda #1
+	sta mapTimerOn
 ; drawHudAmmo();
 	jsr _drawHudAmmo
 ; drawHudArmor();
@@ -1586,8 +1597,8 @@ _updateWeapons_L04C5:
 	cmp #$01
 	bne _updateWeapons_L04DC
 ; char tex = getEdgeTexture(itemAtCenterOfView);
-	lda _itemAtCenterOfView
-	jsr _getEdgeTexture
+	ldy _itemAtCenterOfView
+	lda edgeTex,y
 	sta _updateWeapons_L04D6
 ; char prop = (tex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
 	and #$38
@@ -1603,7 +1614,7 @@ _updateWeapons_L04C5:
 	jsr _openDoor
 ; char numkeys = getNumKeys();
 _updateWeapons_L04DC:
-	jsr _getNumKeys
+	lda storedNumKeys
 	sta _updateWeapons_L04E0
 ; if (numkeys)
 	lda _updateWeapons_L04E0
@@ -2010,13 +2021,14 @@ _main_L0718:
 	sta _weapon
 ; resetKeyCard();
 _main_L058E:
-	jsr _resetKeyCard
+	lda #0
+	sta keyCard
 ; setUpScreenForBitmap();
 	jsr _setUpScreenForBitmap
 ; setUpScreenForGameplay();
 	jsr _setUpScreenForGameplay
 ; numObj = getNumObjects();
-	jsr _getNumObjects
+	lda numObj
 	sta _main_L0527
 ; resetDoorClosedAmounts();
 	jsr _resetDoorClosedAmounts
@@ -2061,11 +2073,13 @@ _main_L05C1:
 	lda #$00
 	sta _numItemsGot
 ; playerx = getPlayerSpawnX();
-	jsr _getPlayerSpawnX
+	ldx playerSpawnX
+	lda #0
 	sta _playerx
 	stx _playerx+1
 ; playery = getPlayerSpawnY();
-	jsr _getPlayerSpawnY
+	ldx playerSpawnY
+	lda #0
 	sta _playery
 	stx _playery+1
 ; playeroldx = playerx;
@@ -2079,10 +2093,10 @@ _main_L05C1:
 	lda _playery+1
 	sta _playeroldy+1
 ; playera = getPlayerSpawnAngle();
-	jsr _getPlayerSpawnAngle
+	lda playerSpawnAngle
 	sta _playera
 ; playerSector = getPlayerSpawnSector();
-	jsr _getPlayerSpawnSector
+	lda playerSpawnSector
 	sta _playerSector
 ; endLevel = 0;
 	lda #$00
@@ -2097,9 +2111,13 @@ _main_L05C1:
 ; explodingBarrelsObject[3] = -1;
 	sta _explodingBarrelsObject+3
 ; playMapTimer();
-	jsr _playMapTimer
+	lda #1
+	sta mapTimerOn
 ; resetMapTime();
-	jsr _resetMapTime
+	lda #0
+	sta mapTimeJiffies
+	sta mapTimeSeconds
+	sta mapTimeSeconds+1
 ; while (health != 0 && !endLevel)
 _main_L05ED:
 	lda _health
@@ -2127,13 +2145,14 @@ _main_L05F7:
 	jsr _readInput
 	sta _main_L0522
 ; ctrlKeys = getControlKeys();
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	sta _main_L0523
 ; if (ctrlKeys & KEY_ESC)
 	and #$80
 	beq _main_L0600
 ; pauseMapTimer();
-	jsr _pauseMapTimer
+	lda #0
+	sta mapTimerOn
 ; setUpScreenForMenu();
 	jsr _setUpScreenForMenu
 ; if (runMenu(1) == 1)
@@ -2154,7 +2173,8 @@ _main_L0600:
 	and #$40
 	beq _main_L060D
 ; pauseMapTimer();
-	jsr _pauseMapTimer
+	lda #0
+	sta mapTimerOn
 ; automap();
 	jsr _automap
 ; setUpScreenForGameplay();
@@ -2217,7 +2237,7 @@ _main_L0625:
 ; setCameraAngle(playera);
 	jsr _setCameraAngle
 ; ca = ((int)get_cos()) << 1;
-	jsr _get_cos
+	lda cosa
 	ldx #$00
 	cmp #$80
 	bcc _main_L0631
@@ -2227,7 +2247,7 @@ _main_L0631:
 	sta _main_L0525
 	stx _main_L0525+1
 ; sa = ((int)get_sin()) << 1;
-	jsr _get_sin
+	lda sina
 	ldx #$00
 	cmp #$80
 	bcc _main_L0635
@@ -2379,7 +2399,6 @@ _main_L065D:
 ; --dot;
 	dec _main_L0665
 ; doorOpenTime[i] = dot;
-	ldy _main_L0524
 	lda _main_L0665
 	sta _doorOpenTime,y
 ; if (dot == 0)
@@ -2387,9 +2406,10 @@ _main_L065D:
 	bne _main_L065F
 ;; try to close the door - should just get pushed out, so go ahead
 ; basicCloseDoor(openDoors[i]);
-	ldy _main_L0524
 	lda _openDoors,y
-	jsr _basicCloseDoor
+	tay
+	lda #1
+	sta doorStatus,y
 ; playSound(SOUND_DORCLS);
 	lda #$03
 	jsr _playSound
@@ -2412,8 +2432,8 @@ _main_L065E:
 	cmp #$01
 	jne _main_L067D
 ; char tex = getEdgeTexture(itemAtCenterOfView);
-	lda _itemAtCenterOfView
-	jsr _getEdgeTexture
+	ldy _itemAtCenterOfView
+	lda edgeTex,y
 	sta _main_L067F
 ; char prop = (tex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
 	and #$38
@@ -2425,8 +2445,9 @@ _main_L065E:
 	cmp #$04
 	bcs _main_L0685
 ; if (haveKeyCard(prop))
-	lda _main_L0682
-	jsr _haveKeyCard
+	ldx _main_L0682
+	lda keyCardMasks,x
+	and keyCard
 	tax
 ; else
 	jne _main_L071A
@@ -2460,8 +2481,8 @@ _main_L065E:
 	ldx #>(vicdoom__L0001+454)
 	jsr _cputsxy
 ; textcolor(keyCardColor(prop));
-	lda _main_L0682
-	jsr _keyCardColor
+	ldx _main_L0682
+	lda keyCardColors,x
 	jsr _textcolor
 ; --prop;
 	dec _main_L0682
@@ -2517,37 +2538,41 @@ _main_L067D:
 _main_L06B1:
 	jsr _updateAcid
 ; setTickCount();
-	jsr _setTickCount
+	lda #0
+	sta tickCount
 ; push_out();
 	jsr _push_out
 ; print2DigitNumToScreen(getTickCount(), 0x0424);
-	jsr _getTickCount
+	lda tickCount
 	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$24
 	jsr _print2DigitNumToScreen
 ; setSectorVisited(playerSector);
 	lda _playerSector
-	ldx #$00
-	jsr _setSectorVisited
+	tax
+	lda #1
+	sta visitedSectors,x
 ; p_enemy_startframe();
 	jsr _p_enemy_startframe
 ; setTickCount();
-	jsr _setTickCount
+	lda #0
+	sta tickCount
 ; displayRenderFrame();
 	jsr _displayRenderFrame
 ; print2DigitNumToScreen(getTickCount(), 0x0400 + 40 * 1 + 36);
-	jsr _getTickCount
+	lda tickCount
 	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$4C
 	jsr _print2DigitNumToScreen
 ; setTickCount();
-	jsr _setTickCount
+	lda #0
+	sta tickCount
 ; p_enemy_think();
 	jsr _p_enemy_think
 ; print2DigitNumToScreen(getTickCount(), 0x0400 + 40 * 2 + 36);
-	jsr _getTickCount
+	lda tickCount
 	sta _print2DigitNumToScreen_args
 	ldx #$04
 	lda #$74
@@ -2574,7 +2599,8 @@ _main_L06B1:
 	jmp _main_L05ED
 ; pauseMapTimer();
 _main_L05EE:
-	jsr _pauseMapTimer
+	lda #0
+	sta mapTimerOn
 !ifopt HALFRES=1
 	jsr _cq_leave	; the end of the level loads music from the disk: the raster IRQ chain would write $dd00 over the KERNAL's serial bus bits
 !endif

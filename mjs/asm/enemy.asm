@@ -2,12 +2,6 @@
 ; exports: _P_ApproxDistance _setMobjIndex _mobjAllocated _setMobjAllocated _mobjMovedir _setMobjMovedir _mobjFlags _setMobjFlags _removeMobjFlags _addMobjFlags _testMobjFlags _mobjReactiontime _setMobjReactiontime _decMobjReactiontime _mobjMovecount _setMobjMovecount _decMobjMovecount _incMobjMovecount _mobjHealth _setMobjHealth _mobjInfoType _setMobjInfoType _mobjStateIndex _setMobjStateIndex _mobjTimeout _setMobjTimeout _setMobjCurrentType _getMobjSpeed _getMobjPainChance _getMobjSpawnHealth _getMobjChaseState _getMobjPainState _getMobjMeleeState _getMobjShootState _getMobjDeathState _getMobjDeathSound _isPickup _texFrameTexture _texFrameSolid _texFrameWidthScale _texFrameStartY _texFrameHeight _texFrameStartX _texFrameWidth
 ; imports: sp tmp1 tmp2 tmp3 tmp4
 
-
-
-
-
-
-
 !segment LOWCODE
 
 ;
@@ -51,7 +45,6 @@ enemy_u1:
 enemy_u2:
 	stx tmp4
 
-
 ; dx > dy, dx+dy/2
 ; dx < dy, dx/2+dy
 
@@ -88,9 +81,7 @@ enemy_u4:
 
 	rts
 
-
 !segment CODE
-
 
 ; states are specific to enemy types
 STATE_POSCHASE = 0
@@ -141,65 +132,6 @@ mobjDeathSound:
 mobjType:
 	!byte 0
 
-_setMobjCurrentType:
-	sta mobjType
-	rts
-
-_getMobjSpeed:
-	ldx mobjType
-	lda mobjSpeed,x
-	ldx #0
-	rts
-
-_getMobjPainChance:
-	ldx mobjType
-	lda mobjPainChance,x
-	ldx #0
-	rts
-
-_getMobjSpawnHealth:
-	ldx mobjType
-	lda mobjSpawnHealth,x
-	ldx #0
-	rts
-
-_getMobjChaseState:
-	ldx mobjType
-	lda mobjChaseState,x
-	ldx #0
-	rts
-
-_getMobjPainState:
-	ldx mobjType
-	lda mobjPainState,x
-	ldx #0
-	rts
-
-_getMobjMeleeState:
-	ldx mobjType
-	lda mobjMeleeState,x
-	ldx #0
-	rts
-
-_getMobjShootState:
-	ldx mobjType
-	lda mobjShootState,x
-	ldx #0
-	rts
-
-_getMobjDeathState:
-	ldx mobjType
-	lda mobjDeathState,x
-	ldx #0
-	rts
-
-_getMobjDeathSound:
-	ldx mobjType
-	lda mobjDeathSound,x
-	ldx #0
-	rts
-
-
 mobjAllocated:
 	!fill 21, 0
 mobjMovedir:
@@ -222,30 +154,9 @@ mobjTimeout:
 mobjIndex:
 	!byte 0
 
-_setMobjIndex:
-	sta mobjIndex
-	rts
-
-_mobjAllocated:
-	tax
-	lda mobjAllocated,x
-	ldx #0
-	rts
-
 _setMobjAllocated:
 	ldx mobjIndex
 	sta mobjAllocated,x
-	rts
-
-_mobjMovedir:
-	ldx mobjIndex
-	lda mobjMovedir,x
-	ldx #0
-	rts
-
-_setMobjMovedir:
-	ldx mobjIndex
-	sta mobjMovedir,x
 	rts
 
 _mobjFlags:
@@ -254,49 +165,10 @@ _mobjFlags:
 	ldx #0
 	rts
 
-_setMobjFlags:
-	ldx mobjIndex
-	sta mobjFlags,x
-	rts
-
-_removeMobjFlags:
-	ldx mobjIndex
-	eor #$ff
-	and mobjFlags,x
-	sta mobjFlags,x
-	rts
-
 _addMobjFlags:
 	ldx mobjIndex
 	ora mobjFlags,x
 	sta mobjFlags,x
-	rts
-
-_testMobjFlags:
-	ldx mobjIndex
-	and mobjFlags,x
-	rts
-
-_mobjReactiontime:
-	ldx mobjIndex
-	lda mobjReactiontime,x
-	ldx #0
-	rts
-
-_setMobjReactiontime:
-	ldx mobjIndex
-	sta mobjReactiontime,x
-	rts
-
-_decMobjReactiontime:
-	ldx mobjIndex
-	dec mobjReactiontime,x
-	rts
-
-_mobjMovecount:
-	ldx mobjIndex
-	lda mobjMovecount,x
-	ldx #0
 	rts
 
 _setMobjMovecount:
@@ -304,44 +176,9 @@ _setMobjMovecount:
 	sta mobjMovecount,x
 	rts
 
-_decMobjMovecount:
-	ldx mobjIndex
-	dec mobjMovecount,x
-	lda mobjMovecount,x
-	ldx #0
-	rts
-
 _incMobjMovecount:
 	ldx mobjIndex
 	inc mobjMovecount,x
-	rts
-
-_mobjHealth:
-	ldx mobjIndex
-	lda mobjHealth,x
-	ldx #0
-	rts
-
-_setMobjHealth:
-	ldx mobjIndex
-	sta mobjHealth,x
-	rts
-
-_mobjInfoType:
-	ldx mobjIndex
-	lda mobjInfoType,x
-	ldx #0
-	rts
-
-_setMobjInfoType:
-	ldx mobjIndex
-	sta mobjInfoType,x
-	rts
-
-_mobjStateIndex:
-	ldx mobjIndex
-	lda mobjStateIndex,x
-	ldx #0
 	rts
 
 _setMobjStateIndex:
@@ -349,17 +186,10 @@ _setMobjStateIndex:
 	sta mobjStateIndex,x
 	rts
 
-_mobjTimeout:
-	ldx mobjIndex
-	lda mobjTimeout,x
-	ldx #0
-	rts
-
 _setMobjTimeout:
 	ldx mobjIndex
 	sta mobjTimeout,x
 	rts
-
 
 texFrameTexture:
 !ifopt HALFRES=1
@@ -418,13 +248,11 @@ texFrameWidth:
 	!byte 16, 16, 16, 16, 16, 16, 16, 16
 	!byte 16, 16, 16
 
-
 isPickup:
 	!byte 0, 0, 0, 0, 0, 1, 1, 1
 	!byte 1, 1, 1, 1, 0, 0, 0, 0
 	!byte 1, 1, 1, 0, 1, 0, 0, 0
 	!byte 0, 0, 0
-
 
 !segment BSS
 ; _P_ApproxDistance: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

@@ -576,8 +576,8 @@ automap_drawSector_top_next:
 	rts
 
 drawPlayer:	; .proc drawPlayer
-	lda player_a
-	jsr _getSinOf
+	ldy player_a
+	lda sintab,y
 	ldx #5
 drawLine_u16:
 	cmp #$80
@@ -593,7 +593,11 @@ drawLine_u17:
 	sty drawLine__sina+1
 
 	lda player_a
-	jsr _getCosOf
+	clc
+	adc #16
+	and #63
+	tay
+	lda sintab,y
 	ldx #5
 drawLine_u18:
 	cmp #$80
@@ -775,7 +779,8 @@ drawLine_u23:
 
 	jsr drawPlayer
 
-	jsr _getNumSectors
+	lda mapAsm__numSectors
+	ldx #0
 	sta drawLine__numSectors
 	lda #0
 	sta drawLine__sectorIndex

@@ -2,22 +2,11 @@
 ; exports: _preTransformSectors _transformSectorToScreenSpace _getTransformedX _getTransformedY _getScreenX _getNumVerts _getVertexX _getVertexY _getNumSectors _getVertexIndex _getEdgeIndex _getEdgeLen _getOtherSector getOtherSector _getNextEdge _getEdgeTexture _setEdgeTexture _resetDoorClosedAmounts _isEdgeDoor _isEdgeSwitch _isDoorClosed _basicOpenDoor _basicCloseDoor getEdgeIndex getSectorVertexXY _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType vertX edgeTex secVerts numVerts _setObjectX _setObjectY _setObjectSector _setObjectType _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _addObjectToSector _removeObjectFromSector _getFirstObjectInSector _getNextObjectInSector _getNumEnemies _getNumItems _getNumSecrets _getParTime _resetSectorsVisited _setSectorVisited _getNumVisitedSecrets _playerOverlapsEdge clampIntToChar
 ; imports: sp _getCurSector _getPlayerX _getPlayerY vertexCount vertexCounter vertexCounterPP x_L x_R outsideSector xToTransform yToTransform cosa sina cameraX cameraY PRODUCT edgeIndex sectorIndex numberOfVerts
 
-
 ; sector/vertex functions
 
 ; sector/edge functions
 
-
-
 ; object functions
-
-
-
-
-
-
-
-
 
 ; ---- begin include e1m1.s
 
@@ -185,9 +174,7 @@ edgeLen:
 	!byte 11, 8, 13, 2, 2, 2, 2, 6, 6, 7, 6, 20, 19
 	!fill 75, 0
 
-
 ; ---- end include
-
 
 !segment CODE
 
@@ -219,29 +206,6 @@ xfvertCls:
 
 NUMSEC = 64
 
-_getScreenX:	; .proc _getScreenX
-	tay
-	lda xfvertScreenX,y
-	rts
-			; .endproc
-
-_getTransformedX:	; .proc _getTransformedX
-; A - vertexIndex
-	tay
-	ldx xfvertXhi,y
-	lda xfvertXlo,y
-	rts
-			; .endproc
-
-_getTransformedY:	; .proc _getTransformedY
-; A - vertexIndex
-	tay
-	ldx xfvertYhi,y
-	lda xfvertYlo,y
-	rts
-			; .endproc
-
-
 clampIntToChar:	; .proc clampIntToChar
 ; x high, a low
 	tay
@@ -266,8 +230,6 @@ clampIntToChar_clampPositive:
 clampIntToChar_clipdone:
 	rts
 			; .endproc
-
-
 
 secSlots:
 ; X - sectorIndex
@@ -298,13 +260,6 @@ secSlots:
 
 !ifopt HALFRES=1
 !else
-_getNumVerts:	; .proc _getNumVerts
-; A - sectorIndex
-	tay
-	lda secNumVerts,y
-	rts
-			; .endproc
-
 
 getSectorVertexXY:	; .proc getSectorVertexXY
 ; A - vertexIndex (of the sector)
@@ -406,14 +361,6 @@ _getEdgeIndex:	; .proc _getEdgeIndex
 
 !endif
 
-_getEdgeTexture:	; .proc _getEdgeTexture
-; params:
-; A - global edgeIndex
-	tay
-	lda edgeTex,y
-	rts
-			; .endproc
-
 _setEdgeTexture:	; .proc _setEdgeTexture
 ; params:
 ; TOS - global edgeIndex
@@ -428,13 +375,6 @@ _setEdgeTexture:	; .proc _setEdgeTexture
 
 !ifopt HALFRES=1
 !else
-_getEdgeLen:	; .proc _getEdgeLen
-; params:
-; A - global edgeIndex
-	tay
-	lda edgeLen,y
-	rts
-			; .endproc
 
 _getOtherSector:	; .proc _getOtherSector
 ; params:
@@ -496,7 +436,6 @@ _getNextEdge:	; .proc _getNextEdge
 _getNextEdge_done:
 	rts
 			; .endproc
-
 
 !segment CODE
 ; ---------------------------------------------------------------
@@ -636,20 +575,8 @@ mapK_nc:
 mapK_done:
 	rts
 
-_getNumObjects:	; .proc _getNumObjects
-	lda numObj
-	rts
-			; .endproc
-
 objectIndex:
 	!byte 0
-
-_getObjectSector:	; .proc _getObjectSector
-	tay
-	lda objSec,y
-	ldx #0
-	rts
-			; .endproc
 
 _setObjectX:	; .proc _setObjectX
 ; A,X - ObjectX
@@ -679,38 +606,9 @@ _setObjectType:	; .proc _setObjectType
 ; A - type
 ; TOS - object
 	tay
-	ldx #0
 	lax _setObjectType_args
 	tya
 	sta objType,x
-	rts
-			; .endproc
-
-_getNumSectors:	; .proc _getNumSectors
-	lda mapAsm__numSectors
-	ldx #0
-	rts
-			; .endproc
-
-_getPlayerSpawnX:	; .proc _getPlayerSpawnX
-	ldx playerSpawnX
-	lda #0
-	rts
-			; .endproc
-
-_getPlayerSpawnY:	; .proc _getPlayerSpawnY
-	ldx playerSpawnY
-	lda #0
-	rts
-			; .endproc
-
-_getPlayerSpawnAngle:	; .proc _getPlayerSpawnAngle
-	lda playerSpawnAngle
-	rts
-			; .endproc
-
-_getPlayerSpawnSector:	; .proc _getPlayerSpawnSector
-	lda playerSpawnSector
 	rts
 			; .endproc
 
@@ -773,13 +671,6 @@ _addObjectsToSectors_top_loop:
 	jsr addObjectToSector
 	dex
 	bpl _addObjectsToSectors_top_loop
-	rts
-			; .endproc
-
-_getNextObjectInSector:	; .proc _getNextObjectInSector
-	tay
-	lda sectorNextObj,y
-	ldx #0
 	rts
 			; .endproc
 
@@ -855,24 +746,6 @@ _getNumEnemies:	; .proc _getNumEnemies
 	rts
 			; .endproc
 
-_getNumItems:	; .proc _getNumItems
-	lda numItems
-	ldx #0
-	rts
-			; .endproc
-
-_getNumSecrets:	; .proc _getNumSecrets
-	lda numSecrets
-	ldx #0
-	rts
-			; .endproc
-
-_getParTime:	; .proc _getParTime
-	lda parTime
-	ldx #0
-	rts
-			; .endproc
-
 visitedSectors:
 	!fill 64, 0
 
@@ -883,13 +756,6 @@ mapAsm_u2:
 	sta visitedSectors,x
 	dex
 	bpl mapAsm_u2
-	rts
-			; .endproc
-
-_setSectorVisited:	; .proc _setSectorVisited
-	tax
-	lda #1
-	sta visitedSectors,x
 	rts
 			; .endproc
 
@@ -933,23 +799,9 @@ mapAsm_u4:
 	rts
 			; .endproc
 
-_isDoorClosed:	; .proc _isDoorClosed
-	tay
-	lda doorStatus,y
-	and #$0f
-	rts
-			; .endproc
-
 _basicOpenDoor:	; .proc _basicOpenDoor
 	tay
 	lda #0
-	sta doorStatus,y
-	rts
-			; .endproc
-
-_basicCloseDoor:	; .proc _basicCloseDoor
-	tay
-	lda #1
 	sta doorStatus,y
 	rts
 			; .endproc
@@ -1014,7 +866,6 @@ pysina_minus_pxcosa:
 	!word 0
 pycosa_plus_pxsina:
 	!word 0
-
 
 _preTransformSectors:	; .proc _preTransformSectors
 	lda cosa
@@ -1211,7 +1062,6 @@ _transformSectorToScreenSpace_continue:
 mapAsm_u7:
 	rts
 			; .endproc	;_transformSectorToScreenSpace
-
 
 ; (the player's push-out, asm/hrpush.asm, does not use the old overlap test)
 !segment BSS

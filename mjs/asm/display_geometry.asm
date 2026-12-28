@@ -284,24 +284,31 @@ lwTd:
 	jsr _getEdgeIndex
 	sta _drawWall_L0029
 ; char textureIndex = getEdgeTexture(edgeGlobalIndex);
-	jsr _getEdgeTexture
+	tay
+	lda edgeTex,y
 	sta _drawWall_L002D
 ; char edgeLen = getEdgeLen(edgeGlobalIndex);
-	lda _drawWall_L0029
-	jsr _getEdgeLen
+	ldy _drawWall_L0029
+	lda edgeLen,y
 	sta _drawWall_L0030
 ; int x1 = getTransformedX(curEdgeIndex),       y1 = getTransformedY(curEdgeIndex);
 	lda _drawWall_args+3
-	jsr _getTransformedX
+	tay
+	ldx xfvertXhi,y
+	lda xfvertXlo,y
 	sta _drawWall_L0033
 	stx _drawWall_L0033+1
 	lda _drawWall_args+3
-	jsr _getTransformedY
+	tay
+	ldx xfvertYhi,y
+	lda xfvertYlo,y
 	sta _drawWall_L0036
 	stx _drawWall_L0036+1
 ; int dx = getTransformedX(nextEdgeIndex) - x1, dy = getTransformedY(nextEdgeIndex) - y1;
 	lda _drawWall_args+2
-	jsr _getTransformedX
+	tay
+	ldx xfvertXhi,y
+	lda xfvertXlo,y
 	sec
 	sbc _drawWall_L0033
 	sta _drawWall_L0039
@@ -309,7 +316,9 @@ lwTd:
 	sbc _drawWall_L0033+1
 	sta _drawWall_L0039+1
 	lda _drawWall_args+2
-	jsr _getTransformedY
+	tay
+	ldx xfvertYhi,y
+	lda xfvertYlo,y
 	sec
 	sbc _drawWall_L0036
 	sta _drawWall_L003C
@@ -1634,7 +1643,9 @@ _drawDoor_L01A3:
 	jsr _getEdgeIndex
 	sta _drawDoor_L01A3
 ; if (isDoorClosed(edgeGlobalIndex)) {
-	jsr _isDoorClosed
+	tay
+	lda doorStatus,y
+	and #$0f
 	tax
 	beq _drawDoor_L01A7
 ; if ((x_L <= 0) && (x_R > 0) && testFilled(0) == 0) {
@@ -1771,8 +1782,9 @@ dos_keep:
 	sta _objO,y
 	inc _numSorted
 dos_next:
-	lda dosO
-	jsr _getNextObjectInSector
+	ldy dosO
+	lda sectorNextObj,y
+	ldx #0
 	jmp dos_collect
 
 dos_sort:
@@ -1928,8 +1940,8 @@ _ffeis_L026B:
 ; {
 	sta _ffeis_args
 ; char numVerts = getNumVerts(curSec);
-	lda _ffeis_args+1
-	jsr _getNumVerts
+	ldy _ffeis_args+1
+	lda secNumVerts,y
 	sta _ffeis_L025C
 ; for (i = 0; i != numVerts; ++i)
 	lda #$00
@@ -1951,21 +1963,25 @@ _ffeis_L025F:
 	sta _ffeis_L026B
 ; sx1 = getScreenX(i);
 _ffeis_L026E:
-	lda _ffeis_L025B
-	jsr _getScreenX
+	ldy _ffeis_L025B
+	lda xfvertScreenX,y
 	sta _ffeis_L0267
 ; sx2 = getScreenX(ni);
-	lda _ffeis_L026B
-	jsr _getScreenX
+	ldy _ffeis_L026B
+	lda xfvertScreenX,y
 	sta _ffeis_L0268
 ; ty1 = getTransformedY(i);
 	lda _ffeis_L025B
-	jsr _getTransformedY
+	tay
+	ldx xfvertYhi,y
+	lda xfvertYlo,y
 	sta _ffeis_L0269
 	stx _ffeis_L0269+1
 ; ty2 = getTransformedY(ni);
 	lda _ffeis_L026B
-	jsr _getTransformedY
+	tay
+	ldx xfvertYhi,y
+	lda xfvertYlo,y
 	sta _ffeis_L026A
 	stx _ffeis_L026A+1
 ; if (curSec == playerSector)
@@ -2227,7 +2243,8 @@ _drawSpans_L03B6:
 	jsr _getNextEdge
 	sta _drawSpans_L02B2
 ; nextX = getScreenX(nextEdge);
-	jsr _getScreenX
+	tay
+	lda xfvertScreenX,y
 	sta _drawSpans_L02B3
 ; if (nextX < curX || nextX > x_R) nextX = x_R;
 	lda _drawSpans_L02B3	; (signed bytes)

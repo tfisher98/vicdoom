@@ -4,11 +4,6 @@
 
 !segment CODE
 
-
-
-
-
-
 !segment CODE
 
 intToAsc:
@@ -35,26 +30,10 @@ keyCardColors:
 keyCardMasks:
 	!byte 1, 2, 4, 8
 
-_resetKeyCard:
-	lda #0
-	sta keyCard
-	rts
-
 _addKeyCard:
 	ora keyCard
 	sta keyCard
 	jmp _drawHudKeys	; the cards in the HUD (right of the armor)
-
-_keyCardColor:
-	tax
-	lda keyCardColors,x
-	rts
-
-_haveKeyCard:
-	tax
-	lda keyCardMasks,x
-	and keyCard
-	rts
 
 !segment CODE
 
@@ -77,19 +56,6 @@ _setObjForMobj:
 	sta mobjForObj,y
 	ldy #1
 	rts
-
-_objForMobj:
-	tax
-	lda objForMobj,x
-	rts
-
-_mobjForObj:
-	tax
-	lda mobjForObj,x
-	rts
-
-
-
 
 !segment BSS
 ; _setObjForMobj: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.

@@ -94,7 +94,7 @@ _wait_for_ctrl_release_L000C:
 _wait_for_ctrl_release_L000D:
 	jsr _readInput
 ; ctrlKeys = getControlKeys();
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	sta _wait_for_ctrl_release_L000C
 ; while (ctrlKeys & KEY_CTRL);
 	and #$40
@@ -130,7 +130,7 @@ _automap_update_L001A:
 	jsr _readInput
 	sta _automap_update_L0015
 ; char ctrlKeys = getControlKeys();
-	jsr _getControlKeys
+	lda storedCtrlKeys
 	sta _automap_update_L0017
 ; if (ctrlKeys & KEY_CTRL)
 	and #$40

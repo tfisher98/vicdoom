@@ -22,7 +22,6 @@ _load_data_file:	; .proc _load_data_file
 	lda _load_data_file_args
 	sta _load_file_args
 	stx _load_file_args+1
-	ldx _load_data_file_args+1
 	lda _load_data_file_args
 	jsr _strlen
 	jmp _load_file
