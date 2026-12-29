@@ -19,6 +19,7 @@ export class Machine {
     this.m0 = new Uint8Array(65536); this.m1 = new Uint8Array(65536);
     this.cr = 0; this.rcr = 0; this.vic = new Uint8Array(64); this.sid = new Uint8Array(32); this.col = new Uint8Array(1024); this.cia1 = new Uint8Array(16); this.cia2 = new Uint8Array(16);
     this.cia1[0] = this.cia1[1] = 0xff; this.cia2[0] = 0x03;
+    this.t2latch = 0xffff; this.t2 = 0xffff; this.t2on = false; this.t2mask = 0; this.t2flags = 0; this.t2last = 0; this.nmiLine = false; this.nmis = 0;      // CIA 2 timer A (continuous): its underflow is an NMI when the mask has it
     this.taLatch = 0x4025; this.ta = this.taLatch; this.taOn = false; this.ciaMask = 0; this.ciaFlags = 0; this.lastC = 0;      // CIA 1 timer A: stopped (the C128's KERNAL takes its 60 Hz IRQ from the VIC's raster, below)
     this.vic[0x1a] = 1; this.vic[0x12] = 255;      // the KERNAL's raster IRQ, once a frame at line 255
     this.irqFlags = 0; this.line = 0; this.frames = 0; this.log = log; this.hooks = []; this.out = [];
@@ -46,13 +47,16 @@ export class Machine {
   }
   // the memory the CPU sees: bank = the RAM bank of the address under the current CR / RCR
   common(a) { const n = [1024, 4096, 8192, 16384][this.rcr & 3]; return ((this.rcr & 4) && a < n) || ((this.rcr & 8) && a >= 0x10000 - n); }
-  bankOf(a) { return (this.cr & 0x40) && !this.common(a) ? this.m1 : this.m0; }
+  // bank 1 is what the CPU sees at a when CR selects it and the address is not in the common RAM. Until a program sets RCR's common bit (bit 2) the original builds get the old approximation: everything
+  // below $4000 is bank 0's (they never ran with a small common area); the HALFRES build sets RCR itself (1K common) and gets the real thing
+  b1(a) { return (this.cr & 0x40) && (this.rcr & 4 ? !this.common(a) : a >= 0x4000); }
+  bankOf(a) { return this.b1(a) ? this.m1 : this.m0; }
   ram(bank, a) { return (bank & 1 ? this.m1 : this.m0)[a & 0xffff]; }
   io() { return !(this.cr & 1); }
   rd(a) {
     if (a < 0xd000 || a >= 0xe000) {
       if (a >= 0xff00 && a <= 0xff04) return a === 0xff00 ? this.cr : 0;
-      return (this.cr & 0x40) && a >= 0x4000 && !this.common(a) ? this.m1[a] : this.m0[a];
+      return this.b1(a) ? this.m1[a] : this.m0[a];
     }
     if (!this.io()) return this.bankOf(a)[a];
     if (a < 0xd400) {
@@ -67,13 +71,13 @@ export class Machine {
     if (a < 0xd600) { if ((a & 15) === 0) return this.cr; if ((a & 15) === 6) return this.rcr | 0xf0; return 0; }
     if (a < 0xdc00) return this.col[a & 1023] | 0xf0;
     if (a < 0xdd00) { const r = a & 15; if (r === 4) return this.ta & 255; if (r === 5) return this.ta >> 8 & 255; if (r === 13) { const v = this.ciaFlags | (this.ciaFlags & this.ciaMask ? 0x80 : 0); this.ciaFlags = 0; return v; } return this.cia1[r]; }
-    if (a < 0xde00) return this.cia2[a & 15];
+    if (a < 0xde00) { const r = a & 15; if (r === 4) return this.t2 & 255; if (r === 5) return this.t2 >> 8 & 255; if (r === 13) { const v = this.t2flags | (this.t2flags & this.t2mask ? 0x80 : 0); this.t2flags = 0; return v; } return this.cia2[r]; }
     return 0xff;
   }
   wr(a, v) {
     if (a < 0xd000 || a >= 0xe000) {
       if (a >= 0xff00 && a <= 0xff04) { if (a === 0xff00) this.cr = v; return; }
-      if ((this.cr & 0x40) && a >= 0x4000 && !this.common(a)) this.m1[a] = v; else this.m0[a] = v;
+      if (this.b1(a)) this.m1[a] = v; else this.m0[a] = v;
       return;
     }
     if (!this.io()) { this.bankOf(a)[a] = v; return; }
@@ -93,7 +97,13 @@ export class Machine {
       else if (r === 14) { this.taOn = !!(v & 1); if (v & 16) this.ta = this.taLatch; }
       this.cia1[r] = v; return;
     }
-    if (a < 0xde00) { this.cia2[a & 15] = v; return; }
+    if (a < 0xde00) {
+      const r = a & 15;
+      if (r === 4) this.t2latch = this.t2latch & 0xff00 | v; else if (r === 5) { this.t2latch = this.t2latch & 255 | v << 8; if (!this.t2on) this.t2 = this.t2latch; }
+      else if (r === 13) { if (v & 0x80) this.t2mask |= v & 31; else this.t2mask &= ~v; }
+      else if (r === 14) { this.t2on = !!(v & 1); if (v & 16) this.t2 = this.t2latch; this.t2last = this.cpu.cycles; }
+      this.cia2[r] = v; return;
+    }
   }
   rasterLine() { return Math.floor(this.cpu.cycles / CYC_LINE) % LINES; }
   rts() { const c = this.cpu, l = c.pull(), h = c.pull(); c.pc = ((h << 8 | l) + 1) & 0xffff; }
@@ -102,7 +112,7 @@ export class Machine {
     const c = this.cpu, name = this.kb.name, d = this.disk.readFile(name) ?? this.disk.readFile(name.toLowerCase());
     if (!d) { this.log(`LOAD: no file "${name}"`); c.c = 1; c.a = 4; this.rts(); return; }
     const addr = this.kb.sa === 0 ? c.x | c.y << 8 : d[0] | d[1] << 8, n = d.length - 2, bank = this.kb.dataBank & 1;
-    for (let i = 0; i < n; i++) { const t = (addr + i) & 0xffff; (bank && t >= 0x4000 ? this.m1 : this.m0)[t] = d[2 + i]; }
+    for (let i = 0; i < n; i++) { const t = (addr + i) & 0xffff; (bank && (this.rcr & 4 ? !this.common(t) : t >= 0x4000) ? this.m1 : this.m0)[t] = d[2 + i]; }      // (the KERNAL's STASH names the bank itself: only the common RAM is bank 0's)
     const end = (addr + n) & 0xffff; c.x = end & 255; c.y = end >> 8; c.c = 0; this.loaded = (this.loaded ?? []).concat([[name, addr, n, bank]]);
     this.rts();
   }
@@ -114,6 +124,7 @@ export class Machine {
     let p = a + 4; while (this.m0[p] !== 0x9e && p < a + 24) p++;       // the SYS token, then the address in digits
     if (this.m0[p] !== 0x9e) throw new Error('no SYS in the first BASIC line');
     let sys = 0; for (p++; this.m0[p] === 0x20; p++); for (; this.m0[p] >= 0x30 && this.m0[p] <= 0x39; p++) sys = sys * 10 + this.m0[p] - 0x30;
+    this.m0[0xa03] = 0xff;      // the KERNAL's PAL flag (the machine is PAL: 63 cycles a line, 312 lines)
     this.cr = 0; this.rcr = 0; const c = this.cpu; c.pc = sys; c.sp = 0xf8; c.i = 0;
   }
   // the raster interrupt: the compare line is reached with the interrupt enabled: the CPU takes it when I is clear (the KERNAL's entry, when its ROM is in: the hardware pushes, the ROM pushes A X Y and CR, sets CR = 0 and jumps by $0314; its exit $ff33 pops them)
@@ -128,6 +139,14 @@ export class Machine {
       while (this.ta < 0) { this.ciaFlags |= 1; this.ta += this.taLatch + 1; }
     }
     this.lastC = c.cycles;
+    if (this.t2on) {
+      this.t2 -= c.cycles - this.t2last;
+      while (this.t2 < 0) { this.t2flags |= 1; this.t2 += this.t2latch + 1; }
+    }
+    this.t2last = c.cycles;
+    const nl = !!(this.t2flags & this.t2mask);
+    if (nl && !this.nmiLine) { this.nmis++; c.push(c.pc >> 8); c.push(c.pc & 255); c.push(c.p & ~0x10); c.i = 1; c.cycles += 7; c.pc = this.rd(0xfffa) | this.rd(0xfffb) << 8; }
+    this.nmiLine = nl;
     if (!c.i && ((this.irqFlags & this.vic[0x1a] & 0x0f) || (this.ciaFlags & this.ciaMask))) {
       c.push(c.pc >> 8); c.push(c.pc & 255); c.push(c.p & ~0x10); c.i = 1; c.cycles += 7;
       if (((this.cr >> 4) & 3) === 0) { this.ciaFlags = 0; c.push(c.a); c.push(c.x); c.push(c.y); c.push(this.cr); this.cr = 0; c.pc = this.m0[0x314] | this.m0[0x315] << 8; }

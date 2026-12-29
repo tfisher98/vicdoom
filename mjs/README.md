@@ -200,10 +200,19 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
   band reads the first 40 bytes of its own 1K page**: the page and VIC block come from `$d018` / `$dd00` per band (`$d506` bit 6: the VIC reads RAM bank 1). The second buffer is bytes 40-79 of the same
   pages: the first row (raster 48) runs its 8 lines (hidden by the illegal mode), RC reaches 7, VCBASE = 40. So the plot code is the same for both: `Y` = column + 0 or 40, no flip, no patching.
   Spikes that proved each step: `tools/vicspike2.mjs` (43 pages via `$d018`+`$dd00`), `vicspike4.mjs` (both buffers, the whole frame).
-- **Interrupts.** One raster IRQ before every badline (43 a frame: line 40 = the frame, 49, 53+4j, 213), the handler (`cqIrq`, ~45 cycles + the ROM's entry/exit) reads `$d012` and takes `$d018`, `$dd00`,
-  `$d011` and the next compare line from tables indexed by it, each entry repeated for the 4 lines it can run in (`cqT18` ... at `$2400`, area HRTAB). The frame IRQ latches the buffer to show and calls
-  the game's tick (`playSoundIrq` is now a subroutine; `playSoundIrqV` is the handler for the text screens). **In an IRQ CR = 0: BASIC's ROM is over `$4000-$bfff`, so the handler and what it calls
-  are in the shared low RAM** (LOWCODE2); a handler in main RAM hangs the machine in a way that looks like a random crash.
+- **Interrupts.** One NMI for two bands, from a CIA 2 timer; raster IRQs only for the frame (47, 51, 210, 215, 219, 223, 251). The timer (A, continuous, 8 lines = 504 cycles PAL, 520 NTSC) is
+  started once, at `_cq_enter` (`cqSync`), at a cycle of a raster line known to a cycle: a double raster IRQ (the second in a line of nops) and a burn of a counted number of cycles, so the first
+  instruction of its NMI is at cycle 32-38 of the line 55 + 8k (the 7 cycles of jitter are the instruction the NMI interrupts). The NMI (`cqNmi`, 66 cycles + the 7 of the entry; `$fffa` in both banks)
+  reads `$d012` (X = 55 + 8k) and takes five bytes of `cqTab[X..X+4]`: `$d018` (page of band 2k), `$dd00` (the VIC block: a pair does not cross a block), `$d011` (YSCROLL 0: the badline of line 56 + 8k, the
+  last store before it, so the mode of the hidden rows ends between two lines), the ack of the timer and the next `$d011` (YSCROLL 4: the badline 4 lines on), `$d018` (page of band 2k + 1). **The two reads
+  after the third store are where the CPU waits through the badline** (its DMA starts at cycle 12, the CPU is held to cycle 55), so the stores after them are after the badline of band 2k: the test of
+  the window is a picture: the pixels are the old ones for a first instruction at cycles 30-41 (28 and below: a broken picture, 43: a few rows glitch). The IRQ 51 turns the timer's NMI on (the timer runs
+  all the time, so its phase is the raster's; the flags are cleared first), the IRQ 210 turns it off and writes the short latch. **NTSC** (65 cycles a line, 263 lines: the frame is 32 periods and 455
+  cycles): the period that starts at the underflow after line 210 is the short one (455: 7 lines), the IRQ 215 writes the long latch back; in PAL (312 lines = 39 periods) the two latches are the same. The
+  delay of the start is measured, not computed: a badline in the burn loop takes 43 cycles (`CQ_SYT`, `CQ_SYTN`, `CQ_SYDP/N`; `tools/nmitrace`-like: break at `cqNmi` and read LIN/CYC of the monitor).
+  The frame IRQ latches the buffer to show and calls the game's tick (`playSoundIrq` is now a subroutine; `playSoundIrqV` is the handler for the text screens). **In an IRQ CR = 0 (the KERNAL mode): BASIC's
+  ROM is over `$4000-$bfff`; in the game mode (CR `$3e`, `$7e`) there is no ROM, and the handlers are in the shared low RAM** (LOWCODE2, CQCODE); a handler in main RAM hangs the machine in a way that
+  looks like a random crash. Per game frame this is 10,000 cycles less than the one IRQ a band (143,303 -> 133,641 in the headless machine, which models the timer and its NMI).
 - **Memory (bank 1).** 40 band pages: `$4800-$7fff`, `$8800-$bfff`, `$c000-$cfff`, `$e000-$ffff` (the character sets are at `$4000`, `$8000`, `$d000`, made at boot). A page's first 80 bytes are the two
   buffers' rows; the rest holds the data: texture t's 16 columns (51 bytes, none crossing a 256 boundary), the stride rows (20 x 256, page aligned, `$b000-$cfff`, one disk file `PCQDATA`), xlate, the
   raw textures for the overlay (`$e800-$f7ff`). The pass runs with CR = `$7e` (bank 1, no ROM, I/O on); an IRQ there goes through `cqIrqStub`, the vector in bank 1's RAM, which does what the ROM

@@ -219,7 +219,7 @@ textcolor:
 !segment LOWCODE2	; (HICODE has no room left for the larger melt)
 !else
 !ifopt HALFRES=1
-!segment LOWCODE	; the common RAM: the melt switches to bank 1 (the code of bank 0 above $4000 is not there then)
+!segment LOWCODE	; (the band loop that runs in bank 1 is cqMeltCol, in the mirrored RAM)
 !else
 !segment HICODE
 !endif
@@ -270,29 +270,7 @@ mlCol_ok:
 	clc
 	adc cqShow
 	tay
-	lda #$00
-	sta ptr1
-	sta ptr2
-	lda $ff00
-	pha
-	lda #CQ_CFG_B1
-	sta $ff00
-	lda cqPageHi+39
-	sta ptr2+1
-	ldx #38
-mlBand:
-	lda cqPageHi,x
-	sta ptr1+1
-	lda (ptr1),y
-	sta (ptr2),y
-	lda ptr1+1
-	sta ptr2+1
-	dex
-	bpl mlBand
-	lda #$00
-	sta (ptr2),y
-	pla
-	sta $ff00
+	jsr cqMeltCol	; the band loop is in bank 1
 	dec mlN
 	bne mlShift
 	lda mlHealth

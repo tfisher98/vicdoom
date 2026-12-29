@@ -89,7 +89,19 @@ export const hrIrqTables = () => {
 };
 // the three tables interleaved in one page (the handler's X = S + 4, S = 47, 51, ...: stride 4): the entry of IRQ S at S + 4 is , +1 , +2 ; the array starts at a page, so
 // 'lda tab,x' / 'lda tab+1,x' / 'lda tab+2,x' never cross a page. The last IRQ (215) is read with X = S: tab+4, tab+5, tab+6
-export const hrtab = () => { const t = hrIrqTables(), a = new Array(256).fill(0); IRQS.forEach(S => { const p = S + 4; a[p] = t.t18[S - T0]; a[p + 1] = t.tdd[S - T0]; a[p + 2] = t.t11[S - T0]; }); return a.slice(0, 224); };
+// The raster IRQs 47 and 215 read their entry at S + 4 (d018, dd00, d011). The NMIs (a CIA 2 timer of 8 lines, asm/charhalf.asm cqNmi) are one for two bands, 2k and 2k + 1, in the line before the badline
+// of band 2k (X = $d012 = 55 + 8k): the entry at X has d018 (page of band 2k), dd00 (the block of both pages: a pair does not cross a block), d011 (YSCROLL 0, the badline of 56 + 8k), d011 (YSCROLL 4, the
+// badline 4 lines on), d018 (the page of band 2k + 1); the handler waits through the badline of band 2k between the third store and the fourth.
+export const hrtab = () => {
+  const t = hrIrqTables(), a = new Array(256).fill(0);
+  for (const S of [47, 215]) { const p = S + 4; a[p] = t.t18[S - T0]; a[p + 1] = t.tdd[S - T0]; a[p + 2] = t.t11[S - T0]; }
+  for (let k = 0; k < NB / 2; k++) {
+    const X = 55 + 8 * k, p0 = pages[2 * k], p1 = pages[2 * k + 1];
+    if (ddOf(p0) !== ddOf(p1)) throw new Error(`bands ${2 * k} and ${2 * k + 1} are in different VIC blocks`);
+    a[X] = d018Of(p0); a[X + 1] = ddOf(p0); a[X + 2] = 0x18 | ((56 + 8 * k) & 7); a[X + 3] = 0x18 | ((60 + 8 * k) & 7); a[X + 4] = d018Of(p1);
+  }
+  return a.slice(0, 224);
+};
 
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
 export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });

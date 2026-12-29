@@ -12,6 +12,7 @@
 !segment CQCODE
 
 !ifopt HALFRES=1
+!segment CODE
 ; HALFRES: the walls' textures (all but the sheets that are not walls: hrskip), then the transparent objects' sets (texture numbers 26..): the pieces of the sheets, re-anchored (generators/charhalf.mjs),
 ; packed in the same way. A column's 32 pixels are made in cqPIX (top row first), cqx_tail packs and stores them.
 _cq_expand:
@@ -194,6 +195,11 @@ cqx_d:
 	clc
 	adc cqColHi,y
 	sta cqDST+1
+	jmp cqx_put
+
+; the 51 bytes of cqOUT (the common RAM) into bank 1 at (cqDST): the mirrored RAM, because the instructions after the write to $ff00 are fetched from bank 1
+!segment CQCODE2
+cqx_put:
 	lda $ff00
 	pha
 	lda #CQ_CFG_B1
@@ -207,6 +213,7 @@ cqx_cp:
 	pla
 	sta $ff00
 	rts
+!segment CODE
 
 cqSkip:
 !gen hrskip

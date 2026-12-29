@@ -26,7 +26,8 @@ export const freePort = () => new Promise((res, rej) => {
 
 // The drive flags: the game loads its files with the KERNAL (LOAD, device 8), which VICE's virtual device 8 serves, and
 // -warp makes a boot test take seconds. NTSC/PAL: -ntsc by default (the C128's machine type); PAL=1 for -pal.
-export const LAUNCH_FLAGS = [process.env.PAL === '1' ? '-pal' : '-ntsc', '+drive8truedrive', '-virtualdev8', '-autostart-warp', '-jamaction', '2'];     // a JAM (a crashed game) enters the monitor, not a dialog that nobody answers
+// VICE_EXTRA="-cia2model 0": more flags, space separated (the CIA models: 0 = the old 6526, 1 = the 6526A, which differ by a cycle in when a timer's interrupt is raised)
+export const LAUNCH_FLAGS = [process.env.PAL === '1' ? '-pal' : '-ntsc', '+drive8truedrive', '-virtualdev8', '-autostart-warp', '-jamaction', '2', ...(process.env.VICE_EXTRA ? process.env.VICE_EXTRA.split(' ') : [])];     // a JAM (a crashed game) enters the monitor, not a dialog that nobody answers
 
 // ---- slots ----
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
