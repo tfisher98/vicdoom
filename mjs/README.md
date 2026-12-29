@@ -202,21 +202,43 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
   Spikes that proved each step: `tools/vicspike2.mjs` (43 pages via `$d018`+`$dd00`), `vicspike4.mjs` (both buffers, the whole frame).
 - **Interrupts.** One NMI for two bands, from a CIA 2 timer; raster IRQs only for the frame (47, 51, 210, 215, 219, 223, 251). The timer (A, continuous, 8 lines = 504 cycles PAL, 520 NTSC) is
   started once, at `_cq_enter` (`cqSync`), at a cycle of a raster line known to a cycle: a double raster IRQ (the second in a line of nops) and a burn of a counted number of cycles, so the first
-  instruction of its NMI is at cycle 32-38 of the line 55 + 8k (the 7 cycles of jitter are the instruction the NMI interrupts). The NMI (`cqNmi`, 66 cycles + the 7 of the entry; `$fffa` in both banks)
-  reads `$d012` (X = 55 + 8k) and takes five bytes of `cqTab[X..X+4]`: `$d018` (page of band 2k), `$dd00` (the VIC block: a pair does not cross a block), `$d011` (YSCROLL 0: the badline of line 56 + 8k, the
-  last store before it, so the mode of the hidden rows ends between two lines), the ack of the timer and the next `$d011` (YSCROLL 4: the badline 4 lines on), `$d018` (page of band 2k + 1). **The two reads
-  after the third store are where the CPU waits through the badline** (its DMA starts at cycle 12, the CPU is held to cycle 55), so the stores after them are after the badline of band 2k: the test of
-  the window is a picture: the pixels are the old ones for a first instruction at cycles 30-41 (28 and below: a broken picture, 43: a few rows glitch). The IRQ 51 turns the timer's NMI on (the timer runs
+  instruction of its NMI is at cycle 32-38 of the line 55 + 8k (the 7 cycles of jitter are the instruction the NMI interrupts). The NMI (`cqNmi`, 62 cycles + the 7 of the entry; `$fffa` in both banks)
+  reads `$d012` (X = 55 + 8k) and takes three bytes of `cqTab[X..X+4]`: `$d018` (page of band 2k), `$dd00` (the VIC block: a pair does not cross a block), and the last, `$d018` (page of band 2k + 1);
+  the two `$d011` are constants (`$18`: YSCROLL 0, the badline of line 56 + 8k, the last store before it, so the mode of the hidden rows ends between two lines; `$1c`: YSCROLL 4, the badline 4 lines on),
+  with the ack of the timer (`cmp $dd0d`, which keeps A, the page of band 2k + 1) between them. **The reads between the two `$d011` stores (the `cmp`, the `ldx #`, the `stx`'s own fetches) are where the CPU
+  waits through the badline** (its DMA starts at cycle 12, the CPU is held to cycle 55), so the second store is after the badline of band 2k. The window is measured by a picture, a frame per setting
+  (`build/nmisweep2.mjs`; the first period of the timer `CQ_SYD*` -3 .. +3): it is right for three settings (-2, -1, 0) on both CIA 2 models and both standards, and breaks at -3 (PAL, the old chip) and +1
+  (NTSC, the 6526A). **The two CIA variants differ by a cycle: the old 6526 raises the timer's NMI one cycle later than the 6526A** (VICE: `-cia2model 0` / `1`, via `VICE_EXTRA`; its window is the same one
+  setting on), so the tuning is the middle one, `CQ_SYD* = -1`: a cycle either way is still right. Fewer reads in the stall make a narrower window: the first version (`lda $dd0d` / `lda cqTab+3,x`, 66 cycles) passed two settings further at the early end. The IRQ 51 turns the timer's NMI on (the timer runs
   all the time, so its phase is the raster's; the flags are cleared first), the IRQ 210 turns it off and writes the short latch. **NTSC** (65 cycles a line, 263 lines: the frame is 32 periods and 455
   cycles): the period that starts at the underflow after line 210 is the short one (455: 7 lines), the IRQ 215 writes the long latch back; in PAL (312 lines = 39 periods) the two latches are the same. The
   delay of the start is measured, not computed: a badline in the burn loop takes 43 cycles (`CQ_SYT`, `CQ_SYTN`, `CQ_SYDP/N`; `tools/nmitrace`-like: break at `cqNmi` and read LIN/CYC of the monitor).
   The frame IRQ latches the buffer to show and calls the game's tick (`playSoundIrq` is now a subroutine; `playSoundIrqV` is the handler for the text screens). **In an IRQ CR = 0 (the KERNAL mode): BASIC's
-  ROM is over `$4000-$bfff`; in the game mode (CR `$3e`, `$7e`) there is no ROM, and the handlers are in the shared low RAM** (LOWCODE2, CQCODE); a handler in main RAM hangs the machine in a way that
-  looks like a random crash. Per game frame this is 10,000 cycles less than the one IRQ a band (143,303 -> 133,641 in the headless machine, which models the timer and its NMI).
+  ROM is over `$4000-$bfff`; in the game mode (CR `$3e`, `$7e`) there is no ROM, and the handlers run with the CR they interrupted: their copy in that bank's RAM** (the mirrored block, below); a handler
+  in main RAM hangs the machine in a way that looks like a random crash. Per game frame this is 10,000 cycles less than the one IRQ a band (143,303 -> 133,641 in the headless machine, which models the timer and its NMI).
 - **Memory (bank 1).** 40 band pages: `$4800-$7fff`, `$8800-$bfff`, `$c000-$cfff`, `$e000-$ffff` (the character sets are at `$4000`, `$8000`, `$d000`, made at boot). A page's first 80 bytes are the two
   buffers' rows; the rest holds the data: texture t's 16 columns (51 bytes, none crossing a 256 boundary), the stride rows (20 x 256, page aligned, `$b000-$cfff`, one disk file `PCQDATA`), xlate, the
   raw textures for the overlay (`$e800-$f7ff`). The pass runs with CR = `$7e` (bank 1, no ROM, I/O on); an IRQ there goes through `cqIrqStub`, the vector in bank 1's RAM, which does what the ROM
-  entry does and continues at `($0314)`. The pair loop (20 rows, `cqDrawPair`) and the overlay (`cqOvl`) are in CQCODE2 (shared RAM at `$2800`).
+  entry does and continues at `($0314)`. The pair loop (20 rows, `cqDrawPair`) is in CQCODE2 (the mirrored block at `$2800`).
+- **2 MHz.** The IRQ 251 (the bottom border) writes `$d030` = 1 and the IRQ 47 writes 0 (so do `_cq_enter` and `_cq_leave`): the C128's fast mode, in which the VIC shows nothing, only in the lines where there is
+  nothing to show. `tools/fpstest.mjs <d64> <img> [seconds]` counts the game's frames in 30 s of emulated time (the monitor's stopwatch counts machine cycles): level 1, god mode, walking a loop, PAL / NTSC:
+  6.73 / 6.69 fps at 1 MHz, 9.36 / 8.61 with the 2 MHz border, 9.38 / 8.63 now (the 62-cycle NMI).
+- **The common RAM is 1K** (`$d506` = `$04`: zero page, the stack and `$0200-$03ff`; the C128's own setting). What the display shares between the banks is therefore *mirrored*, not common: the block
+  **`$2400-$2fff`** (segments CQMIR in HRTAB: `cqTab`, the handlers, `cqIrqStub`, `cqFrame`, `cqTabBoth`; CQCODE2 and CQCODE3 in CQCHAR: the pair loop, `_cq_present`, `cqClearPages`, `cqMeltCol`,
+  `cqInit`, `cqoGo`, `cqx_put`; the page-aligned object tables `cqSwap` / `cqMasks` at `$2e00` / `$2f00`) is copied into bank 1 at the same addresses at boot (`cqMirror`, in the common RAM at `$0377`,
+  segment CQCOMMON), so the instruction after a write to `$ff00` is the same byte whichever bank it selects, and **an IRQ or NMI runs the copy of its handler in the bank it interrupted** (each bank has its own
+  `$fffa` / `$fffe`; `tools/vecspike.mjs` proves it, with a table read from each bank's own RAM and 20,000 CR flips under interrupts, both CIA 2 models). The rules this makes:
+  - what both banks *mutate* lives in the bytes of `$0200-$03ff` the KERNAL never touches (`mjs/lowprobe.mjs` traces it over the 'rom' scenario: it uses `$02a2-$02bd`, the vectors `$0314-$0335` and `$0362`
+    `$036c` `$0376`; 463 of the 512 bytes are free): the pass's cells `cqH` `cqPLO` `cqPHI` (`$0200`, `$0250`, `$02be`), the buffer variables, `cqSave`, the latches, `cqFaceCol`, `cqOUT`, from `$03b3`
+    (the equates at the top of `asm/charhalf.asm`). A byte in the mirrored block is two bytes, one a bank;
+  - **self-modifying code that runs in bank 1 is patched after the switch** (`cqoGo`: the entry and the rts patch of the object routine go in through the common bytes `cqoEnt` / `cqoEnd`), and a patch of the
+    tables both copies read is made in each (`cqTabBoth`: the `$dd00` bits of `cqTab`);
+  - bank 0's code and data are not there when CR selects bank 1: the tick (`cqFrame`) goes to bank 0 and back for `playSoundIrq` (the music), the melt's band loop is the mirrored `cqMeltCol`, the expander
+    stores its column through the mirrored `cqx_put`;
+  - the machine model (`tools/machine.mjs`) takes RCR's common bit: once a program sets it, bank 1 is what the CPU sees outside the common RAM (the older builds keep the old `$4000` rule).
+  Bank 1 is **free at `$0400-$23ff` and `$3000-$3fff`** (12K; the object routines fill the last three band pages, `$f400-$feff`).
+- **Tools for the questions this raised**: `tools/stallmeas.mjs` (what a badline and a line of sprite DMA take from the CPU: 42.7 and 4.6 + 2.0 per sprite cycles), `tools/texsheet.mjs` (a page of all the
+  textures and the mirror images the game draws), and a spike of a sprite-multiplexed display (`tools/sprspike.mjs`, `sprdraw.mjs`, `sprmodel.mjs`): it works in VICE but plots at 9.1 cycles a pixel against 7.7.
 - **Not yet**: the HUD rows (the lines below the view are black: three normal rows at raster 216-239 are planned), 42 bands (the pages run out: 40 + two HUD pages need the common RAM's pages),
   PAL (the tables are for NTSC line numbers; they are the same, the timing is per line), the ROM-off game (the ROM entry costs ~100 cycles an IRQ).
 - **Numbers** (profile.mjs): 187,564 cycles per iteration (the 12-row CHARQUAD with objects: 162k): the pair loop is 47k (20 rows x 59 cycles x 40 pairs), the overlay 18k; plus ~45 IRQs a frame.
