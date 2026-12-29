@@ -1063,6 +1063,15 @@ hwTexNext:
 	lda dwDen+1
 	sbc dwTd+1
 	sta dwTd+1
+	sec
+	lda dwTn
+	sbc dwTd
+	lda dwTn+1
+	sbc dwTd+1
+	bvc hwTn_c
+	eor #$80
+hwTn_c:
+	bpl hwTn_bad	; numer >= denom: the anchor is past the wall's far end (t >= 1). Not a clamped U (255: a line too flat, so the columns of the end came out a texture column short, and the columns beyond held that): exact U in every column
 	jsr hwTexU
 	bcs hwTn_bad
 	sta dwUb

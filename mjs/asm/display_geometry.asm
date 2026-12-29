@@ -1168,6 +1168,15 @@ _texNext:
 	lda _drawWall_L0041+1
 	sbc lwTd+1
 	sta lwTd+1
+	sec
+	lda lwTn
+	sbc lwTd
+	lda lwTn+1
+	sbc lwTd+1
+	bvc _texNext_c
+	eor #$80
+_texNext_c:
+	bpl _texNext_bad	; numer >= denom: the anchor is past the wall's far end (t >= 1): exact U in every column (hrwalls.asm hwTexNext)
 	jsr _texU
 	bcs _texNext_bad
 	sta lwUb

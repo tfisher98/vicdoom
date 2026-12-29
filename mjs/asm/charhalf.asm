@@ -452,13 +452,13 @@ cqNmi:
 	ldx $d012
 	lda cqTab,x
 	sta $d018
+	lda #$18	; $d011 with YSCROLL 0: the badline of band 2k, in text mode (the same in all the entries: hrtab). Before $dd00: the last store before the badline is at offset 34 of the NMI, not 38
+	sta $d011
 	lda cqTab+1,x
 	sta $dd00
-	lda cqTab+4,x	; (the next band's page, kept in A through the ack and the stores of $d011)
-	ldx #$18	; $d011 with YSCROLL 0: the badline of band 2k, in text mode (the same in all the entries: hrtab)
-	stx $d011
-	cmp $dd0d	; (the ack of the timer's NMI; A is kept)
+	lda cqTab+4,x	; (the next band's page, kept in A through the ack and the second $d011)
 	ldx #$1c	; YSCROLL 4: the badline of band 2k + 1, after the DMA of the first
+	cmp $dd0d	; (the ack of the timer's NMI; A is kept)
 	stx $d011
 	sta $d018
 nmix:
@@ -471,11 +471,13 @@ nmia:
 ; the sync of the timer to the raster: the double raster IRQ (the second, in a line of nops, has a jitter of a cycle that the read of $d012 settles), then the timer is started CQ_SYT * 5 cycles on
 CQ_SYNC = 100	; a line before one that has no badline (the hidden rows' $d011 is $78: badlines at 48 + 8n)
 CQ_SYD = 9	; the delay before the compare of the line
-; The tuning of the first period, CQ_SYD* (the NMIs follow the CIA 2 timer): measured in VICE, a frame per setting (build/nmisweep2.mjs, ciasweep.mjs): the picture is right for CQ_SYD* = -2, -1 and 0 on both
-; CIA 2 models and in both standards, and breaks at -3 (PAL, the old chip) and at +1 (NTSC, the 6526A); -1 is the middle, so a cycle either way is still right. The old 6526 raises the timer's NMI a cycle later
-; than the 6526A: its window is the same, one setting on. The stall of the DMA is in the reads of the handler (cmp $dd0d, the ldx and the stx): fewer reads, a narrower window.
-CQ_SYDP = -1	; PAL: the same
-CQ_SYDN = -1	; NTSC: the first period 1 cycle longer (the stall of the DMA is in the reads of the handler: cmp $dd0d, the ldx and the stx)
+; The tuning of the first period, CQ_SYD* (the NMIs follow the CIA 2 timer; a setting is a cycle of the NMI's start). Measured in VICE (build/nmisweep3.mjs: two frames a setting, the pixels that differ from the
+; frame of an older build outside the face): the first $d011 makes the next line a badline, and if it (or the $dd00 before the badline's DMA) lands after cycle ~12 the VIC starts late and the first columns read
+; the CPU's bus: a green cell at the left of the view (the colour is the instruction on the bus: cmp $dd0d = $cd $0d $dd). That is the LATE edge, far from these settings now; the EARLY edge is the second $d011
+; before the badline's DMA is over (the reads cmp / ldx / stx are where the DMA stops the CPU): the picture breaks. On the 6526A, with SYD = -2 + d: NTSC is right for d <= 1 and breaks at 3, PAL is right for
+; d <= 3 and breaks at 5. The old 6526 raises the timer's NMI a cycle later than the 6526A (VICE: -cia2model 0 / 1): its window is the same, one setting on. NTSC d = -1, PAL d = 0 are well inside both edges.
+CQ_SYDP = -2	; PAL (d = 0): the first period as long as the others plus 2
+CQ_SYDN = -3	; NTSC (d = -1): the first period 3 cycles longer (the stall of the DMA is in the reads of the handler: lda, ldx, cmp and the stx)
 CQ_SYTN = 97	; NTSC (65 cycles a line; found by measuring: the badline in the loop is 43 cycles)
 CQ_SYT = 106	; the delay before the start of the timer (5 cycles each): the first instruction of the NMI at cycle 30-36 of the line 55 + 8k
 cqSync:	; CR = the game mode, I set. Clobbers A X Y
