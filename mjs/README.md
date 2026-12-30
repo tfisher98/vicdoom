@@ -251,12 +251,28 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
   Bank 1 is **free at `$0400-$23ff` and `$3000-$3fff`** (12K; the object routines fill the last three band pages, `$f400-$feff`).
 - **Tools for the questions this raised**: `tools/stallmeas.mjs` (what a badline and a line of sprite DMA take from the CPU: 42.7 and 4.6 + 2.0 per sprite cycles), `tools/texsheet.mjs` (a page of all the
   textures and the mirror images the game draws), and a spike of a sprite-multiplexed display (`tools/sprspike.mjs`, `sprdraw.mjs`, `sprmodel.mjs`): it works in VICE but plots at 9.1 cycles a pixel against 7.7.
+- **The automap** (HALFRES) is drawn in the same bitmap, with the same screen IRQs: **the 8 bits of a char code are a 4x2 array of single-colour pixels** (bits 7-4 the upper pixel row left to right, 3-0 the lower; a pixel is
+  2 dots wide and 2 raster lines high), so the view window is 160x80 pixels. `automap` leaves the display (`_cq_leave`) and enters it again (`_setUpScreenForGameplay` = `_cq_enter` and the HUD) with `cqNO` = 16 and `cqCol` = 1:
+  `_cq_enter` writes the glyphs of the three character sets of bank 1 from the second half of `cqNib` (`generators/charhalf.mjs` `hrnib`: 16 + n) when `cqNow` (the set they hold) is not `cqNO`, and the colour RAM white, not multicolour
+  (colour < 8 makes a cell hires): the NMI-off, interrupt-off start of `_cq_enter` is the one place where the sets (the third is under the I/O) can be rewritten. `cqAmClear` empties the 40 bytes of `cqBack` in the 40 pages,
+  `cqAmPlot` (X = x, Y = y) sets a pixel (bit `cqAmBit[(y & 1) * 4 + (x & 3)]` of the code in column `cqBack + x / 4` of the page of band y / 2; the three instructions after the first store of `$ff00` are the same bytes in both banks, like
+  every routine of the mirrored block), `cqAmPresent` swaps the buffers, and `drawLine` clips to the 160x80 window and plots with `cqAmPlot`. Leaving it restores `cqNO` = 0, `cqCol` = `$0e`: the 3D view's glyphs are written by the
+  next `_cq_enter`. The mirrored block grew by 154 bytes: 136 for `cqCharset`, `cqAmPlot`, `cqAmBit`, `cqAmClear` and 18 for (the second half of `cqNib`, the `ora cqNO` in `cqInitCS`); 177 bytes remain before the page-aligned tables at `$2e00` (the last code byte is at `$2d4e`). `tools/amshot.mjs <d64> <img> <hit> <out.png> [keys]` is a VICE screenshot of it (`AM_EXIT=<hit>` leaves it);
+  `test-automap.mjs` (headless: the machine models bank 1) checks the pixels, the arrow at (80, 40), both glyph sets and the colour variable. The other builds keep the 8x8 / big window.
 - **Not yet**: the HUD rows (the lines below the view are black: three normal rows at raster 216-239 are planned), 42 bands (the pages run out: 40 + two HUD pages need the common RAM's pages),
   PAL (the tables are for NTSC line numbers; they are the same, the timing is per line), the ROM-off game (the ROM entry costs ~100 cycles an IRQ).
 - **Numbers** (profile.mjs): 187,564 cycles per iteration (the 12-row CHARQUAD with objects: 162k): the pair loop is 47k (20 rows x 59 cycles x 40 pairs), the overlay 18k; plus ~45 IRQs a frame.
 - **Tests**: `HALFRES=1 CHARQUAD=1 LINWALL=1 node mjs/test-all.mjs`; `test-charquad.mjs frames` reads the pages of bank 1 through the monitor (`> ff00 7e`, `extraMem` with a CR) and compares them with the
   model (`tools/hrcheck.mjs`), the objects' columns are replayed in the emulator with bank 1 modelled (the flat 64K would let the pass's stores land in the game's code). `tools/hrshot.mjs <d64> <img>
   <hit> <out.png>` is a real VICE screenshot at a frame (`-exitscreenshotvicii`). `SCDIAG=1` on any scenario prints the machine's state when it stalls; the launch flag `-jamaction 2` makes a JAM visible.
+
+## Two hangs of a frame
+- **`log2(0)`** looped for ever (the shift-up loop never meets a 1). It returns -16.0 (`$f000`, below the log of any 8.8 value: `div88(a, 0)` and the like overflow to 0, `div128over(0)` too) from the path of 1 <= x < 128, which
+  has done the first shift already: 6 cycles there (12 of the 85 calls a frame: 71 cycles of 138,000), none for the others. `build/log2cost.mjs` counts them.
+- **The root cause of the one a user met** (level 4, door, `build/hangstack.mjs` and `replayhang.mjs` on a bsave): sector 15's list of objects was `8 9 9 9 ...` (object 9's next was 9) and object 9 was also in sector 17's, so
+  the renderer's collection of a sector's objects (8 slots: `_objX` `_objY` `_sorted`) ran past its arrays, `_sorted` held garbage, an object's depth read as 0 and `_div128over` hung. **`_removeObjectFromSector` of an object that is in no
+  list (`objSec` = $ff after `takeObjectOut`) applied its stale prev / next pointers** (`next->prev = o->prev`, `prev->next = o->next`): the imps' fireball slot (object 47) is taken out when it explodes and moved into the
+  shooter's sector at the next shot (`moveObjectToSector` removes first), and the neighbours it had were relinked over what had been added since. The original's routine (src/mapAsm.s) is the same, without a check: it now returns when `objSec` has bit 7 (2 cycles a call). `test-objlists.mjs` moves and takes out objects that are out of the world too: it fails on the earlier build, in the second hundred operations.
 
 ## The walls by hand (HALFRES): `asm/hrwalls.asm`, and the sectors' edges as flat arrays
 
