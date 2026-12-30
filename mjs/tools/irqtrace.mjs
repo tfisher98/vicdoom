@@ -1,4 +1,4 @@
-// irqtrace.mjs <d64> <imgDir> [frames] -- level 1: from frame 400 on, stop at every entry of cqIrq and tabulate the raster line and cycle the handler's first instruction is at (7 cycles of IRQ entry are already
+// irqtrace.mjs <d64> <imgDir> [frames] -- level 1: from frame 400 on, stop at every entry of the IRQ chain (cqIrq47 ... cqIrq251; before the chain: cqIrq) and tabulate the raster line and cycle the handler's first instruction is at (7 cycles of IRQ entry are already
 // spent), per IRQ line S; and the sequence of lines (a late or missing IRQ shows as a line that does not follow). The monitor's `r` prints LIN and CYC as the last two numbers
 import { runScenario } from './scenario.mjs';
 import { SCENARIOS } from '../tests/scenarios.mjs';
@@ -9,7 +9,7 @@ let on = false, prev = null, raw = 0, calls = 0, hitsOn = 0;
 const by = new Map(), seq = [], bad = [];
 const parse = o => { const m = /\.;([0-9a-f]{4})\s.*?(\d+)\s+(\d+)\s*(?:\d+)?\s*$/m.exec(o) ?? null; return m ? { pc: parseInt(m[1], 16), lin: +m[2], cyc: +m[3] } : null; };
 const r = await runScenario(d64, img, sc, {
-  setup: async (mon, addr) => { await mon.cmd(`break ${addr('cqIrq').toString(16)}`); globalThis.__irq = addr('cqIrq'); },
+  setup: async (mon, addr) => { const names = ['cqIrq47', 'cqIrq51', 'cqIrq210', 'cqIrq215', 'cqIrq219', 'cqIrq223', 'cqIrq251']; let any = false; for (const n of names) { try { await mon.cmd(`break ${addr(n).toString(16)}`); any = true; } catch {} } if (!any) await mon.cmd(`break ${addr('cqIrq').toString(16)}`); },
   onEarly: async (o, mon) => {
     calls++;
     if (!on) return;

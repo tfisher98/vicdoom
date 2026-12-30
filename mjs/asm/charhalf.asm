@@ -46,6 +46,7 @@ cqoEnd = CQV + 64
 cqSave = CQV + 66	; $d011 $d012 $d016 $d018, the $dd00 bits of the VIC bank, and the CR of the KERNAL mode (6 bytes, to $03fa)
 cqNO = CQV + 72	; the glyph set wanted: 0 = the 3D view's, 16 = the automap's (its offset in cqNib)
 cqNow = CQV + 73	; the one the three character sets of bank 1 hold
+cqJmp = cqMirror	; the IRQ vector of the game mode (both banks): a jmp in the common RAM, its operand set by each handler to the next one (the boot's copy of the mirrored RAM, cqMirror, is done with by then)
 cqCol = CQV + 74	; the colour RAM cells of the view and of the face's top row: $0e (multicolour, blue) or $01 (the automap: white, not multicolour)
 
 !segment ZEROPAGE
@@ -84,20 +85,6 @@ cqDrawPair:
 	rts
 !segment CQMIR
 
-; the hardware IRQ vector while CR = $7e / $7f (bank 1, no ROM): what the ROM entry ($ff17) does, then the game's handler, whose exit ($ff33) pops the CR saved here
-cqIrqStub:
-	pha
-	txa
-	pha
-	tya
-	pha
-	lda $ff00
-	pha
-	lda #0
-	sta $ff00
-	jmp ($0314)
-cqRti:
-	rti
 
 !segment CQCODE2
 ; the pass: 40 pairs into the buffer's columns, then the objects over them, then the other buffer is the one to draw next
@@ -231,6 +218,10 @@ cqInit:
 	sta $fffe
 	lda #>cqIrqStub
 	sta $ffff
+	lda #$4c
+	sta cqJmp
+	lda #>cqIrq47
+	sta cqJmp+2
 	jsr cqInitCS
 	pla
 	sta $ff00
@@ -399,6 +390,179 @@ _drawColumn:
 	rts
 
 !segment CQMIR	; the handler runs with the CR it interrupted (the draw pass's $7e too): its mirror image in that bank's RAM
+
+; The raster IRQs are a CHAIN: the vector (both banks') is cqJmp, a `jmp` in the common RAM (where cqMirror was: it is done with at boot), and each handler sets the low byte of its operand to the next
+; handler: no compare of the line to find which IRQ this is (the handlers are all in one page, the high byte is set at boot: tools/irqchain.mjs checks it). The frame: 47 (frame start: DEN on, the hidden
+; 8-line row at 48 in the illegal mode; the next IRQ is 51), 51, 210, 215 (the HUD rows: the dummy row at 216), 219, 223, 251, and 47 again. 47 and 215 are one body, which reads its entry at X = S + 4 of
+; cqTab (generators/charhalf.mjs: the stores of $d018 / $dd00 / $d011 are at cycles 45-67, $d011 last, the one that changes the mode of the line to come); X is also the next compare line (51 and 219). The
+; character set is at the same offset ($1000) in the three blocks of the VIC's memory, and its glyphs are the same, so $d018 and $dd00 (the page of the next band and its block, seen by the c-accesses of the
+; badline) may change in the middle of a line.
+; A (and X, in the handlers that use it) are saved in the code (irqa, irqx), Y is not used (the last IRQs save it for the tick). The handlers that use A only have their own cell (cqA51 ...).
+; The stores of $d011 are where the cycles of the old, compared chain had them (the first instruction of a handler is 3 cycles later now, the jmp of cqJmp): the work that was after them (the raster flag's
+; acknowledge, the face's colour) is before them, in the cycles that the compares were. $d011 makes the next line a badline and must land after the display of this line ends (cycle 56) and before cycle ~14 of the
+; next: with the handler's first instruction at cycle 11-18 of line S it is at 64-71 (the IRQ 47, 215), 61-68 (219), 62-69 (223): at 77 or later the badline is missed, the dummy row at 216 runs its 8 lines to
+; the end and VCBASE is 80 for the HUD: the HUD one row too high for a frame.
+cqIrq215:
+	sta irqa+1
+	stx irqx+1
+	ldx #219
+	lda #<cqIrq219
+	bne cqIrqG
+cqIrq47:
+	sta irqa+1
+	stx irqx+1
+	ldx #51
+	lda #<cqIrq51
+	bne cqIrqG	; (always, to the next instruction: the 3 cycles of the other entry's branch over this one)
+cqIrqG:
+	sta cqJmp+1
+	stx $d012
+	asl $d019
+	lda cqTab,x
+	sta $d018
+	lda cqTab+1,x
+	sta $dd00
+	lda cqTab+2,x
+	sta $d011
+	lda #0
+	sta $d030	; (IRQ 47) 1 MHz again before the first badline, at 48: the 2 MHz mode is on from the bottom border (cqIrq251) to here; at 215 this is a no-op
+	lda cqLatN
+	sta $dd04
+	lda cqLatN+1
+	sta $dd05	; (IRQ 215) the latch back to the period of 8 lines: after the underflow of the short one (line 214) and well before the next (221)
+irqx:
+	ldx #0
+irqa:
+	lda #0
+	rti
+
+; IRQ 51: the $d011 for line 52, and the NMIs on: the timer runs all the time (its phase against the raster is what the sync made), the flags of its underflows since the last frame are cleared first
+cqIrq51:
+	sta cqA51+1
+	lda #<cqIrq210
+	sta cqJmp+1
+	asl $d019
+	lda cqD52
+	sta $d011
+	lda $dd0d
+	lda #$81
+	sta $dd0d
+	lda #210
+	sta $d012
+cqA51:
+	lda #0
+	rti
+; IRQ 210: the NMIs off (the last pair's was at line 207; the next underflow, at 215, would break into the tail of the frame)
+cqIrq210:
+	sta cqA210+1
+	lda #<cqIrq215
+	sta cqJmp+1
+	asl $d019
+	lda #$01
+	sta $dd0d
+	lda cqLatS
+	sta $dd04
+	lda cqLatS+1
+	sta $dd05	; the period that starts at the underflow of line 215 is the short one (NTSC: the frame is 32 periods and 455 cycles: this one is 455; PAL: the same as the others)
+	lda #215
+	sta $d012
+cqA210:
+	lda #0
+	rti
+
+; the last three IRQs of the frame. The rows 216-223 are a dummy row (black, the illegal mode) that makes VCBASE 40 in both buffers: at 216 a badline (IRQ 215), and at 220 one only in buffer 1 (cqB219: the
+; IRQ 219's $d011, which cqFrame sets): buffer 0's row of 8 lines is a complete row, VCBASE 0 -> 40, buffer 1's two rows of 4 are not, VCBASE stays 40. The HUD's first row (line 224) then reads the cells 40-79
+; of the text screen and the colour RAM (the view's: the colour of that row is light blue, except the two cells of the face, which are set here).
+; Line 219: $d011 (YSCROLL for 220) first, in the window between the lines (the face's colour before it), then the HUD's set-up in the black rows: matrix $0400 and character set $2000 ($d018), the VIC's bank 0
+; ($dd00 and $d506 bit 6 off), hires ($d016). Line 223: $d011 = text mode with YSCROLL 0 (badlines at 224, 232, 240 and 248, a blank row: the window ends at 250), in the window; the game's tick, and the next
+; IRQ is at 251. Line 251 (the bottom border): the view's $d016, $d506 and the face's cells again, the next IRQ is the frame's first, at line 47
+cqIrq251:
+	sta cqA251+1
+	lda #<cqIrq47
+	sta cqJmp+1
+	asl $d019
+	lda #$18
+	sta $d016
+	lda #$44
+	sta $d506
+	lda cqCol
+	sta $d832
+	sta $d833
+	lda #47
+	sta $d012
+	lda #1
+	sta $d030	; 2 MHz (the C128's fast mode: the VIC shows nothing, which is all there is to see in the border) until the IRQ 47: the game's loop runs twice as fast through the lines 251-47
+cqA251:
+	lda #0
+	rti
+cqIrq223:
+	sta irqa+1
+	stx irqx+1
+	lda #<cqIrq251
+	sta cqJmp+1
+	asl $d019
+	ldx #251
+	stx $d012
+	sty cqSY
+	lda #$18
+	bit $ea
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop	; (15 cycles; $d011 after the display of line 223 ends)
+	sta $d011
+	jsr cqFrame
+	ldy cqSY
+	jmp irqx
+cqIrq219:
+	sta irqa+1
+	stx irqx+1
+	lda #<cqIrq223
+	sta cqJmp+1
+	asl $d019
+	lda cqB219
+	ldx #223
+	stx $d012
+	sty cqSY
+	ldy cqFaceCol
+	sty $d832	; the face's top row: the colour RAM cells 50 and 51 (40 + 10, 11)
+	sty $d833
+	sta $d011
+	lda #$19
+	sta $d018
+	lda cqHudDD
+	sta $dd00
+	lda #$08
+	sta $d016
+	lda #$04
+	sta $d506
+	ldy cqSY
+	jmp irqx
+cqSY:
+	!byte 0
+!segment CODE
+cqCtr:	; the column printCentered centres on: 20, in the HUD's right half 30
+	!byte 20
+
+!segment CQMIR
+
+; the hardware IRQ vector while CR = $7e / $7f (bank 1, no ROM): what the ROM entry ($ff17) does, then the game's handler, whose exit ($ff33) pops the CR saved here
+cqIrqStub:
+	pha
+	txa
+	pha
+	tya
+	pha
+	lda $ff00
+	pha
+	lda #0
+	sta $ff00
+	jmp ($0314)
+cqRti:
+	rti
+
 ; the hardware IRQ vectors of both banks' RAM (the game mode has no ROM, so $fffe/f are read from the bank the CPU is in): A/X = the handler. The caller has interrupts off. Clobbers A, Y
 cqSetIrq:
 	sta $fffe
@@ -412,133 +576,6 @@ cqSetIrq:
 	stx $ffff
 	sty $ff00
 	rts
-
-; the raster IRQ, straight from the vector (7 cycles of entry, then this handler: its first instruction at cycle 8-15 of line S): the frame's (the NMIs of the pairs of bands are below: cqNmi). S = 47 (frame
-; start: DEN on, the hidden 8-line row at 48 in the illegal mode; the next IRQ is 51) and 215 (the HUD rows: the dummy row at 216), which read their entry at X = S + 4 (sbx) of cqTab (generators/charhalf.mjs: the
-; stores of $d018 / $dd00 / $d011 are at cycles 45-67, $d011 last, the one that changes the mode of the line to come); 51 and 210 are cqIrq51, cqIrq210, and 219 and up cqLast. The character set is at the same
-; offset ($1000) in the three blocks of the VIC's memory, and its glyphs are the same, so $d018 and $dd00 (the page of the next band and its block, seen by the c-accesses of the badline) may change in the
-; middle of a line.
-; A and X are saved in the code (irqa, irqx), Y is not used (the last IRQ saves it for the tick)
-; The raster flag is acknowledged (asl $d019: the read-modify-write writes the value back first) where it costs the least: in the generic path (the IRQs 47 and 215) AFTER the stores, because the last of them,
-; $d011, makes the next line a badline and must land after the display of this line ends (cycle 56) and before cycle ~14 of the next: with the handler's first instruction at cycle 8-15 it was at 69-76 (6-13
-; of the next line in PAL: no margin: a store at 14 or later misses the badline, the dummy row at 216 runs its 8 lines to the end and VCBASE is 80 for the HUD: the HUD one row too high for a frame),
-; now 63-70. In the other paths it is the first instruction (the next compare line is far enough; the IRQ 223's tick is long).
-cqIrq:
-	sta irqa+1
-	stx irqx+1
-	lax $d012
-	cpx #219
-	bcs cqLast
-	cpx #51
-	jeq cqIrq51
-	cpx #210
-	jeq cqIrq210
-	sbx #252	; X = S + 4 (S = 47 or 215)
-	stx $d012
-	lda cqTab,x
-	sta $d018
-	lda cqTab+1,x
-	sta $dd00
-	lda cqTab+2,x
-	sta $d011
-	asl $d019
-	lda #0
-	sta $d030	; (IRQ 47) 1 MHz again before the first badline, at 48: the 2 MHz mode is on from the bottom border (cqLast2) to here; at 215 this is a no-op
-	lda cqLatN
-	sta $dd04
-	lda cqLatN+1
-	sta $dd05	; (IRQ 215) the latch back to the period of 8 lines: after the underflow of the short one (line 214) and well before the next (221)
-irqx:
-	ldx #0
-irqa:
-	lda #0
-	rti
-
-; the last three IRQs of the frame (X = A = $d012; the chain: ... 211, 215, then these). The rows 216-223 are a dummy row (black, the illegal mode) that makes VCBASE 40 in both buffers: at 216 a badline
-; (IRQ 215), and at 220 one only in buffer 1 (cqB219: the IRQ 219's $d011, which cqFrame sets): buffer 0's row of 8 lines is a complete row, VCBASE 0 -> 40, buffer 1's two rows of 4 are not, VCBASE stays 40.
-; The HUD's first row (line 224) then reads the cells 40-79 of the text screen and the colour RAM (the view's: the colour of that row is light blue, except the two cells of the face, which are set here).
-; Line 219: $d011 (YSCROLL for 220) first, in the window between the lines, then the HUD's set-up in the black rows: matrix $0400 and character set $2000 ($d018), the VIC's bank 0 ($dd00 and $d506 bit 6 off),
-; hires ($d016), the face's colour. Line 223: $d011 = text mode with YSCROLL 0 (badlines at 224, 232, 240 and 248, a blank row: the window ends at 250), in the window; the game's tick, and the next IRQ is at 251.
-; Line 251 (the bottom border): the view's $d016, $d506 and the face's cells again, the next IRQ is the frame's first, at line 47
-cqLast:
-	asl $d019
-	cpx #251
-	bcs cqLast2
-	cpx #223
-	bcs cqHud2
-	lda cqB219
-	ldx #223
-	stx $d012
-	sty cqSY
-	ldy cqFaceCol
-	sta $d011
-	sty $d832	; the face's top row: the colour RAM cells 50 and 51 (40 + 10, 11)
-	sty $d833
-	lda #$19
-	sta $d018
-	lda cqHudDD
-	sta $dd00
-	lda #$08
-	sta $d016
-	lda #$04
-	sta $d506
-	ldy cqSY
-	jmp irqx
-cqHud2:
-	lda #$18
-	ldx #251
-	stx $d012
-	sty cqSY
-	nop
-	nop
-	nop	; ($d011 after the display of line 223 ends: it was at cycle 54-61)
-	sta $d011
-	jsr cqFrame
-	ldy cqSY
-	jmp irqx
-cqLast2:
-	lda #$18
-	sta $d016
-	lda #$44
-	sta $d506
-	lda cqCol
-	sta $d832
-	sta $d833
-	lda #47
-	sta $d012
-	lda #1
-	sta $d030	; 2 MHz (the C128's fast mode: the VIC shows nothing, which is all there is to see in the border) until the IRQ 47: the game's loop runs twice as fast through the lines 251-47
-	jmp irqx
-cqSY:
-	!byte 0
-!segment CODE
-cqCtr:	; the column printCentered centres on: 20, in the HUD's right half 30
-	!byte 20
-
-!segment CQMIR
-; IRQ 51: the $d011 for line 52, and the NMIs on: the timer runs all the time (its phase against the raster is what the sync made), the flags of its underflows since the last frame are cleared first
-cqIrq51:
-	asl $d019
-	lda cqD52
-	sta $d011
-	lda $dd0d
-	lda #$81
-	sta $dd0d
-	lda #210
-	sta $d012
-	jmp irqx
-; IRQ 210: the NMIs off (the last pair's was at line 207; the next underflow, at 215, would break into the tail of the frame)
-cqIrq210:
-	asl $d019
-	lda #$01
-	sta $dd0d
-	lda cqLatS
-	sta $dd04
-	lda cqLatS+1
-	sta $dd05	; the period that starts at the underflow of line 215 is the short one (NTSC: the frame is 32 periods and 455 cycles: this one is 455; PAL: the same as the others)
-	lda #215
-	sta $d012
-	jmp irqx
 
 ; the NMI of a pair of bands, 2k and 2k + 1 (generators/charhalf.mjs hrtab): 8 lines apart, from the timer, which is started at the cycle that puts the first instruction of this handler at CQ_T0
 ; (31-37 with the jitter of the instruction the NMI interrupts: the stores of the pair before the badline, the wait through it, the stores after). X = $d012 = 55 + 8k indexes the entry. The first three stores
@@ -636,8 +673,8 @@ cqsy_w:
 	lda cqSyN
 	beq cqsy_w
 	sei
-	lda #<cqIrq
-	ldx #>cqIrq
+	lda #<cqJmp
+	ldx #>cqJmp
 	jmp cqSetIrq
 cqSyN:
 	!byte 0
@@ -950,8 +987,10 @@ cqe_hc:
 	sta $fffa
 	lda #>cqNmi
 	sta $fffb
-	lda #<cqIrq
-	ldx #>cqIrq
+	lda #<cqIrq47
+	sta cqJmp+1
+	lda #<cqJmp
+	ldx #>cqJmp
 	jsr cqSetIrq
 	lda #1
 	sta $d01a
@@ -961,7 +1000,7 @@ cqe_hc:
 	sta cqSave+5
 	lda #CQ_CFG_GAME
 	sta $ff00
-	jsr cqSync	; the timer of the NMIs, in phase with the raster (leaves the IRQ at cqIrq, line 47)
+	jsr cqSync	; the timer of the NMIs, in phase with the raster (leaves the IRQ at cqIrq47, line 47)
 	lda #47
 	sta $d012
 	lda #$ff
