@@ -104,7 +104,11 @@ export const hrtab = () => {
 };
 
 // the character set of a band made at boot (asm/charhalf.asm cqInitCS): glyph c = [U U L L U U L L], U = hrnib[c >> 4], L = hrnib[c & 15]; hrnib[n]: the byte of the pixel pair (bits 3,1 | 2,0 of n)
-export const hrnib = () => Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; });
+// then the automap's (offset 16): the 8 bits of a char code are a 4x2 array of single-colour pixels (bits 7-4 the upper row left to right, 3-0 the lower), each pixel 2 dots wide: hrnib[16 + n] = the glyph line of four pixels
+export const hrnib = () => [...Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; }),
+  ...Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].reduce((b, p) => b | (((n >> (3 - p)) & 1) ? 3 << (6 - 2 * p) : 0), 0))];
+// the automap's pixel (x, y), x 0..159, y 0..79: bit cqAmBit[(y & 1) * 4 + (x & 3)] of the code in column x >> 2, band y >> 1
+export const hrambit = () => [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
 
 
 // ---- the transparent objects (items, barrels, corpses, lamps) -- the wall storage format, with partial-height textures --------------------------------------------------------------------------------

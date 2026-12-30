@@ -1,16 +1,65 @@
-// test-automap.mjs <d64> <imgDir> [outPrefix] -- the automap on the build's own window. Play level 1 to a frame, then run the game's automap_enter + automap_update in the 6502 emulator
-// (tools/emu.mjs) on that memory image, with _readInput stubbed to "no keys", and look at what it drew:
-//   * the map is not empty, and it reaches the whole window: a pixel in the outer character columns (the 8x8 build never leaves the middle 8 columns, the big one must use all 16)
-//   * the player's arrow is at the centre of the window
-//   * the window's character cells and colours are the ones the build's setup routine writes (white, mono)
-// Writes <outPrefix>.bin / .png (tools/vicshot.mjs) of the resulting screen when a prefix is given.
+// test-automap.mjs <d64> <imgDir> [outPrefix] -- the automap.
+// HALFRES: the automap is drawn in the bitmap of the 3D view (4x2 single-colour pixels in the 8 bits of a char code, 160x80 pixels: cqAmPlot, cqAmClear), on the headless machine (tools/machine.mjs: bank 1 is
+// modelled). Level 1 to frame 400, the automap key, every edge marked seen, a few frames of the automap, then the key again: what the test reads is bank 1's pages and character sets:
+//   * the map is not empty, it is more than a few pixels and wider than the arrow, and the player's arrow is at the centre of the window (80, 40)
+//   * while the automap is on, the character sets of the three blocks are the automap's glyphs (the code's bits 7-4 / 3-0 are the pixels of the upper / lower pixel row, 2 dots wide), the view's colour is white
+//   * after it, the 3D view's glyphs and colours are back, and a frame of the 3D view runs
+// The other builds (the 8x8 window of the original and BIGVIEW, in the character cells at $BE00 / the big window): the older test, below.
 import { readFileSync, writeFileSync } from 'fs';
 import { execFileSync } from 'child_process';
-import { runScenario } from './tools/scenario.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
-import { CPU } from './tools/emu.mjs';
 const [d64, img, prefix] = process.argv.slice(2);
 const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
+if (process.env.HALFRES === '1') {
+  const { Machine } = await import('./tools/machine.mjs');
+  const { hrnib, hrcharset, BAND_PAGE, CHARSETS } = await import('./generators/charhalf.mjs');
+  const m = new Machine(d64, img, {});
+  m.boot();
+  const RI = m.addr('_readInput'), A = n => m.addr(n), rd = n => m.m0[A(n)];
+  const CTRL = 0x40, ev = [...SCENARIOS.level1.events, { at: 400, poke: { ctrlKeys: CTRL } }, { at: 403, poke: { ctrlKeys: 0 } }, { at: 430, poke: { ctrlKeys: CTRL } }, { at: 433, poke: { ctrlKeys: 0 } }];
+  const snap = {}; let h = 0;
+  const grab = tag => {
+    const pages = BAND_PAGE.map(a => Array.from(m.m1.subarray(a, a + 80)));
+    snap[tag] = { pages, show: rd('cqShow'), col: rd('cqCol'), no: rd('cqNO'), now: rd('cqNow'), active: rd('cqActive'), cs: CHARSETS.map(a => Array.from(m.m1.subarray(a, a + 2048))) };
+  };
+  m.hooks[RI] = () => {
+    h++;
+    for (const e of ev) if (e.at === h) { for (const [n, v] of Object.entries(e.poke)) { m.poke(n, v); m.poke('somethingToRead', 1); } }
+    if (h === 404) for (let i = 0; i < 32; i++) m.m0[A('edgesSeen') + i] = 0xff;      // every edge seen: the whole map
+    if (h === 425) grab('on');
+    if (h === 470) { grab('off'); return 'stop'; }
+  };
+  const budget = 9e9; while (m.cpu.cycles < budget) if (m.step() === 'stop') break;
+  const fails = [];
+  const on = snap.on, off = snap.off;
+  if (!on || !off) { console.log('FAIL the run did not reach the frames asked for (hit ' + h + ')'); process.exit(1); }
+  // the pixels of the buffer that is shown
+  const px = (s, x, y) => (s.pages[y >> 1][s.show + (x >> 2)] >> (7 - (y & 1) * 4 - (x & 3)) & 1) & 1;
+  let lit = 0, minx = 999, maxx = -1, miny = 999, maxy = -1, near = 0;
+  for (let y = 0; y < 80; y++) for (let x = 0; x < 160; x++) if (px(on, x, y)) { lit++; minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); if (Math.abs(x - 80) <= 6 && Math.abs(y - 40) <= 6) near++; }
+  if (lit < 150) fails.push(`only ${lit} pixels lit`);
+  if (!near) fails.push('no pixel near the centre (the player arrow)');
+  if (maxx - minx < 40) fails.push(`the map is ${maxx - minx + 1} pixels wide`);
+  // the glyphs: nibble n = four pixels of 2 dots, left to right = bits 3..0; glyph lines 0,1,4,5 = the upper pixel row (c >> 4), 2,3,6,7 = the lower (c & 15)
+  const nib = hrnib();
+  let badMono = 0, bad3d = 0; const cs3d = hrcharset();
+  for (const a of [0, 1, 2]) for (let c = 0; c < 256; c++) for (let r = 0; r < 8; r++) {
+    const want = (r & 2) ? nib[16 + (c & 15)] : nib[16 + (c >> 4)];
+    if (on.cs[a][c * 8 + r] !== want) badMono++;
+    if (off.cs[a][c * 8 + r] !== cs3d[c * 8 + r]) bad3d++;
+  }
+  if (badMono) fails.push(`${badMono} glyph bytes are not the automap's while it is on`);
+  if (bad3d) fails.push(`${bad3d} glyph bytes are not the 3D view's after it`);
+  if (on.col !== 1 || on.no !== 16 || on.now !== 16) fails.push(`while on: cqCol ${on.col} cqNO ${on.no} cqNow ${on.now}`);
+  if (off.col !== 0x0e || off.no !== 0 || off.now !== 0 || off.active !== 128) fails.push(`after: cqCol ${off.col} cqNO ${off.no} cqNow ${off.now} cqActive ${off.active}`);
+  console.log(`HALFRES automap: ${lit} pixels lit (x ${minx}..${maxx}, y ${miny}..${maxy}); ${near} within 6 of the centre; glyphs ${badMono ? 'WRONG' : 'ok'} while on, ${bad3d ? 'WRONG' : 'ok'} after`);
+  if (prefix) { let t = ''; for (let y = 0; y < 80; y += 2) { let l = ''; for (let x = 0; x < 160; x++) l += px(on, x, y) || px(on, x, y + 1) ? '#' : '.'; t += l + '\n'; } writeFileSync(prefix + '.txt', t); }
+  console.log(fails.length ? 'FAIL ' + fails.join('; ') : 'PASS');
+  process.exit(fails.length ? 1 : 0);
+}
+// ---- the other builds: the window of the build's own setup, in the 6502 emulator on a VICE snapshot of level 1
+const { runScenario } = await import('./tools/scenario.mjs');
+const { CPU } = await import('./tools/emu.mjs');
 const big = S._setupBitmapBig !== undefined;
 const COLS = big ? 16 : 8, ROWS = big ? 10 : 8, BUF = big ? 0x2800 : 0xbe00, ROW0 = big ? 1 : 2, COL0 = big ? 12 : 16;
 const sc = { ...SCENARIOS.level1, name: 'automap', hits: 492, checkpoints: [490], extraMem: [[0, 0x10000]] };

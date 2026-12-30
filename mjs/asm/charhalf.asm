@@ -44,6 +44,9 @@ cqD52 = CQV + 61	; the $d011 of the IRQ 51 (line 52: buffer 0 has a badline ther
 cqoEnt = CQV + 62	; the object routine's entry and the address its rts goes over (cqoGo): words
 cqoEnd = CQV + 64
 cqSave = CQV + 66	; $d011 $d012 $d016 $d018, the $dd00 bits of the VIC bank, and the CR of the KERNAL mode (6 bytes, to $03fa)
+cqNO = CQV + 72	; the glyph set wanted: 0 = the 3D view's, 16 = the automap's (its offset in cqNib)
+cqNow = CQV + 73	; the one the three character sets of bank 1 hold
+cqCol = CQV + 74	; the colour RAM cells of the view and of the face's top row: $0e (multicolour, blue) or $01 (the automap: white, not multicolour)
 
 !segment ZEROPAGE
 cqH1 = $f9
@@ -142,6 +145,14 @@ cqp_l:
 	rts
 
 !segment CODE
+; the automap's buffers: the one drawn is cqBack (the mirrored cqAmClear empties it, cqAmPlot sets pixels in it), shown from the next frame
+cqAmPresent:
+	lda cqBack
+	sta cqShow
+	eor #40
+	sta cqBack
+	rts
+
 ; start of a frame: no columns
 _cq_clear:
 	lda #0
@@ -243,11 +254,13 @@ cqcs_c:
 	lsr
 	lsr
 	lsr
+	ora cqNO
 	tax
 	lda cqNib,x
 	sta cqSH
 	lda cqR
 	and #$0f
+	ora cqNO
 	tax
 	lda cqNib,x
 	ldy #7
@@ -283,6 +296,82 @@ cqNib:
 	!gen hrnib
 cqCsHi:
 	!byte $50, $90, $d0
+
+; the glyph set cqNO (0 = the 3D view's, 16 = the automap's) into the three blocks of bank 1, unless they hold it. Called with the interrupts off and the NMIs off (_cq_enter): it takes a few frames
+cqCharset:
+	lda cqNO
+	cmp cqNow
+	beq cqch_r
+	sta cqNow
+	lda $ff00
+	pha
+	lda #CQ_CFG_B1W
+	sta $ff00
+	jsr cqInitCS
+	pla
+	sta $ff00
+cqch_r:
+	rts
+
+; the automap's bitmap is the 3D view's pages: the pixel (x, y), x 0..159, y 0..79, is a bit of the code in column x >> 2 (+ cqBack) of the page of band y >> 1; the bits 7-4 of a code are the four pixels of its upper
+; pixel row, 3-0 those of its lower (cqAmBit, the glyphs: cqNib + 16). The game's CR is $3e: the bank 1 part is the three instructions after the first store of $ff00 (mirrored: the same bytes in both banks)
+cqAmPlot:	; X = x, Y = y: sets the pixel in the buffer cqBack. Clobbers A X Y and cqRP, cqCOLN
+	txa
+	lsr
+	lsr
+	clc
+	adc cqBack
+	sta cqRP
+	txa
+	and #3
+	sta cqCOLN
+	tya
+	lsr	; carry = the lower pixel row
+	tay
+	lda cqPageHi,y
+	sta cqRP+1
+	lda cqCOLN
+	bcc cqap_u
+	ora #4
+cqap_u:
+	tax
+	lda cqAmBit,x
+	ldx #CQ_CFG_B1
+	stx $ff00
+	ldy #0
+	ora (cqRP),y
+	sta (cqRP),y
+	ldx #CQ_CFG_GAME
+	stx $ff00
+	rts
+cqAmBit:
+	!gen hrambit
+
+cqAmClear:	; the buffer cqBack empty: its 40 bytes in each of the 40 pages. Clobbers A X Y and cqRP
+	lda cqBack
+	clc
+	adc #40
+	sta cqEnd
+	lda #0
+	sta cqRP
+	lda #CQ_CFG_B1
+	sta $ff00
+	ldx #NB_PAGES-1
+cqac_p:
+	lda cqPageHi,x
+	sta cqRP+1
+	ldy cqBack
+	lda #0
+cqac_z:
+	sta (cqRP),y
+	iny
+	cpy cqEnd
+	bne cqac_z
+	dex
+	bpl cqac_p
+	lda #CQ_CFG_GAME
+	sta $ff00
+	rts
 
 ; drawColumn, recorded: A = h (a byte), dc_curX (-40..39), dc_texIndex, dc_texI. The column's wall is drawn by _cq_present.
 !segment CODE
@@ -412,7 +501,7 @@ cqLast2:
 	sta $d016
 	lda #$44
 	sta $d506
-	lda #$0e
+	lda cqCol
 	sta $d832
 	sta $d833
 	lda #47
@@ -677,6 +766,10 @@ cqv_c:
 	lda #0
 	sta cqBack
 	sta cqShow
+	sta cqNO
+	sta cqNow
+	lda #$0e
+	sta cqCol
 	lda #7
 	sta cqFaceCol
 	lda #$7c
@@ -800,7 +893,8 @@ _cq_enter:
 	and #$fc
 	sta cqSave+4
 	jsr cqClearPages
-	lda #$0e	; colour RAM: multicolour (bit 3), colour 6 = blue for the pattern 11
+	jsr cqCharset	; the 3D view's glyphs, or the automap's
+	lda cqCol	; colour RAM: multicolour (bit 3), colour 6 = blue for the pattern 11 ($0e); the automap: white, not multicolour ($01)
 	ldx #0
 cqe_c:
 	sta $d800,x

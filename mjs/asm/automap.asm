@@ -36,6 +36,15 @@ _automap_L0062:
 	jsr _automap_update
 	tax
 	bne _automap_L0062
+!ifopt HALFRES=1
+	lda #0	; back to the 3D view's glyphs and colours (the next _cq_enter, setUpScreenForGameplay, writes them)
+	sta cqNO
+	lda #$0e
+	sta cqCol
+	lda #40
+	sta cqBack
+	jsr _cq_leave
+!endif
 ; }
 	rts
 
@@ -52,12 +61,22 @@ _automap_enter:	; .proc _automap_enter
 !segment CODE
 
 ; setupBitmap(1); // mono, white
+!ifopt HALFRES=1
+	lda #16	; the 3D view's display with the automap's glyphs (4x2 pixels of one colour a char) and white colour RAM
+	sta cqNO
+	lda #1
+	sta cqCol
+	jsr _setUpScreenForGameplay	; _cq_enter (the glyphs, the colours) and the HUD
+	lda #40
+	sta cqBack
+!else
 !ifopt BIGVIEW=1
 	lda #$01
 	jsr _setupBitmapBig
 !else
 	lda #$01
 	jsr _setupBitmap
+!endif
 !endif
 ;; reset offset
 ; offsetX = 0;
@@ -239,10 +258,14 @@ _automap_update_L0043:
 	sta _zoom
 ; clearSecondBuffer();
 _automap_update_L0047:
+!ifopt HALFRES=1
+	jsr cqAmClear
+!else
 !ifopt BIGVIEW=1
 	jsr _clearViewBuffer
 !else
 	jsr _clearSecondBuffer
+!endif
 !endif
 ; pxhi = *(((char *)(&playerx))+1);
 	lda _playerx+1
@@ -268,10 +291,14 @@ _automap_update_L0047:
 	lda _playera
 	jsr _automap_draw
 ; copyToPrimaryBuffer();
+!ifopt HALFRES=1
+	jsr cqAmPresent
+!else
 !ifopt BIGVIEW=1
 	jsr _copyViewBuffer
 !else
 	jsr _copyToPrimaryBuffer
+!endif
 !endif
 ; return 1;
 	ldx #$00

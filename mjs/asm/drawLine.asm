@@ -142,6 +142,11 @@ drawLine_top_checkxbbox:
 	bmi drawLine_top_checky
 	cmp #1
 	bpl drawLine_top_end1
+!ifopt HALFRES=1
+	lda minx
+	cmp #BV_W*2
+	bcc drawLine_top_checky
+!else
 !ifopt BIGVIEW=1
 	lda minx
 	and #$80
@@ -150,6 +155,7 @@ drawLine_top_checkxbbox:
 	lda minx
 	and #$c0
 	beq drawLine_top_checky
+!endif
 !endif
 drawLine_top_end1:
 	rts
@@ -197,6 +203,11 @@ drawLine_top_checkybbox:
 	bmi drawLine_top_checkspassed
 	cmp #1
 	bpl drawLine_top_end2
+!ifopt HALFRES=1
+	lda miny
+	cmp #HR_H
+	bcc drawLine_top_checkspassed
+!else
 !ifopt BIGVIEW=1
 	lda miny
 	cmp #BV_H
@@ -205,6 +216,7 @@ drawLine_top_checkybbox:
 	lda miny
 	and #$c0
 	beq drawLine_top_checkspassed
+!endif
 !endif
 drawLine_top_end2:
 	rts
@@ -242,6 +254,17 @@ drawLine_loop:
 ; signed char chk = (x0 & 0xc0) | (y0 & 0xc0);
 ; if (!chk)
 
+!ifopt HALFRES=1
+	lda x0+1
+	ora y0+1
+	bne drawLine_loop_outside
+	lda x0
+	cmp #BV_W*2
+	bcs drawLine_loop_outside
+	lda y0
+	cmp #HR_H
+	bcc drawLine_loop_drawAPixel
+!else
 !ifopt BIGVIEW=1
 	lda x0
 	and #$80
@@ -264,6 +287,8 @@ drawLine_inY:
 	ora chk
 	beq drawLine_loop_drawAPixel
 !endif
+!endif
+drawLine_loop_outside:
 
 	lda drewAPixel
 	beq drawLine_loop_checkForEnd
@@ -274,6 +299,11 @@ drawLine_inY:
 ; drewAPixel = 1;
 
 drawLine_loop_drawAPixel:
+!ifopt HALFRES=1
+	ldx x0
+	ldy y0
+	jsr cqAmPlot	; the bit of the code in the page of the band, in bank 1
+!else
 !ifopt BIGVIEW=1
 	lax x0
 	lsr
@@ -303,6 +333,7 @@ drawLine_loop_drawAPixel:
 	lda (addr),y
 	ora shift,x
 	sta (addr),y
+!endif
 	lda #1
 	sta drewAPixel
 
@@ -448,7 +479,11 @@ drawLine_u5:
 drawLine_u6:
 	lda y0
 	clc
+!ifopt HALFRES=1
+	adc #HR_HH
+!else
 	adc #BV_HH
+!endif
 	sta y0
 	bcc drawLine_u7
 	inc y0+1
@@ -502,7 +537,11 @@ drawLine_u10:
 drawLine_u11:
 	lda y1
 	clc
+!ifopt HALFRES=1
+	adc #HR_HH
+!else
 	adc #BV_HH
+!endif
 	sta y1
 	bcc drawLine_u12
 	inc y1+1
