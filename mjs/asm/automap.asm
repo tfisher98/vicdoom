@@ -89,6 +89,8 @@ _automap_enter:	; .proc _automap_enter
 ; zoom = 1;
 	lda #$01
 	sta _zoom
+	lda #$00
+	sta _automap_drawn+4	; nothing drawn yet
 ; }
 	rts
 
@@ -141,6 +143,8 @@ _automap_update_L0019:
 	!fill 1, $00
 _automap_update_L001A:
 	!fill 1, $00
+_automap_drawn:	; offsetX, offsetY (words) and zoom of the map on the screen; zoom 0 = nothing drawn yet
+	!fill 5, $00
 
 !segment CODE
 
@@ -258,6 +262,34 @@ _automap_update_L0043:
 	sta _zoom
 ; clearSecondBuffer();
 _automap_update_L0047:
+; the map is drawn again only when it was moved or zoomed (it does not change otherwise: the player does not move here)
+	lda _zoom
+	cmp _automap_drawn+4
+	bne _automap_update_redraw
+	lda _offsetX
+	cmp _automap_drawn
+	bne _automap_update_redraw
+	lda _offsetX+1
+	cmp _automap_drawn+1
+	bne _automap_update_redraw
+	lda _offsetY
+	cmp _automap_drawn+2
+	bne _automap_update_redraw
+	lda _offsetY+1
+	cmp _automap_drawn+3
+	bne _automap_update_redraw
+	jmp _automap_update_ret
+_automap_update_redraw:
+	lda _offsetX
+	sta _automap_drawn
+	lda _offsetX+1
+	sta _automap_drawn+1
+	lda _offsetY
+	sta _automap_drawn+2
+	lda _offsetY+1
+	sta _automap_drawn+3
+	lda _zoom
+	sta _automap_drawn+4
 !ifopt HALFRES=1
 	jsr cqAmClear
 !else
@@ -301,6 +333,7 @@ _automap_update_L0047:
 !endif
 !endif
 ; return 1;
+_automap_update_ret:
 	ldx #$00
 	lda #$01
 ; }

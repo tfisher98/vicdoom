@@ -22,16 +22,19 @@ if (process.env.HALFRES === '1') {
     const pages = BAND_PAGE.map(a => Array.from(m.m1.subarray(a, a + 80)));
     snap[tag] = { pages, show: rd('cqShow'), col: rd('cqCol'), no: rd('cqNO'), now: rd('cqNow'), active: rd('cqActive'), cs: CHARSETS.map(a => Array.from(m.m1.subarray(a, a + 2048))) };
   };
+  let clears = 0; m.hooks[m.addr('cqAmClear')] = () => { clears++; };      // the map is drawn again only when moved or zoomed: once for the first frame, not on every one
+  m.hooks[m.addr('cqamp_w')] = () => { m.m0[A('cqD52')] = rd('cqShow') ? 0x78 : 0x7c; };      // the frame IRQ is not run here: it latches the shown buffer in cqD52 (cqFrame)
   m.hooks[RI] = () => {
     h++;
     for (const e of ev) if (e.at === h) { for (const [n, v] of Object.entries(e.poke)) { m.poke(n, v); m.poke('somethingToRead', 1); } }
-    if (h === 404) for (let i = 0; i < 32; i++) m.m0[A('edgesSeen') + i] = 0xff;      // every edge seen: the whole map
+    if (h === 399) for (let i = 0; i < 32; i++) m.m0[A('edgesSeen') + i] = 0xff;      // every edge seen: the whole map
     if (h === 425) grab('on');
     if (h === 470) { grab('off'); return 'stop'; }
   };
   const budget = 9e9; while (m.cpu.cycles < budget) if (m.step() === 'stop') break;
   const fails = [];
   const on = snap.on, off = snap.off;
+  if (clears !== 1) fails.push(`the map was cleared and drawn ${clears} times in a still automap (once expected)`);
   if (!on || !off) { console.log('FAIL the run did not reach the frames asked for (hit ' + h + ')'); process.exit(1); }
   // the pixels of the buffer that is shown
   const px = (s, x, y) => (s.pages[y >> 1][s.show + (x >> 2)] >> (7 - (y & 1) * 4 - (x & 3)) & 1) & 1;

@@ -108,6 +108,7 @@ export const hrtab = () => {
 export const hrnib = () => [...Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; }),
   ...Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].reduce((b, p) => b | (((n >> (3 - p)) & 1) ? 3 << (6 - 2 * p) : 0), 0))];
 // the automap's pixel (x, y), x 0..159, y 0..79: bit cqAmBit[(y & 1) * 4 + (x & 3)] of the code in column x >> 2, band y >> 1
+export const hramclear = () => pages.map(a => `	sta ${a},x`);                      // the automap's clear: one store to each page, X = the column
 export const hrambit = () => [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
 
 

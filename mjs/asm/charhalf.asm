@@ -133,47 +133,46 @@ cqp_l:
 
 !segment CODE
 ; the automap's buffers: the one drawn is cqBack (the mirrored cqAmClear empties it, cqAmPlot sets pixels in it), shown from the next frame
+; The display takes the buffer at the frame IRQ (IRQ 223: cqFrame sets cqD52 from cqShow, the VIC shows it from line 52 of the next frame): until then the old one is still on the screen, and clearing it
+; (the next update) showed. So this waits for the latch: cqD52 is $7c when buffer 0 is shown, $78 when buffer 1 is (it differs from the old value, the buffers alternate)
 cqAmPresent:
 	lda cqBack
 	sta cqShow
 	eor #40
 	sta cqBack
+	ldx #$7c
+	lda cqShow
+	beq cqamp_w
+	ldx #$78
+cqamp_w:
+	cpx cqD52
+	bne cqamp_w
 	rts
 
 ; start of a frame: no columns
-_cq_clear:
+_cq_clear:	; cqH[0..79] = 0: x = 9..0 and the 8 strides of 10 (BV_W = 80)
 	lda #0
-	ldx #BV_W-1
+	ldx #BV_W/8-1
 cqk_l:
 	sta cqH,x
+	sta cqH+10,x
+	sta cqH+20,x
+	sta cqH+30,x
+	sta cqH+40,x
+	sta cqH+50,x
+	sta cqH+60,x
+	sta cqH+70,x
 	dex
 	bpl cqk_l
 	rts
 
 !segment CQCODE2
-; the pages empty (code 0 = background): the code runs with CR = $7e, so it is in the mirrored RAM
+; the pages empty (code 0 = background): columns 0-79 of all of them (cqClr)
 cqClearPages:
-	lda $ff00
-	pha
-	lda #CQ_CFG_B1
-	sta $ff00
-	ldx #NB_PAGES-1
-cqe_p:
-	lda cqPageHi,x
-	sta cqRP+1
-	lda #0
-	sta cqRP
-	tay
-cqe_z:
-	sta (cqRP),y
-	iny
-	cpy #80
-	bne cqe_z
-	dex
-	bpl cqe_p
-	pla
-	sta $ff00
-	rts
+	ldx #BV_W-1
+	lda #$ff
+	sta cqEnd
+	jne cqClr	; (always)
 
 ; the melt (display_screen.asm): column Y of the pages, every band's cell moves down one band (the lowest first), the top one is cleared. ptr1 and ptr2 are zero page. Clobbers A, X
 cqMeltCol:
@@ -338,29 +337,27 @@ cqap_u:
 cqAmBit:
 	!gen hrambit
 
-cqAmClear:	; the buffer cqBack empty: its 40 bytes in each of the 40 pages. Clobbers A X Y and cqRP
-	lda cqBack
+cqAmClear:	; the buffer cqBack empty: its 40 columns of the 40 pages. Clobbers A X Y
+	ldx cqBack
+	dex
+	stx cqEnd
+	txa
 	clc
 	adc #40
-	sta cqEnd
-	lda #0
-	sta cqRP
+	tax
+; X = the last column, cqEnd = the one before the first: a column is one store to each of the 40 pages (abs,x: no pointer, no second register). The CR is the caller's again at the end
+cqClr:
+	lda $ff00
+	pha
 	lda #CQ_CFG_B1
 	sta $ff00
-	ldx #NB_PAGES-1
-cqac_p:
-	lda cqPageHi,x
-	sta cqRP+1
-	ldy cqBack
 	lda #0
-cqac_z:
-	sta (cqRP),y
-	iny
-	cpy cqEnd
-	bne cqac_z
+cqac_c:
+	!gen hramclear
 	dex
-	bpl cqac_p
-	lda #CQ_CFG_GAME
+	cpx cqEnd
+	bne cqac_c
+	pla
 	sta $ff00
 	rts
 
