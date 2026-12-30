@@ -13,7 +13,7 @@ export async function runScenarioFast(d64, imgDir, sc, { log = () => {}, setup, 
   const zp = m.vars.filter(v => v.seg === 'ZP');
   const out = {};
   let h = 0, driver = null, want = sc.hits;
-  const poke = obj => { for (const [n, val] of Object.entries(obj)) m.poke(n, val); };
+  const poke = obj => { for (const [n, val] of Object.entries(obj)) { m.poke(n, val); if ((n === 'ctrlKeys' || n === 'keys' || n === 'numkeys') && [].concat(val).some(b => b)) m.poke('somethingToRead', 1); } };   // a key is a key scanned: readInput takes it at once
   const snapshot = () => {
     const snap = {};
     for (const x of m.vars) snap[x.name] = Array.from(m.m0.subarray(x.addr, x.addr + x.size));
