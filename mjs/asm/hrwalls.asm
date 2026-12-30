@@ -646,6 +646,22 @@ hwT8:
 	jsr hwTexInit
 ; draw the column, then the rest of the wall with the line stepping
 	jsr hwDrawSlow
+; the column just left of it, if a wall before this one only filled it in (a height in cqH, not taken: hwBeyond, past that wall's far end), is this wall's: it is the something in the distance
+; (this column's cells, copied: its ray was valid, the left one's may not be)
+	ldx dwC
+	beq hwNoClaim
+	lda filled-1,x
+	bne hwNoClaim
+	lda cqH-1,x
+	beq hwNoClaim
+	lda cqH,x
+	sta cqH-1,x
+	sta filled-1,x
+	lda cqPLO,x
+	sta cqPLO-1,x
+	lda cqPHI,x
+	sta cqPHI-1,x
+hwNoClaim:
 	inc dwC
 ; ---- the steady state: the line is set ----
 hwLine:
@@ -735,6 +751,33 @@ hwBeyond:
 	sta hwW+1
 	lda hwWe+2
 	sta hwW+2
+; A column past the wall's far end (its ray meets the line beyond the end: the far vertex's column is rounded, the numbers are not). It is drawn as a filler, so that no column stays empty (the end height,
+; the exact last texture column), but NOT taken: the next edge, or a wall behind, may own it (it was something in the distance, seen past the end of this wall), and a wall that starts right after it takes
+; the columns left of its start that were filled in (hwClaim, below).
+	ldx dwC
+	lda filled,x
+	bne hwBy_next	; an object or a nearer wall holds it
+	lda dwFit
+	cmp #$02
+	beq hwBy_jamb
+	jsr hwTexCol
+	and #$0f
+	tay
+	ldx dwC
+	jmp hwBy_st
+hwBy_jamb:
+	ldy dwJamb
+hwBy_st:
+	lda hwW+2
+	sta cqH,x
+	lda dwPage
+	clc
+	adc cqColHi,y
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+hwBy_next:
+	jmp hwLineNext
 hwFilled:
 	ldx dwC	; an object or a nearer wall holds it: stepped, not drawn
 	lda filled,x

@@ -131,8 +131,11 @@ if (mode === 'frames' && HR) {
     // a third (x $f318, y $08a2, angle 7): the near wall ends at column 23; the edge after it is one column wide and its ray misses it (denom <= 0): column 24 was left empty, the far wall's
     { at: [0x18, 0xf3, 0xa2, 0x08, 0x07], check: H => (H[24] < 6 * HK || H[24] > 10 * HK) ? `column 24 has h=${H[24]} between ${H[23]} and ${H[25]}` : null },
     // a fourth (sector 19, x $2777, y $dca9, angle $23; a user's snapshot): the wall on the left ends at column 19 and the door after it at 39; the last interval of a wall was interpolated to a U clamped at
-    // t = 255, a line too flat, so the last texture columns came out one short and the columns beyond the end held that: the wall's column 10 on 4 screen columns, the door's 14 on 3. Now 10 10 11 11 and 14 15 15.
-    { at: [0x77, 0x27, 0xa9, 0xdc, 0x23], sec: 0x13, check: (H, PLO, PHI) => { const c = i => PHI[i] * 256 + PLO[i]; return (c(18) === c(17) || c(19) !== c(18) || c(38) === c(37) || c(39) !== c(38)) ? `the last texture columns repeat: ${[16, 17, 18, 19, 36, 37, 38, 39].map(i => c(i).toString(16)).join(' ')}` : null; } }];
+    // t = 255, a line too flat, so the last texture columns came out one short and the columns beyond the end held that: the wall's column 10 on 4 screen columns, the door's 14 on 3. Now 10 10 11, the door's first column, and 14 15 and the next wall's first.
+    { at: [0x77, 0x27, 0xa9, 0xdc, 0x23], sec: 0x13, check: (H, PLO, PHI) => { const c = i => PHI[i] * 256 + PLO[i]; return (c(18) === c(17) || c(19) === c(18) || c(38) === c(37) || c(39) === c(38)) ? `the last texture columns repeat: ${[16, 17, 18, 19, 36, 37, 38, 39].map(i => c(i).toString(16)).join(' ')}` : null; } },
+    // a fifth (sector 17, x $13fc, y $f27e, angle $3b; a user's snapshot): the near wall on the left ends at column 34, its ray past the end at column 34; the distant wall that starts at 35 is what that column
+    // sees (the column was the near wall's last one, h = 32, a column of the wall in front of the distance). Past the end a wall's filler is not taken: the next edge owns the column.
+    { at: [0xfc, 0x13, 0x7e, 0xf2, 0x3b], sec: 17, check: H => H[34] >= (H[33] + H[35]) / 2 ? `column 34 has h=${H[34]} (the near wall's end) between ${H[33]} and ${H[35]}` : null }];
   for (const p of poses) {
     const [x0, x1, y0, y1, ang] = p.at;
     const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [x0, x1], _playery: [y0, y1], _playera: ang, _playerSector: p.sec ?? 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };

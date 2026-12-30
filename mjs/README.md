@@ -225,6 +225,13 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
   buffers' rows; the rest holds the data: texture t's 16 columns (51 bytes, none crossing a 256 boundary), the stride rows (20 x 256, page aligned, `$b000-$cfff`, one disk file `PCQDATA`), xlate, the
   raw textures for the overlay (`$e800-$f7ff`). The pass runs with CR = `$7e` (bank 1, no ROM, I/O on); an IRQ there goes through `cqIrqStub`, the vector in bank 1's RAM, which does what the ROM
   entry does and continues at `($0314)`. The pair loop (20 rows, `cqDrawPair`) is in CQCODE2 (the mirrored block at `$2800`).
+- **The 3D view to the HUD** (IRQs 210, 215, 219, 223): the dummy row at 216-223 makes VCBASE the same (40) in both buffers (above), so that the HUD's first row reads the cells 40-79 of the text screen. Buffer 1's
+  dummy row is two 4-line rows (the badlines at 216 and 220), buffer 0's one row of 8; **if the badline at 216 is missed** (the `$d011` of the IRQ 215 lands after cycle ~13 of that line: YSCROLL is still 4) the dummy
+  row runs its 8 lines to the end in buffer 1 too, VCBASE is 80, and the HUD shows its rows one row up for the frame (8 pixels; only in buffer 1: rare). The store was at offset 62 of the handler, so at cycle
+  69-76 (6-13 of the next line in PAL) for a first instruction at cycle 8-15: no margin at the worst jitter. The ack of the raster flag (`asl $d019`, 6 cycles) is now after the stores in the generic path (the IRQs 47 and
+  215) and the first instruction of the other paths: the store is at 63-70, in the middle of its window (after the display of the line ends, before cycle ~14 of the next). Measured with delay put before the store
+  (`build/hudsweep.mjs`: k nops, frames of both buffers in PAL and NTSC, the HUD's pixels against the undelayed frame): the HUD shifts at +6 cycles in PAL before (NTSC: not up to +6), at +12 after (NTSC: +18). The IRQ 223's
+  `$d011` (the HUD's text mode) was at cycle 54-61, where the display of line 223 may not be over (it ends at 55): three nops, 60-67.
 - **2 MHz.** The IRQ 251 (the bottom border) writes `$d030` = 1 and the IRQ 47 writes 0 (so do `_cq_enter` and `_cq_leave`): the C128's fast mode, in which the VIC shows nothing, only in the lines where there is
   nothing to show. `tools/fpstest.mjs <d64> <img> [seconds]` counts the game's frames in 30 s of emulated time (the monitor's stopwatch counts machine cycles): level 1, god mode, walking a loop, PAL / NTSC:
   6.73 / 6.69 fps at 1 MHz, 9.36 / 8.61 with the 2 MHz border, 9.38 / 8.63 now (the 62-cycle NMI).
@@ -260,7 +267,11 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
 - **The texture column** (`TEXINT`): U is exact at an anchor every 4 columns and a straight line between; in the last interval the next anchor is past the wall's far end (numer >= denom, t >= 1), and the
   U there was clamped at t = 255, a line too flat: the last columns came out a texture column short, and the columns drawn beyond the end (a wall runs on to the column of its far vertex, so that no column is
   left empty: `hwBeyond`) held that lagging U, so the last texture column took 3-4 screen columns where the others took 1-2 (a user's snapshot, test-charquad pose 4). Now an anchor past the end switches the wall to
-  the exact U in every column (`hwTexNext`; the same in display_geometry.asm).
+  the exact U in every column (`hwTexNext`; the same in display_geometry.asm). **The columns past the end are fillers**: drawn (the end height, the exact last texture column) so that no column is left
+  empty, but not taken (`filled` stays 0): a ray past the end of a wall meets what is behind it, and the next wall that draws its first valid column copies it into the filler column on its left (`hwInit`: its ray
+  at that column may miss, its own first column does not), so something in the distance is seen there and not the near wall's last column (a user's snapshot: test-charquad poses 4 and 5). Not through
+  `_dwHole` (the next edge starting where this one did): that moved the start of every edge after a wall that ran past its end, and columns of the sectors beyond stayed empty. Over the level-1 walk (971 frames, the
+  fpstest loop) no frame has a column without a wall, and the stored texture column is the exact one in 86% of the columns, the other 14% off by one: the line between two anchors.
 - **The column loop** does no calls in the steady state: the line steps in place, and the column's cells (`cqH`, `filled`, the texture pointer) are stored inline, what `drawColumn` does.
 - **Measured** (the same 104 scenes replayed in the emulator, the render only): the wall code 52,621 -> 33,851 cycles a frame; the whole render 133,834 -> 110,610 (-17.4%). `tools/scenehot.mjs` attributes the cycles to routines.
 

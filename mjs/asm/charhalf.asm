@@ -330,8 +330,11 @@ cqSetIrq:
 ; offset ($1000) in the three blocks of the VIC's memory, and its glyphs are the same, so $d018 and $dd00 (the page of the next band and its block, seen by the c-accesses of the badline) may change in the
 ; middle of a line.
 ; A and X are saved in the code (irqa, irqx), Y is not used (the last IRQ saves it for the tick)
+; The raster flag is acknowledged (asl $d019: the read-modify-write writes the value back first) where it costs the least: in the generic path (the IRQs 47 and 215) AFTER the stores, because the last of them,
+; $d011, makes the next line a badline and must land after the display of this line ends (cycle 56) and before cycle ~14 of the next: with the handler's first instruction at cycle 8-15 it was at 69-76 (6-13
+; of the next line in PAL: no margin: a store at 14 or later misses the badline, the dummy row at 216 runs its 8 lines to the end and VCBASE is 80 for the HUD: the HUD one row too high for a frame),
+; now 63-70. In the other paths it is the first instruction (the next compare line is far enough; the IRQ 223's tick is long).
 cqIrq:
-	asl $d019	; the raster flag: the read-modify-write writes the value back first
 	sta irqa+1
 	stx irqx+1
 	lax $d012
@@ -349,6 +352,7 @@ cqIrq:
 	sta $dd00
 	lda cqTab+2,x
 	sta $d011
+	asl $d019
 	lda #0
 	sta $d030	; (IRQ 47) 1 MHz again before the first badline, at 48: the 2 MHz mode is on from the bottom border (cqLast2) to here; at 215 this is a no-op
 	lda cqLatN
@@ -368,6 +372,7 @@ irqa:
 ; hires ($d016), the face's colour. Line 223: $d011 = text mode with YSCROLL 0 (badlines at 224, 232, 240 and 248, a blank row: the window ends at 250), in the window; the game's tick, and the next IRQ is at 251.
 ; Line 251 (the bottom border): the view's $d016, $d506 and the face's cells again, the next IRQ is the frame's first, at line 47
 cqLast:
+	asl $d019
 	cpx #251
 	bcs cqLast2
 	cpx #223
@@ -395,6 +400,9 @@ cqHud2:
 	ldx #251
 	stx $d012
 	sty cqSY
+	nop
+	nop
+	nop	; ($d011 after the display of line 223 ends: it was at cycle 54-61)
 	sta $d011
 	jsr cqFrame
 	ldy cqSY
@@ -421,6 +429,7 @@ cqCtr:	; the column printCentered centres on: 20, in the HUD's right half 30
 !segment CQMIR
 ; IRQ 51: the $d011 for line 52, and the NMIs on: the timer runs all the time (its phase against the raster is what the sync made), the flags of its underflows since the last frame are cleared first
 cqIrq51:
+	asl $d019
 	lda cqD52
 	sta $d011
 	lda $dd0d
@@ -431,6 +440,7 @@ cqIrq51:
 	jmp irqx
 ; IRQ 210: the NMIs off (the last pair's was at line 207; the next underflow, at 215, would break into the tail of the frame)
 cqIrq210:
+	asl $d019
 	lda #$01
 	sta $dd0d
 	lda cqLatS
