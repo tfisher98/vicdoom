@@ -674,10 +674,13 @@ _removeObjectFromSector:	; .proc _removeObjectFromSector
 ; if (first == o) first = o->next
 ; o->next->prev = o->prev
 ; o->prev->next = o->next
-; note that after the operation, the prev and next pointers are still valid for the sector
+; note that after the operation, the prev and next pointers are still valid for the sector: but not any more once the object is in no list (objSec = $ff, takeObjectOut): its pointers are
+; stale, and applying them again (the missile slot is taken out when the fireball explodes, then moved into the shooter's sector at the next shot) relinks the neighbours it had: an object in
+; two lists, a list that loops back on itself (the renderer's collection of a sector's objects never ended)
 
 	tay
 	lax objSec,y
+	bmi _removeObjectFromSector_top_skip2
 	tya
 	cmp sectorFirstObj,x
 	bne _removeObjectFromSector_top_notfirst

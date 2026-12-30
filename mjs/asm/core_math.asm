@@ -42,7 +42,7 @@ sintab:
 ;      }
 ;      v = e*256 + log2[x&255];
 
-;;;  optimized version : average 55 cycles
+;;;  optimized version : average 55 cycles (log2(0) = $f000: the test costs 6 cycles on the path of 1 <= x < 128, none on the others)
 ;;;  code structure chosen based on branch frequency 
 log2:	; .proc log2
 	sta tmple
@@ -68,10 +68,15 @@ log2_shiftup:
 	dex
 	asl tmple
 	rol
-	beq log2_shiftup2
+	beq log2_shiftup1
 log2_finishedshifting:
 	ldy tmple
 	lda log2tab,y
+	rts
+log2_shiftup1:	; x < 128 (A = 0): only x = 0 has nothing left in tmple; its loop would never end, log2(0) = -16.0 ($f000): below the log of every 8.8 value
+	ldy tmple
+	bne log2_shiftup2
+	ldx #$f0
 	rts
 			; .endproc
 
