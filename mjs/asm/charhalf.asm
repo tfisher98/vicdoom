@@ -157,7 +157,7 @@ cqp_n:
 
 !segment CODE
 ; the automap's buffers: the one drawn is cqBack (the mirrored cqAmClear empties it, cqAmPlot sets pixels in it), shown from the next frame
-; The display takes the buffer at the frame IRQ (IRQ 223: cqFrame sets cqD52 from cqShow, the VIC shows it from line 52 of the next frame): until then the old one is still on the screen, and clearing it
+; The display takes the buffer at the frame IRQ (IRQ 227: cqFrame sets cqD52 from cqShow, the VIC shows it from line 52 of the next frame): until then the old one is still on the screen, and clearing it
 ; (the next update) showed. So this waits for the latch: cqD52 is $7c when buffer 0 is shown, $78 when buffer 1 is (it differs from the old value, the buffers alternate)
 cqAmPresent:
 	lda cqBack
@@ -414,15 +414,15 @@ _drawColumn:
 
 ; The raster IRQs are a CHAIN: the vector (both banks') is cqJmp, a `jmp` in the common RAM (where cqMirror was: it is done with at boot), and each handler sets the low byte of its operand to the next
 ; handler: no compare of the line to find which IRQ this is (the handlers are all in one page, the high byte is set at boot: tools/irqchain.mjs checks it). The frame: 47 (frame start: DEN on, the hidden
-; 8-line row at 48 in the illegal mode; the next IRQ is 51), 51, 210, 215 (the illegal mode, black, from 216), 219 (the HUD's set-up), 223, 227 (the HUD's text mode: its first badline at 228), 251, and 47 again. 47 and 215 are one body, which reads its entry at X = S + 4 of
+; 8-line row at 48 in the illegal mode; the next IRQ is 51), 51, 210, 215 (the illegal mode, black, from 216), 219 (the HUD's set-up, buffer 1's YSCROLL 0), 225 (YSCROLL 4 again), 227 (the HUD's text mode: its first badline at 228), 251, and 47 again. 47 and 215 are one body, which reads its entry at X = S + 4 of
 ; cqTab (generators/charhalf.mjs: the stores of $d018 / $dd00 / $d011 are at cycles 45-67, $d011 last, the one that changes the mode of the line to come); X is also the next compare line (51 and 219: not any more: 215's is 219 too). The
 ; character set is at the same offset ($1000) in the three blocks of the VIC's memory, and its glyphs are the same, so $d018 and $dd00 (the page of the next band and its block, seen by the c-accesses of the
 ; badline) may change in the middle of a line.
 ; A (and X, in the handlers that use it) are saved in the code (irqa, irqx), Y is not used (the last IRQs save it for the tick). The handlers that use A only have their own cell (cqA51 ...).
 ; The stores of $d011 are where the cycles of the old, compared chain had them (the first instruction of a handler is 3 cycles later now, the jmp of cqJmp): the work that was after them (the raster flag's
 ; acknowledge, the face's colour) is before them, in the cycles that the compares were. $d011 makes the next line a badline and must land after the display of this line ends (cycle 56) and before cycle ~14 of the
-; next: with the handler's first instruction at cycle 11-18 of line S it is at 64-71 (the IRQ 47, 215), 62-69 (223, 227): at 77 or later the badline is missed (at 224 and 228: a row of 8 lines runs on, VCBASE is
-; 120 for the HUD: it is one row too low for a frame).
+; next: with the handler's first instruction at cycle 11-18 of line S it is at 64-71 (the IRQ 47, 215). The IRQ 227's mode store (the only timed one after the HUD's rows: the YSCROLL stores are in the IRQs 219 and 225, anywhere in their lines) has a window of more than 22 cycles
+; (measured on complete frames, build/sweep3.mjs: clean from the write at cycle 54 to 76 of line 227, with 12-18 for the first instruction: the pad of 6 nops puts it at 62-68, the middle). Before: the YSCROLL store was in it and the window 9.
 cqIrq215:
 	sta irqa+1
 	stx irqx+1
@@ -495,7 +495,7 @@ cqA210:
 ; lines, 212-219: the character row counter reaches 7 at 219 and VCBASE grows by 40, the next badline is at 220 (YSCROLL stays 4); the IRQ 215 only puts the VIC in the illegal mode (black: the bottom 4 lines of the glyphs
 ; are not zero for nothing: they are, so the lines 216-219 would be black anyway, but the row 220-227 shows the cells 40-79 of the band's page). Buffer 0: VCBASE 0 -> 40 (212-219) -> 80 (220-227: a complete row),
 ; and the IRQ 227 makes the badline at 228 with the text mode: the HUD's rows at 228, 236, 244 (the last one is cut by the window's end at 250). Buffer 1 (VCBASE 40 -> 80 at 219) must not have a second complete row:
-; the IRQ 223 stores YSCROLL 0 (cqD52 is $78 for it, $7c for buffer 0: no change), a badline at 224 splits the row, and 227 gives the one at 228. Line 219: the HUD's set-up in the black rows: matrix $0400 and
+; the IRQ 219 stores YSCROLL 0 (cqD52 is $78 for it, $7c for buffer 0: no change): no badline at 220 (the black rows are idle), the one at 224 starts the second row, the IRQ 225 stores YSCROLL 4 and the badline at 228 splits it (VCBASE stays), 227 gives the text mode. Line 219: the HUD's set-up in the black rows: matrix $0400 and
 ; character set $2000 ($d018), the VIC's bank 0 ($dd00 and $d506 bit 6 off), hires ($d016). Line 227: $d011 = text mode with YSCROLL 4, in the window; the game's tick, and the next IRQ is at 251. Line 251 (the
 ; bottom border): the view's $d016 and $d506; the next IRQ is the frame's first, at line 47
 cqIrq251:
@@ -517,25 +517,16 @@ cqA251:
 cqIrq219:	; (the body is out of the page of the entries: not a timed one)
 	sta cqA219+1
 	jmp cqHud219
-cqIrq223:	; (A only) $d011 for the badline at 224: buffer 0 keeps the black rows' (YSCROLL 4: no badline), buffer 1 YSCROLL 0
-	sta cqA223+1
+cqIrq225:	; (A only) YSCROLL 4 again, for the badline at 228 (buffer 1 has had YSCROLL 0 since the IRQ 219: the badline at 224): after that badline and before 227, not timed
+	sta cqA225+1
 	lda #<cqIrq227
 	sta cqJmp+1
 	asl $d019
 	lda #227
 	sta $d012
-	bit $ea
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop	; (19 cycles: $d011 for the badline at 224, in the middle of its measured window)
-	lda cqD52
+	lda #$7c
 	sta $d011
-cqA223:
+cqA225:
 	lda #0
 	rti
 cqIrq227:
@@ -552,7 +543,10 @@ cqIrq227:
 	nop
 	nop
 	nop
-	nop	; (11 cycles; the store at 58-65: the window of the badline at 228 is 52-66 (measured: build/hudsweep2.mjs), the old 15 cycles were at its late edge)
+	nop
+	nop
+	nop	; (15 cycles: the store's write at 62-68 of line 227, the middle of its window 54-76: build/sweep3.mjs)
+cqIrq227st:
 	sta $d011
 	jsr cqFrame
 	ldy cqSY
@@ -560,11 +554,13 @@ cqIrq227:
 cqSY:
 	!byte 0
 cqHud219:
-	lda #<cqIrq223
+	lda #<cqIrq225
 	sta cqJmp+1
 	asl $d019
-	lda #223
+	lda #225
 	sta $d012
+	lda cqD52	; YSCROLL for the rows after the view: buffer 0 keeps 4 (the badline at 220), buffer 1 takes 0 (no badline until 224): after the badline at 216 and before 220, not timed
+	sta $d011
 	lda #$19
 	sta $d018
 	lda cqHudDD
@@ -812,12 +808,12 @@ cqsy_t:
 ; the start of the frame: the tick takes a good part of a frame, which made the IRQs of the first bands late (the first rows of the view were wrong). The tick is bank 0's code and data (the music), so
 ; this handler's copy goes to bank 0 for it and back (the CR it interrupted: the game's, or the pass's $7e)
 cqFrame:
-	lda #$7c	; buffer 0: a badline at 52 keeps VCBASE at 0, and the rows after the view keep YSCROLL 4 (the IRQ 223 stores it again)
+	lda #$7c	; buffer 0: a badline at 52 keeps VCBASE at 0, and the rows after the view keep YSCROLL 4 (the IRQ 225 stores it again)
 	ldy cqShow
 	beq cqf_0
-	lda #$78	; buffer 1: no badline at 52 (the hidden row's 8 lines make VCBASE 40), YSCROLL 0 from 223 on (a badline at 224 splits the rows 220-227)
+	lda #$78	; buffer 1: no badline at 52 (the hidden row's 8 lines make VCBASE 40), YSCROLL 0 from the IRQ 219 on (no badline until the one at 224)
 cqf_0:
-	sta cqD52	; the $d011 of the IRQ 51 and the IRQ 223
+	sta cqD52	; the $d011 of the IRQ 51 and the IRQ 219
 	lda $ff00
 	pha
 	lda #CQ_CFG_GAME
