@@ -1573,6 +1573,8 @@ dob_item:
 !ifopt HALFRES=1
 	lda cqTypeCol,y	; the colour of the pattern 11 in the cells of the object's columns
 	sta cqObjCol
+	and #$07
+	sta cqObjC7
 !endif
 	lda _drawObject_args
 	beq dob_u

@@ -38,12 +38,12 @@ if (mode === 'frames' && HR) {
       const drawn = rm[S.cqShow], objPairs = new Set(calls.map(c => c.x >> 1)), col = x => pgCol(rm[S.cqPHI + x]); let n = 0, bad = 0;
       for (let i = 0; i < 40; i++) {
         if (objPairs.has(i)) continue;
-        const want = rm[S.cqH + 2 * i + 1] > 0 && col(2 * i + 1) !== 0xff ? col(2 * i + 1) : rm[S.cqH + 2 * i] > 0 && col(2 * i) !== 0xff ? col(2 * i) : null;
-        if (want === null) continue; n++;      // (the right column's colour, else the left's: a colourless texture has none; with neither the cell stays: not checked)
+        const want = rm[S.cqH + 2 * i + 1] > 0 && col(2 * i + 1) > 8 ? col(2 * i + 1) : rm[S.cqH + 2 * i] > 0 && col(2 * i) > 8 ? col(2 * i) : 0x08;
+        n++; if (want > 8) colourPairs++;      // (the right column's colour, else the left's: a colourless texture has none; with neither the cell stays: not checked)
         if (rm[0xd800 + drawn + i] !== want) { bad++; if (bad < 4) console.log(`  pair ${i}: cell ${rm[0xd800 + drawn + i]}, wanted ${want}`); }
       }
       console.log(`frame ${hit}: colour cells of the buffer drawn (${drawn}): ${n} pairs checked, ${bad} wrong`);
-      if (bad) fails.push(`frame ${hit}: ${bad} of ${n} pairs have another colour than their texture's`); colourPairs += n;
+      if (bad) fails.push(`frame ${hit}: ${bad} of ${n} pairs have another colour than their texture's`); 
     }
     if (v.bad && process.env.HRCALLS) console.log(calls.map(c => `${c.x}:h${c.h}:t${c.tex}.${c.ti}:y${c.sy}+${c.ht}:c${c.curY}`).join(' '));
     if (v.bad && calls.length) {      // which call: each one alone on the wall codes, asm against model
@@ -72,7 +72,7 @@ if (mode === 'frames' && HR) {
     let cr = 0x0e; const cpu = new CPU(m0);
     cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : a >= 0x4000 && (a < 0xd800 || a >= 0xdc00) && (cr & 0x40) ? m1[a] : m0[a]; };
     cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a >= 0x4000 && (a < 0xd800 || a >= 0xdc00) && (cr & 0x40)) m1[a] = v; else m0[a] = v; };
-    const goHits = []; const trace = []; const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; trace.length = 0; try { cpu.run([0x0300], 5e7, c => { trace.push(c.pc); if (trace.length > 60) trace.shift(); if (c.pc === S.cqod_go) goHits.push(m0[S.cqCOL]); }); } catch (e) { console.log('call failed:', e.message, 'trace', trace.map(p => p.toString(16)).join(' '), 'start', pc.toString(16), 'A', aa); throw e; } };
+    const goHits = []; const trace = []; const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; trace.length = 0; try { cpu.run([0x0300], 5e7, c => { trace.push(c.pc); if (trace.length > 60) trace.shift(); if (c.pc === S.cqod_go) goHits.push({ cell: m0[S.cqCOL], k0: c.x, k1: m0[S.cqoK1], v: m0[S.cqoV], ra: m0[S.cqRA], rb: m0[S.cqRB], ht: m0[S.cqoHt], hh: m0[S.cqoH] }); }); } catch (e) { console.log('call failed:', e.message, 'trace', trace.map(p => p.toString(16)).join(' '), 'start', pc.toString(16), 'A', aa); throw e; } };
     m0[S.cqBack] = 0;     // the code draws into columns 0..39
     const codes = Array.from({ length: NB }, (_, j) => Array.from(m1.subarray(BAND_PAGE[j], BAND_PAGE[j] + 40)));
     let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
@@ -82,10 +82,11 @@ if (mode === 'frames' && HR) {
     for (let i = 0; i < 51; i++) if (m1[BLANK + i] !== 0) setBad++;
     console.log(`object sets: ${setBad} bytes differ from the model`); if (setBad) fails.push(`the object sets: ${setBad} bytes differ from the model`);
     // 120 objects: a type (the pieces' halves, heights and the full one), a height 1..255, 1 to 9 consecutive columns (now and then one left out: a lone column), each column a call, the flush at the end of the object
-    let cn = 0, cbad = 0;
+    let cn = 0, cbad = 0, msplit = 0xff; const mlist = [], mcells = Array.from({ length: 80 }, () => [0x08, 0x0a, 0x0c, 0x0d, 0x0b, 0x09][rnd(6)]);      // the cells as the walls left them: $08 none, else a colour
+    for (let q = 0; q < 80; q++) m0[0xd800 + q] = mcells[q]; m0[S.cqSplitB] = 0xff; m0[S.cqClN] = 0;
     for (let k = 0; k < 120; k++) {
       const ty = OBJ_TYPES[rnd(OBJ_TYPES.length)], oc = hrtypecol()[ty], h = 1 + rnd(255), tex = objTex(ty), sy = objHalf(ty), ht = objHt(ty), w = objW(ty) || 16;
-      let x = rnd(80); const n = 1 + rnd(9); m0[S.cqObjCol] = oc; goHits.length = 0; for (let q = 0; q < 80; q++) m0[0xd800 + q] = 0x55;
+      let x = rnd(80); const n = 1 + rnd(9); m0[S.cqObjCol] = oc; m0[S.cqObjC7] = oc & 7; goHits.length = 0;
       for (let j = 0; j < n && x < 80; j++, x++) {
         if (j > 0 && rnd(6) === 0) continue;
         const a = { x, h, tex, ti: rnd(w), sy, ht };
@@ -93,13 +94,39 @@ if (mode === 'frames' && HR) {
         call(S._drawColumnTransparent, h); overlayColumnHR(codes, a);
       }
       call(S.cqoFlush);
-      for (const cell of goHits) { cn++; if (oc !== 0xff && m0[0xd800 + cell] !== oc) cbad++; if (oc === 0xff && m0[0xd800 + cell] !== 0x55) cbad++; }
+      for (const hh of goHits) {      // the model of the clash rule (asm/charhalf.asm cqoDraw, cqClash): no colour yet: the object's; the same: nothing; else the pair and colour to the list, the split the band of the top; the list full: the object's colour in A
+        cn++; if (oc === 0xff || Math.min(hh.ra, hh.rb) === 0xff) continue; const cur = mcells[hh.cell] & 7;      // (nothing lit in the pair: the cell stays)
+        const off = ((16 - hh.ht + Math.min(hh.ra, hh.rb)) * hh.hh + 8) >> 5, vis = hh.v === 2 || off <= hh.k1;      // (a clash whose first lit row is below the last row drawn shows nothing: neither listed nor stored)
+        if (cur === 0) mcells[hh.cell] = oc; else if (cur === (oc & 7)) { } else if (mlist.length >= 32) mcells[hh.cell] = oc; else if (!vis) { } else if (mlist.length < 32) { mlist.push([hh.cell, oc]); } else mcells[hh.cell] = oc;
+      }
     }
+    for (let q = 0; q < 80; q++) if (m0[0xd800 + q] !== mcells[q]) cbad++;
+    if (m0[S.cqClN] !== mlist.length) cbad++;
+    mlist.forEach(([cell, c], i) => { if (m0[S.cqClP + i] !== cell || m0[S.cqClC + i] !== c) cbad++; });
+    console.log(`clashes: ${mlist.length} listed, split at band ${m0[S.cqSplitB] === 0xff ? 'none' : m0[S.cqSplitB]}`);
     let bad = 0; for (let j = 0; j < NB; j++) for (let i = 0; i < 40; i++) if (m1[BAND_PAGE[j] + i] !== codes[j][i]) bad++;
     console.log(`drawColumnTransparent: 120 random objects, ${bad} cells differ from the model`);
     if (bad) fails.push(`drawColumnTransparent: ${bad} cells differ from the model`);
     console.log(`object colours: ${cn} pair draws, ${cbad} without the object's colour in the cell`);
     if (cbad || !cn) fails.push(`object colours: ${cbad} of ${cn} pair draws left another colour in the cell`);
+    // the split's band: a single column of an object on blank bands, over a cell of another colour: the band the clash records is the topmost band the column changed (the model's), none if it changed none
+    {
+      let sn = 0, sbad = 0, none = 0;
+      for (let k = 0; k < 400; k++) {
+        const ty = OBJ_TYPES[rnd(OBJ_TYPES.length)], oc = hrtypecol()[ty]; if (oc === 0xff || ty === 26) continue;      // (the full-height sheet, type 26: its top row is taken as lit, not tabled)
+        const h = 8 + rnd(248), tex = objTex(ty), sy = objHalf(ty), ht = objHt(ty), w = objW(ty) || 16, x = rnd(80), a = { x, h, tex, ti: rnd(w), sy, ht };
+        for (let j = 0; j < NB; j++) { m1.fill(0, BAND_PAGE[j], BAND_PAGE[j] + 40); for (let i = 0; i < 40; i++) codes[j][i] = 0; }
+        for (let q = 0; q < 80; q++) m0[0xd800 + q] = 0x08; m0[0xd800 + (x >> 1)] = 8 | ((oc & 7) ^ 1 || 2);
+        m0[S.cqObjCol] = oc; m0[S.cqObjC7] = oc & 7; m0[S.cqSplitB] = 0xff; m0[S.cqClN] = 0;
+        m0[S.dct_curX] = (a.x - 40) & 255; m0[S.dct_texIndex] = a.tex; m0[S.dct_texI] = a.ti; m0[S.dct_texYStart] = sy; m0[S.dct_texYEnd] = ht;
+        call(S._drawColumnTransparent, h); overlayColumnHR(codes, a); call(S.cqoFlush);
+        let top = 0xff; for (let j = NB - 1; j >= 0; j--) if (codes[j][x >> 1] !== 0) top = j;
+        sn++; if (top === 0xff) none++;
+        if (m0[S.cqSplitB] !== top || m0[S.cqClN] !== (top === 0xff ? 0 : 1)) { sbad++; if (sbad < 6) console.log(`  split: type ${ty} h ${h} column ${x} piece ${sy}/${ht}: band ${m0[S.cqSplitB]} (${m0[S.cqClN]} listed), the model's top band ${top}`); }
+      }
+      console.log(`split band: ${sn} single columns (${none} with nothing lit), ${sbad} with another band than the topmost lit`);
+      if (sbad || sn < 100) fails.push(`split band: ${sbad} of ${sn} columns differ from the topmost lit band`);
+    }
     {      // the pass (_cq_present) on made-up columns, both buffers: the demons' textures (14-16) among others, a quarter of the columns empty: each pair's cell is its right column's texture's colour, the left's if the right is empty
       const { COLOFF: CO2 } = await import('./generators/charhalf.mjs'); let wn = 0, wbad = 0;
       for (const b of [0, 40]) {
@@ -109,11 +136,11 @@ if (mode === 'frames' && HR) {
           tx[x] = tex; hs[x] = rnd(4) === 0 ? 0 : 10 + rnd(20); m0[S.cqH + x] = hs[x]; m0[S.cqPHI + x] = at >> 8; m0[S.cqPLO + x] = at & 255;
         }
         for (let q = 0; q < 80; q++) m0[0xd800 + q] = 0x55;
-        m0[S._numTransparent] = 0;      // (no object of the dump's frame is drawn over the cells)
+        m0[S._numTransparent] = 0; m0[S.cqSplitB] = 0xff; m0[S.cqClN] = 0;      // (no object of the dump's frame is drawn over the cells)
         call(S._cq_present);
         for (let i = 0; i < 40; i++) {
           const pc = t => PGCOL[(TEXPAGES[t] >> 10) - 0x10]; wn++;
-          const w = hs[2 * i + 1] > 0 && pc(tx[2 * i + 1]) !== 0xff ? pc(tx[2 * i + 1]) : hs[2 * i] > 0 && pc(tx[2 * i]) !== 0xff ? pc(tx[2 * i]) : 0x55, want = tx[2 * i + 1], got = m0[0xd800 + b + i]; if (got !== w) { wbad++; if (wbad < 4) console.log(`  buffer ${b}, pair ${i}: cell ${got}, wanted ${w} (texture ${want})`); }
+          const w = hs[2 * i + 1] > 0 && pc(tx[2 * i + 1]) > 8 ? pc(tx[2 * i + 1]) : hs[2 * i] > 0 && pc(tx[2 * i]) > 8 ? pc(tx[2 * i]) : 0x08, want = tx[2 * i + 1], got = m0[0xd800 + b + i]; if (got !== w) { wbad++; if (wbad < 4) console.log(`  buffer ${b}, pair ${i}: cell ${got}, wanted ${w} (texture ${want})`); }
         }
       }
       console.log(`wall colours (the pass): ${wn} pairs, ${wbad} wrong`);

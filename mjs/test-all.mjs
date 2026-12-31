@@ -47,6 +47,7 @@ if (CQ) {
 if (process.env.HEADLESS === '1') step('pickups: every type, near and far, armor, ammunition, health, weapons, keys, the object, the message (4000 cases against the C rules)', () => node('test-pickups.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('the sector lists of the objects: moves and removals against a model', () => node('test-objlists.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('a door that shuts on a monster kills it (and only it)', () => node('test-doors.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+if (process.env.HEADLESS === '1') step('the colour clash: chip B (the flush with the clash list), the split line and vector, the VIC chip bit', () => node('test-clash.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('a switch is lit while its door is open (the end-of-level one once pressed)', () => node('test-switch.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('an object far away is drawn (the width round(h * k / 8), at least a column, odd or even)', () => node('test-objfar.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1' && process.env.HALFRES === '1') step('the melt of the HALFRES view (a win and a death)', () => node('test-melt.mjs', [NEW, IMG]).trim().split('\n').at(-1));

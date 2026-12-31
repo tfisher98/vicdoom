@@ -17,11 +17,29 @@ CQ_CFG_B1 = $7e
 CQ_CFG_B1W = $7f	; the same without I/O: RAM at $d000-$dfff
 CQ_CFG_GAME = $3e	; bank 0, I/O, no ROM at all (the KERNAL mode is $0e: the KERNAL ROM over $c000-$ffff)
 CQ_TEXSRC = $a000
-cqPIX = $3000	; the expander's work area (bank 0 only: in CQLOW's space, which this build does not use)
-cqTUA = $3020
-cqTLA = $3040
-cqBUA = $3060
-cqBLA = $3080
+cqPIX = $3400	; the expander's work area (bank 0 only: in CQLOW's space, above the code that CQCODE has there)
+cqTUA = $3420
+cqTLA = $3440
+cqBUA = $3460
+cqBLA = $3480
+; the colour clash's data (bank 0 only, in CQLOW's space too)
+cqStg = $3500	; the staging buffer of the copy to chip B, by cell (80)
+cqClP = $3550	; the clashes of a frame: the cell and the colour (CQ_CLMAX each), in the order of drawing
+cqClC = $3570
+cqSplitB = $3590	; the split of the buffer being drawn, in bands: $ff none
+cqClN = $3591
+cqFE = $3592
+cqObjC7 = $3593	; the colour of the object being drawn (0-7)
+cqoR = $3594	; the first lit row of the object column recorded (from the top of its piece; $ff: a blank column), the waiting column's, and of the two columns of the pair being drawn
+cqpR = $3595
+cqRA = $3596
+cqRB = $3597
+cqoR0 = $3598	; the smaller of the pair's
+cqmL = $3599	; the multiply of cqClash: the multiplicand, the sum, the multiplier
+cqmH = $359a
+cqaL = $359b
+cqaH = $359c
+cqrC = $359d
 
 ; The common RAM is the bottom 1K ($d506 = $04; zero page, stack, $0200-$03ff): the only RAM both banks see. Everything else the display touches from both banks is MIRRORED: the code and tables of $2400-$2fff
 ; are copied into bank 1 at the same addresses at boot (cqMirror: the 3K of $2400-$2fff, which hold nothing else), so an instruction after a write to $ff00 is the same byte in either bank, and an IRQ or NMI runs the copy of its handler in the bank it interrupted
@@ -48,6 +66,16 @@ cqJmp = cqMirror	; the IRQ vector of the game mode (both banks): a jmp in the co
 cqCol = CQV + 74	; the colour RAM cells of the view and of the HUD's first row (the level name): $0e (multicolour with the colour blue / light blue in the HUD) or $01 (the automap: white, not multicolour)
 ; The colour of a column pair: the colour RAM cell of the char column is the colour of the pattern 11 (8 + the colour), chosen by the texture drawn in it. The VIC reads the cells 0-39 for buffer 0 and 40-79 for buffer 1 (its VCBASE
 ; is 40) and the HUD's rows 80, 120, 160, so each buffer has its own cells and the pass writes the ones of the buffer it draws (cqCOL, the column + 0 or 40): nothing is copied
+
+; The colour clash of a transparent object over a wall (or an object) of another colour in the same column pair, partly solved with the C128's SECOND colour RAM chip: the port $01's bit 0 is the chip the CPU sees at $d800 and bit 1 the chip the VIC
+; shows (measured in VICE: build/colorbank.mjs; the port is $73 at the boot: both 1: chip 1 = A, the one everything uses; chip 0 = B). The cells of a clash are written to B only (cqFlushB, after the drawing: B is a copy of A's cells of the buffer drawn with the
+; clashes' colours over them, staged in cqStg so that the chips are never accessed between two port writes), the VIC is switched to B by a raster IRQ (cqIrqSpl) from the band of the highest top of a clashing object on, and back to A before the HUD (IRQ 219).
+; The split, in bands (0-39, >= 40: none), is made while drawing (cqSplitB), kept per buffer (cqSplS0/1) and latched with the buffer to show (cqFrame: the IRQ's line and vector).
+CQ_CLMAX = 32	; the clashes of a frame that are kept (more: the object's colour goes over the wall's in A, as without B)
+cqSplS0 = cqJmp + 3	; the split of buffer 0 and of buffer 1 (the common RAM that was cqMirror's code: free after the boot)
+cqSplS1 = cqJmp + 4
+cqSplVec = cqJmp + 5	; the IRQ 51's next: the split's IRQ or the IRQ 210, and the line of it (53 + 4 * the band: the line after the badline of the band before)
+cqSplRas = cqJmp + 6
 
 !segment ZEROPAGE
 cqH1 = $f9
@@ -121,25 +149,28 @@ cqp_l:
 	sta cqTCB
 	lda cqPHI+1,x
 	sta cqTCB+1
-	ldx cqH2	; the colour RAM cell of the pair (the buffer's own): the colour of the texture of its right column; if the right has no wall or its texture has no colour of its own ($ff: no pixel of the pattern 11), the left's; if neither has one the cell stays
+	ldx cqH2	; the colour RAM cell of the pair (the buffer's own): the colour of the texture of its right column; if the right has no wall or its texture has no colour of its own ($08: no pixel of the pattern 11), the left's; else $08 (colour 0, still multicolour)
 	beq cqp_a
 	lsr
 	lsr	; the texture's page / 1K
 	tax
 	lda cqPgCol-16,x
-	bpl cqp_s
+	cmp #$09
+	bcs cqp_s
 cqp_a:
 	ldx cqH1
-	beq cqp_n
+	beq cqp_e
 	lda cqTCA+1
 	lsr
 	lsr
 	tax
 	lda cqPgCol-16,x
-	bmi cqp_n
+	cmp #$09
+	bcs cqp_s
+cqp_e:
+	lda #$08
 cqp_s:
 	sta $d800,y
-cqp_n:
 	jsr cqDrawPair
 	ldy cqCOL
 	iny
@@ -149,6 +180,20 @@ cqp_n:
 	sta $ff00
 	jsr cqSwApply	; the lit switches' cells
 	jsr _drawTransparentObjects	; over the walls just drawn
+	lda cqSplitB	; a clash: chip B gets this buffer's cells (A's, the clashes' colours over them)
+	cmp #40
+	bcs cqp_nf
+	jsr cqFlushB
+cqp_nf:
+	lda cqBack	; the split of the buffer drawn is shown with it
+	beq cqp_s0
+	lda cqSplitB
+	sta cqSplS1
+	jmp cqp_sd
+cqp_s0:
+	lda cqSplitB
+	sta cqSplS0
+cqp_sd:
 	lda cqBack
 	sta cqShow	; the buffer just drawn is the one to show from the next frame
 	eor #40
@@ -175,7 +220,10 @@ cqamp_w:
 
 ; start of a frame: no columns
 _cq_clear:	; cqH[0..79] = 0: x = 9..0 and the 8 strides of 10 (BV_W = 80)
+	lda #$ff	; no split, no clash yet
+	sta cqSplitB
 	lda #0
+	sta cqClN
 	ldx #BV_W/8-1
 cqk_l:
 	sta cqH,x
@@ -460,7 +508,7 @@ irqa:
 ; IRQ 51: the $d011 for line 52, and the NMIs on: the timer runs all the time (its phase against the raster is what the sync made), the flags of its underflows since the last frame are cleared first
 cqIrq51:
 	sta cqA51+1
-	lda #<cqIrq210
+	lda cqSplVec
 	sta cqJmp+1
 	asl $d019
 	lda cqD52
@@ -468,7 +516,7 @@ cqIrq51:
 	lda $dd0d
 	lda #$81
 	sta $dd0d
-	lda #210
+	lda cqSplRas
 	sta $d012
 cqA51:
 	lda #0
@@ -529,6 +577,9 @@ cqIrq225:	; (A only) YSCROLL 4 again, for the badline at 228 (buffer 1 has had Y
 cqA225:
 	lda #0
 	rti
+cqIrqSpl:	; the split (cqSplB: out of the page of the entries)
+	sta cqASpl+1
+	jmp cqSplB
 cqIrq227:
 	sta irqa+1
 	stx irqx+1
@@ -554,6 +605,9 @@ cqIrq227st:
 cqSY:
 	!byte 0
 cqHud219:
+	lda $01	; the VIC shows chip A again (the HUD's colours are there)
+	ora #$02
+	sta $01
 	lda #<cqIrq225
 	sta cqJmp+1
 	asl $d019
@@ -570,6 +624,18 @@ cqHud219:
 	lda #$04
 	sta $d506
 cqA219:
+	lda #0
+	rti
+cqSplB:	; the body of the IRQ of the split: the VIC reads the colours from chip B (bit 1 of the port = 0) from the next badline on
+	lda #<cqIrq210
+	sta cqJmp+1
+	asl $d019
+	lda #210
+	sta $d012
+	lda $01
+	and #$fd
+	sta $01
+cqASpl:
 	lda #0
 	rti
 !segment CODE
@@ -599,6 +665,147 @@ cqsa_n:
 	bpl cqsa_l
 cqsa_r:
 	rts
+
+!segment CQCODE
+; The colour of the object clashes with the pair's (the cell X, in chip A): the cell and the colour go to the list of the clashes, and the split is the band of the object's top if that is higher. Carry set on return: the list is full (the caller
+; stores the colour in chip A, over the other's). Keeps X. Clobbers A Y
+cqClash:
+	ldy cqClN
+	cpy #CQ_CLMAX
+	bcc cqcl_go
+	rts	; full: carry is set
+cqcl_go:
+	lda cqoV	; the band of the pair's first lit row: the pieces of the lower pages: R + (16 - ht + r0) * h / 32 (a row of a piece is h / 32 bands; beyond the last row drawn, K1: nothing of the pair is visible);
+	cmp #$02	; the full-height piece (V = 2, both pages): R - 1 - the last row (its top row is taken as lit)
+	bne cqcl_lo
+	lda #CQ_R-1
+	sec
+	sbc cqoK1
+	jmp cqcl_ap
+cqcl_lo:
+	lda #0
+	sta cqaL
+	sta cqaH
+	sta cqmH
+	lda cqoH
+	sta cqmL
+	lda #16	; the piece's first lit row counts from the top of the 16 rows of the page: 16 - ht + r0 rows of h / 16 pixels
+	sec
+	sbc cqoHt
+	clc
+	adc cqoR0
+	sta cqrC
+cqcl_m:
+	lsr cqrC
+	bcc cqcl_s
+	clc
+	lda cqaL
+	adc cqmL
+	sta cqaL
+	lda cqaH
+	adc cqmH
+	sta cqaH
+cqcl_s:
+	asl cqmL
+	rol cqmH
+	lda cqrC
+	bne cqcl_m
+	clc	; a band shows the row from a quarter of it on: (n * h + 8) / 32
+	lda cqaL
+	adc #8
+	sta cqaL
+	lda cqaH
+	adc #0
+	sta cqaH
+	lda cqaL
+	lsr
+	lsr
+	lsr
+	lsr
+	lsr
+	sta cqmL
+	lda cqaH
+	asl
+	asl
+	asl
+	ora cqmL
+	cmp cqoK1
+	beq cqcl_v
+	bcs cqcl_k
+cqcl_v:
+	clc
+	adc #CQ_R
+cqcl_ap:
+	pha
+	ldy cqClN
+	txa
+	sta cqClP,y
+	lda cqObjCol
+	sta cqClC,y
+	inc cqClN
+	pla
+	cmp cqSplitB
+	bcs cqcl_k
+	sta cqSplitB
+cqcl_k:
+	clc
+cqcl_r:
+	rts
+
+; Chip B (the spare colour RAM; the VIC shows it from the split on) := chip A's cells of the buffer just drawn, the clashes' colours over them. Chip A is read into cqStg (the CPU sees A: the port's bit 0 is 1), the clashes are put over it (in the order of
+; drawing: the later wins), the CPU is switched to B (bit 0 := 0: dec $01 is one instruction, so a raster IRQ that changes bit 1 in between cannot lose a change), cqStg is written, and the CPU is back on A (inc $01). Four cells a pass (the cells x, x + 10, x + 20,
+; x + 30: the buffer's 40 cells, x from cqBack to cqBack + 9): 45 cycles for 4. Clobbers A X Y
+cqFlushB:
+	lda cqBack
+	tax
+	clc
+	adc #10
+	sta cqFE
+cqfb_a:
+	lda $d800,x
+	sta cqStg,x
+	lda $d80a,x
+	sta cqStg+10,x
+	lda $d814,x
+	sta cqStg+20,x
+	lda $d81e,x
+	sta cqStg+30,x
+	inx
+	cpx cqFE
+	bcc cqfb_a
+	ldy #0
+	cpy cqClN
+	bcs cqfb_w
+cqfb_c:
+	ldx cqClP,y
+	lda cqClC,y
+	sta cqStg,x
+	iny
+	cpy cqClN
+	bcc cqfb_c
+cqfb_w:
+	dec $01
+	lda cqBack
+	tax
+cqfb_b:
+	lda cqStg,x
+	sta $d800,x
+	lda cqStg+10,x
+	sta $d80a,x
+	lda cqStg+20,x
+	sta $d814,x
+	lda cqStg+30,x
+	sta $d81e,x
+	inx
+	cpx cqFE
+	bcc cqfb_b
+	inc $01
+	rts
+
+; the first lit row of every column of every piece of the object sets (generators/charhalf.mjs hrfirstlit): [set * 32 + half * 16 + column], counted from the top of the piece's rows; $ff: a blank column
+cqLit:
+	!gen hrfirstlit
+!segment CODE
 
 !segment CQMIR
 
@@ -814,6 +1021,26 @@ cqFrame:
 	lda #$78	; buffer 1: no badline at 52 (the hidden row's 8 lines make VCBASE 40), YSCROLL 0 from the IRQ 219 on (no badline until the one at 224)
 cqf_0:
 	sta cqD52	; the $d011 of the IRQ 51 and the IRQ 219
+	lda cqSplS0	; the split of the buffer shown: the line of its IRQ (the one after the badline of the band before) and the IRQ 51's next
+	cpy #0
+	beq cqf_s
+	lda cqSplS1
+cqf_s:
+	cmp #40
+	bcs cqf_n
+	asl
+	asl
+	adc #53
+	sta cqSplRas
+	lda #<cqIrqSpl
+	sta cqSplVec
+	jmp cqf_d
+cqf_n:
+	lda #210
+	sta cqSplRas
+	lda #<cqIrq210
+	sta cqSplVec
+cqf_d:
 	lda $ff00
 	pha
 	lda #CQ_CFG_GAME
@@ -969,6 +1196,16 @@ _cq_enter:
 	sei
 	lda #$80
 	sta cqActive
+	lda $01
+	ora #$03	; the CPU and the VIC take colour RAM chip A
+	sta $01
+	lda #$ff
+	sta cqSplS0
+	sta cqSplS1
+	lda #210
+	sta cqSplRas
+	lda #<cqIrq210
+	sta cqSplVec
 	lda $d011
 	sta cqSave
 	lda $d012
@@ -1120,7 +1357,9 @@ _cq_leave:
 ; Two columns make a char: the even one waits for its partner (the next column of the same object), a lone one is drawn with a blank partner; cqoFlush (_drawObject_ret) draws the one that is waiting.
 _drawColumnTransparent:
 	cmp #0
-	beq cqo_rts
+	bne cqo_nz
+	rts
+cqo_nz:
 	sta cqoH
 	lda dct_curX
 	clc
@@ -1148,6 +1387,29 @@ _drawColumnTransparent:
 	inx
 cqo_v:
 	stx cqoV
+	lda #0	; the first lit row of this column of the piece: cqLit[the set * 32 + the half * 16 + the column] (the full-height piece, V = 2: not tabled, the top row counts as lit)
+	cpx #2
+	beq cqo_r
+	lda dct_texIndex
+	sec
+	sbc #CQ_NTEX
+	asl
+	asl
+	asl
+	asl
+	asl
+	cpx #1
+	bne cqo_h
+	ora #$10
+cqo_h:
+	sta cqoR
+	lda dct_texI
+	and #$0f
+	ora cqoR
+	tay
+	lda cqLit,y
+cqo_r:
+	sta cqoR
 	lda cqoX
 	lsr
 	bcs cqo_odd
@@ -1165,6 +1427,8 @@ cqo_v:
 	sta cqpHt
 	lda cqoV
 	sta cqpV
+	lda cqoR
+	sta cqpR
 cqo_rts:
 	rts
 ; an odd column: the pair with the one that waits (the same object: the column before, the same height and routine), or alone
@@ -1194,6 +1458,10 @@ cqo_odd:
 	sta cqTCB+1
 	lda #$ff
 	sta cqpX
+	lda cqpR
+	sta cqRA
+	lda cqoR
+	sta cqRB
 	jmp cqoDraw
 cqo_alone:
 	jsr cqoFlush
@@ -1205,6 +1473,10 @@ cqo_alone:
 	sta cqTCB
 	lda cqoPg
 	sta cqTCB+1
+	lda #$ff
+	sta cqRA
+	lda cqoR
+	sta cqRB
 	jmp cqoDraw
 
 ; the column that waits, alone (its partner is blank); nothing waits afterwards. Called at the end of an object, and by the columns
@@ -1237,6 +1509,10 @@ cqoFlush:
 	sta cqoX
 	lda #$ff
 	sta cqpX
+	lda cqpR
+	sta cqRA
+	lda #$ff
+	sta cqRB
 	jsr cqoDraw
 	pla
 	sta cqoX
@@ -1298,9 +1574,26 @@ cqod_b:
 	rts	; the piece is below the last row
 cqod_go:
 	stx cqoK0
-	ldx cqCOL
-	lda cqObjCol	; the object is drawn here: its colour is the pair's from now on (over the wall's); $ff: it has none of its own (no pixel of the pattern 11)
+	lda cqObjCol	; $ff: the object has no colour of its own (no pixel of the pattern 11): the cell stays
 	bmi cqod_nc
+	lda cqRA	; the pair's first lit row: the smaller of its two columns' ($ff: a blank column); none lit: the pair's colour stays
+	cmp cqRB
+	bcc cqod_m
+	lda cqRB
+cqod_m:
+	cmp #$ff
+	beq cqod_nc
+	sta cqoR0
+	ldx cqCOL
+	lda $d800,x	; the pair's colour so far (chip A, which the CPU sees): the wall's or an earlier object's; colour 0: none
+	and #$07
+	beq cqod_st
+	eor cqObjC7
+	beq cqod_nc	; the same
+	jsr cqClash	; a CLASH: the object's colour goes to chip B only (cqFlushB), from the band of its top down
+	bcc cqod_nc
+cqod_st:
+	lda cqObjCol	; the object's colour is the pair's (over nothing)
 	sta $d800,x
 cqod_nc:
 	ldy cqoV

@@ -17,7 +17,7 @@ export const CYC_LINE = 63, LINES = 312;
 export class Machine {
   constructor(d64, imgDir, { log = () => {} } = {}) {
     this.m0 = new Uint8Array(65536); this.m1 = new Uint8Array(65536);
-    this.cr = 0; this.rcr = 0; this.vic = new Uint8Array(64); this.sid = new Uint8Array(32); this.col = new Uint8Array(1024); this.cia1 = new Uint8Array(16); this.cia2 = new Uint8Array(16);
+    this.cr = 0; this.rcr = 0; this.vic = new Uint8Array(64); this.sid = new Uint8Array(32); this.col = new Uint8Array(1024); this.colB = new Uint8Array(1024); this.m0[1] = 0x73;  this.cia1 = new Uint8Array(16); this.cia2 = new Uint8Array(16);
     this.cia1[0] = this.cia1[1] = 0xff; this.cia2[0] = 0x03;
     this.t2latch = 0xffff; this.t2 = 0xffff; this.t2on = false; this.t2mask = 0; this.t2flags = 0; this.t2last = 0; this.nmiLine = false; this.nmis = 0;      // CIA 2 timer A (continuous): its underflow is an NMI when the mask has it
     this.taLatch = 0x4025; this.ta = this.taLatch; this.taOn = false; this.ciaMask = 0; this.ciaFlags = 0; this.lastC = 0;      // CIA 1 timer A: stopped (the C128's KERNAL takes its 60 Hz IRQ from the VIC's raster, below)
@@ -69,7 +69,7 @@ export class Machine {
     }
     if (a < 0xd500) return this.sid[a & 31];
     if (a < 0xd600) { if ((a & 15) === 0) return this.cr; if ((a & 15) === 6) return this.rcr | 0xf0; return 0; }
-    if (a < 0xdc00) return this.col[a & 1023] | 0xf0;
+    if (a < 0xdc00) return ((this.m0[1] & 1) ? this.col : this.colB)[a & 1023] | 0xf0;
     if (a < 0xdd00) { const r = a & 15; if (r === 4) return this.ta & 255; if (r === 5) return this.ta >> 8 & 255; if (r === 13) { const v = this.ciaFlags | (this.ciaFlags & this.ciaMask ? 0x80 : 0); this.ciaFlags = 0; return v; } return this.cia1[r]; }
     if (a < 0xde00) { const r = a & 15; if (r === 4) return this.t2 & 255; if (r === 5) return this.t2 >> 8 & 255; if (r === 13) { const v = this.t2flags | (this.t2flags & this.t2mask ? 0x80 : 0); this.t2flags = 0; return v; } return this.cia2[r]; }
     return 0xff;
@@ -89,7 +89,7 @@ export class Machine {
     }
     if (a < 0xd500) { this.sid[a & 31] = v; return; }
     if (a < 0xd600) { if ((a & 15) === 0) this.cr = v; else if ((a & 15) === 6) this.rcr = v & 15; return; }
-    if (a < 0xdc00) { this.col[a & 1023] = v & 15; return; }
+    if (a < 0xdc00) { ((this.m0[1] & 1) ? this.col : this.colB)[a & 1023] = v & 15; return; }
     if (a < 0xdd00) {
       const r = a & 15;
       if (r === 4) this.taLatch = this.taLatch & 0xff00 | v; else if (r === 5) this.taLatch = this.taLatch & 255 | v << 8;
