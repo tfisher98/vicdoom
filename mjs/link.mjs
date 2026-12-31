@@ -165,7 +165,7 @@ function buildFiles(res, cfg, todo) {
     // MULTAB=static -- it must land at its own address, so the file is padded with zeros up to it (the packer squeezes them out).
     if (!mem.virtual && parts.length && buf.some(b => b !== 0)) {
       const base = fileBase.get(f), end = base + parts.reduce((s, p) => s + p.length, 0);
-      if (end > mem.start) throw new Error(`file ${f}: area ${mem.name} at $${mem.start.toString(16)} overlaps the previous area, which ends at $${end.toString(16)}`);
+      if (end > mem.start && !BASE) throw new Error(`file ${f}: area ${mem.name} at $${mem.start.toString(16)} overlaps the previous area, which ends at $${end.toString(16)}`);
       if (end < mem.start) parts.push(Buffer.alloc(mem.start - end));
     }
     if (!parts.length) fileBase.set(f, mem.start);
@@ -204,6 +204,11 @@ const { files, loads } = buildFiles(res, cfg, todo);
 for (const s of loadSegs) console.log(`  merged ${s.name.padEnd(10)} ${String(loads[s.name].SIZE).padStart(5)} B  stored at $${loads[s.name].LOAD.toString(16)}  runs at $${loads[s.name].RUN.toString(16)}`);
 for (const [f, parts] of files) { const out = Buffer.concat(parts); writeFileSync(join(IMG, f), out); console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes`); }
 writeFileSync(join(IMG, 'syms.json'), JSON.stringify(Object.fromEntries(res.labels)));
+// the names of syms.json that are addresses (tools/mklbl.mjs: VICE reads every label as one): a label line `name:`, an equate of _equates.asm (KERNAL, hardware, system variables) or of a ZEROPAGE chunk; the rest are constants
+{ const A = new Set(); const nm = /^([A-Za-z_][A-Za-z0-9_]*)\s*(:|=)/;
+  for (const x of lines) { const t = x.text.replace(/;.*$/, '').trim(); const e = nm.exec(t); if (e && (e[2] === ':' || /^_equates:/.test(x.src ?? ''))) if (!/^MMU_CFG_/.test(e[1])) A.add(e[1]); }
+  for (const m of lmods) for (const x of m.chunks.get('ZEROPAGE') ?? []) { const e = nm.exec(x.text.replace(/;.*$/, '').trim()); if (e) A.add(e[1]); }
+  writeFileSync(join(IMG, 'addrs.json'), JSON.stringify([...A].filter(n => res.labels.has(n)))); }
 // address -> source line, for the profiler (tools/hotlines.mjs): [at, length, 'module:line', text]
 writeFileSync(join(IMG, 'lines.json'), JSON.stringify(res.listing.filter(l => l.where && !/^!/.test(l.src)).map(l => [l.at, l.len, l.where, l.src])));
 { const sz = {}; for (const c of res.chunks) { const seg = c.id.split(':')[1]; if (seg) sz[seg] = (sz[seg] ?? 0) + (c.end - c.start); } writeFileSync(join(IMG, 'segments.json'), JSON.stringify(sz)); }

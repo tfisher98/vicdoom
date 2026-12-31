@@ -905,10 +905,225 @@ _preTransformSectors:	; .proc _preTransformSectors
 	lda pycosa+1
 	adc pxsina+1
 	sta pycosa_plus_pxsina+1
+!ifopt HALFRES=1
+; the inline products' table operands (127 + m, 127 - m), m = cosa, sina: the sites of _transformSectorToScreenSpace
+	lda cosa
+	clc
+	adc #127
+	sta tsXc1+1
+	sta tsXc3+1
+	sta tsYc1+1
+	sta tsYc3+1
+	lda #127
+	sec
+	sbc cosa
+	sta tsXc2+1
+	sta tsXc4+1
+	sta tsYc2+1
+	sta tsYc4+1
+	lda sina
+	clc
+	adc #127
+	sta tsXs1+1
+	sta tsXs3+1
+	sta tsYs1+1
+	sta tsYs3+1
+	lda #127
+	sec
+	sbc sina
+	sta tsXs2+1
+	sta tsXs4+1
+	sta tsYs2+1
+	sta tsYs4+1
+!endif
 
 	rts
 			; .endproc	; _preTransformSectors
 
+!ifopt HALFRES=1
+; The vertices of the sector (A) to the screen: x' = 2 (vx cos - vy sin + K2), y' = 2 (vx sin + vy cos - K1) (K1, K2: _preTransformSectors), a depth class and the screen column. One pass, the four
+; products inline: v * m = floor((v + m)^2 / 4) - floor((v - m)^2 / 4) from two entries of square2 whose index is the biased coordinate (v ^ $80 = v + 128) plus 127 + m and 127 - m, whose arguments v + m, v - m
+; are signed (sintab is within +-127: the indexes stay in 0..509): no sign fix. The sums are modulo 2^16, as before.
+_transformSectorToScreenSpace:
+	tax
+	ldy secNumVerts,x
+	dey
+; the sector's slots in slotVert (page aligned: the operand's low byte is the sector's first slot)
+	clc
+	lda secBaseLo,x
+	adc #<slotVert
+	sta tsLd+1
+	lda secBaseHi,x
+	adc #>slotVert
+	sta tsLd+2
+tsLoop:
+tsLd:
+	ldx slotVert,y
+	lda vertY,x
+	eor #$80
+	sta tsUy
+	lda vertX,x
+	eor #$80
+	tax
+	sec
+tsXc1:	lda square2_lo,x	; + 127 + m
+tsXc2:	sbc square2_lo,x	; + 127 - m
+	sta tsPxc
+tsXc3:	lda square2_hi,x
+tsXc4:	sbc square2_hi,x
+	sta tsPxc+1
+	sec
+tsXs1:	lda square2_lo,x	; + 127 + m
+tsXs2:	sbc square2_lo,x	; + 127 - m
+	sta tsPxs
+tsXs3:	lda square2_hi,x
+tsXs4:	sbc square2_hi,x
+	sta tsPxs+1
+	ldx tsUy
+	sec
+tsYs1:	lda square2_lo,x	; + 127 + m
+tsYs2:	sbc square2_lo,x	; + 127 - m
+	sta tsPys
+tsYs3:	lda square2_hi,x
+tsYs4:	sbc square2_hi,x
+	sta tsPys+1
+	sec
+tsYc1:	lda square2_lo,x	; + 127 + m
+tsYc2:	sbc square2_lo,x	; + 127 - m
+	sta tsPyc
+tsYc3:	lda square2_hi,x
+tsYc4:	sbc square2_hi,x
+	sta tsPyc+1
+; x' = 2 (vx cos - vy sin + K2)
+	lda tsPxc
+	sec
+	sbc tsPys
+	sta tsT
+	lda tsPxc+1
+	sbc tsPys+1
+	tax
+	lda tsT
+	clc
+	adc pysina_minus_pxcosa
+	sta tsT
+	txa
+	adc pysina_minus_pxcosa+1
+	asl tsT
+	rol
+	sta xfvertXhi,y
+	lda tsT
+	sta xfvertXlo,y
+; y' = 2 (vx sin + vy cos - K1)
+	lda tsPxs
+	clc
+	adc tsPyc
+	sta tsT
+	lda tsPxs+1
+	adc tsPyc+1
+	tax
+	lda tsT
+	sec
+	sbc pycosa_plus_pxsina
+	sta tsT
+	txa
+	sbc pycosa_plus_pxsina+1
+	asl tsT
+	rol
+	sta xfvertYhi,y
+	lda tsT
+	sta xfvertYlo,y
+; the depth class (0 behind the camera, 1 on its plane, 2 in front)
+	lda xfvertYhi,y
+	bmi tsBehind
+	bne tsFront
+	lda xfvertYlo,y
+	bne tsFront
+	lda #1
+	bne tsCls
+tsBehind:
+	lda #0
+tsCls:
+	sta xfvertCls,y
+	lda xfvertXhi,y	; not in front: the screen column is the far end on the point's side
+	bpl tsXpos
+	lda #$c0
+	bmi tsOver
+tsXpos:
+	lda #$3f
+tsOver:
+	sta xfvertScreenX,y
+	dey
+	bmi tsRet
+	jmp tsLoop
+; in front: sx = clamp(32 x' / y'), the log difference of the two (exp2 is one byte for a result under 64, which is all that is kept: a log difference of -2 or over is a result of 64 or over: the clamp)
+tsFront:
+	lda #2
+	sta xfvertCls,y
+	sty vertexCounter
+	lda xfvertXlo,y
+	ora xfvertXhi,y
+	beq tsZero
+	lda xfvertYlo,y
+	ldx xfvertYhi,y
+	jsr log2
+	sta tsLq
+	txa
+	clc
+	adc #(8-5)	; the 8.8 of log and exp, and the slope's shift of 5 (SLOPE64)
+	sta tsEq
+	ldy vertexCounter
+	lda xfvertXhi,y
+	sta tsSg
+	lda xfvertXlo,y
+	ldx tsSg
+	bpl tsPos
+	eor #$ff	; |x'|
+	clc
+	adc #1
+	tay
+	txa
+	eor #$ff
+	adc #0
+	tax
+	tya
+tsPos:
+	jsr log2
+	sec
+	sbc tsLq
+	tay
+	txa
+	sbc tsEq
+	tax
+	clc
+	adc #2	; v >= -2: 2^v * 256 * (1 + f) is 64 or over: the clamp
+	bpl tsClamp
+	tya
+	jsr exp2	; under 64: the low byte
+	ldy tsSg
+	bpl tsSet
+	eor #$ff
+	clc
+	adc #1
+tsSet:
+	ldy vertexCounter
+	sta xfvertScreenX,y
+	dey
+	bmi tsRet
+	jmp tsLoop
+tsClamp:
+	ldy tsSg
+	bmi tsClampN
+	lda #$3f
+	bne tsSet
+tsClampN:
+	lda #$c0
+	bne tsSet
+tsZero:
+	lda #0
+	beq tsSet
+tsRet:
+	rts
+!else
 _transformSectorToScreenSpace:	; .proc _transformSectorToScreenSpace
 ; A is the sector index
 	tax
@@ -1058,8 +1273,32 @@ _transformSectorToScreenSpace_continue:
 mapAsm_u7:
 	rts
 			; .endproc	;_transformSectorToScreenSpace
+!endif
 
 ; (the player's push-out, asm/hrpush.asm, does not use the old overlap test)
+!ifopt HALFRES=1
+!segment BSS
+; _transformSectorToScreenSpace: the products and the division
+tsUy:
+	!fill 1, 0
+tsT:
+	!fill 1, 0
+tsPxc:
+	!fill 2, 0
+tsPxs:
+	!fill 2, 0
+tsPys:
+	!fill 2, 0
+tsPyc:
+	!fill 2, 0
+tsLq:
+	!fill 1, 0
+tsEq:
+	!fill 1, 0
+tsSg:
+	!fill 1, 0
+!endif
+
 !segment BSS
 ; _getEdgeIndex: its arguments (the image of the stack frame it used to have; the last argument first). A procedure: not recursive, not run from an interrupt.
 _getEdgeIndex_args:

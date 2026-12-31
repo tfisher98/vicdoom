@@ -45,6 +45,14 @@ cqSwAny:
 cqSwM:
 	!fill 40, 0	; per char column pair: the colour cell of a lit switch's column
 ; the wall
+dwFast:
+	!fill 1, 0	; the columns of the block that need no ray numbers: 4 after an anchor whose next four columns are all inside the wall (hwTexNext), counting down; 0: the exact stepping
+dwNst4:
+	!fill 2, 0	; 4 * the numer's step and the denom's, once a wall (hwFirst): the anchors are four columns on
+dwDst4:
+	!fill 2, 0
+dwWrap:
+	!fill 1, 0	; hwTexNext: how many of the anchor's two sums (numer + 4 nstep, denom - 4 dstep) wrapped in 16 bits
 dwTex:
 	!fill 1, 0	; the edge's texture byte
 dwTexIdx:
@@ -96,6 +104,8 @@ hwW:
 	!fill 3, 0
 hwD:
 	!fill 3, 0
+hwWeOk:
+	!fill 1, 0	; hwWe is made (hwWeCalc): at the first column past the wall's far end, if there is one
 hwWe:
 	!fill 3, 0	; the height at the wall's far end (y1 + dy), 8.16; 0 when that is behind the camera
 hwV:
@@ -509,6 +519,10 @@ hwFit1:
 	lda #$01
 hwFit:
 	sta dwFit
+	bne hwFiM
+	lda dwLen	; fit 0: U = (t >> 1) * len, the multiplier set up with len once a wall (nothing else in the wall uses the 8x8 one)
+	jsr _fastMultiplySetup8x8
+hwFiM:
 	ldy dwTexIdx
 	lda cqTexPage,y
 	sta dwPage
@@ -544,6 +558,7 @@ hwTrimDone:
 	lda #$00
 	sta _dwHole
 	sta hwOk
+	sta dwFast
 	lda dwCL
 	sta dwC
 hwLoop:
@@ -652,6 +667,22 @@ hwSh2:
 	sta dwNst
 	lda dwT0+1
 	sta dwNst+1
+	asl dwT0	; (dwT0 is Nst here) 4 * Nst
+	rol dwT0+1
+	asl dwT0
+	rol dwT0+1
+	lda dwT0
+	sta dwNst4
+	lda dwT0+1
+	sta dwNst4+1
+	lda dwDst
+	asl
+	sta dwDst4
+	lda dwDst+1
+	rol
+	asl dwDst4
+	rol
+	sta dwDst4+1
 	jmp hwInit
 hwHole:
 	lda #$01
@@ -725,9 +756,298 @@ hwNoClaim:
 hwLine:
 	lda dwC
 	cmp dwCR
-	bne hwL0
+	bne hwLg
 hwLRet:
 	rts
+hwLg:
+	lda dwFast
+	jeq hwL0
+	cmp #$01
+	jeq hwLsync
+; dwFast = 4: a block. Its columns' rays are inside the wall (the anchor four columns on is, and the line's numbers are linear), so no ray numbers and no tests. The first three are drawn right here, unrolled, the column in X
+; (the block has an anchor, so the wall is not a jamb, the texture coordinate steps, and dwCnt and dwEx are what hwTexNext left: the count is set at the fourth); the fourth gets the anchor's numbers and goes the usual way
+	ldx dwC
+	cpx dwCR
+	jeq hwFx
+	lda hwDir
+	bne hwFs1
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwFh1
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwFh1
+hwFs1:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwFh1
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwFh1:
+	clc
+	lda dwU
+	adc dwdU
+	sta dwU
+	lda dwU+1
+	adc dwdU+1
+	sta dwU+1
+	lda filled,x
+	bne hwFn1	; an object or a nearer wall holds it: stepped, not drawn
+	lda dwU+1	; texI = (U >> 5) & 15
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
+	sta cqH,x
+	sta filled,x
+	lda cqColHi,y
+	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+hwFn1:
+	inx
+	cpx dwCR
+	jeq hwFx
+	lda hwDir
+	bne hwFs2
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwFh2
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwFh2
+hwFs2:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwFh2
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwFh2:
+	clc
+	lda dwU
+	adc dwdU
+	sta dwU
+	lda dwU+1
+	adc dwdU+1
+	sta dwU+1
+	lda filled,x
+	bne hwFn2	; an object or a nearer wall holds it: stepped, not drawn
+	lda dwU+1	; texI = (U >> 5) & 15
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
+	sta cqH,x
+	sta filled,x
+	lda cqColHi,y
+	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+hwFn2:
+	inx
+	cpx dwCR
+	jeq hwFx
+	lda hwDir
+	bne hwFs3
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwFh3
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwFh3
+hwFs3:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwFh3
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwFh3:
+	clc
+	lda dwU
+	adc dwdU
+	sta dwU
+	lda dwU+1
+	adc dwdU+1
+	sta dwU+1
+	lda filled,x
+	bne hwFn3	; an object or a nearer wall holds it: stepped, not drawn
+	lda dwU+1	; texI = (U >> 5) & 15
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
+	sta cqH,x
+	sta filled,x
+	lda cqColHi,y
+	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
+	sta cqPHI,x
+	lda cqColLo,y
+	sta cqPLO,x
+hwFn3:
+	inx
+	stx dwC
+	lda #$01
+	sta dwFast
+	jmp hwLine
+hwFx:
+	stx dwC	; the wall ends inside the block
+	rts
+hwLsync:
+; the fourth column of the block, the anchor's: its numbers are dwTn, dwTd (still: nothing in the block touches them), its texture coordinate is the anchor's exact U (the old path did the step of U and threw it away,
+; tested the flags, and went through hwTexCol, which sets U to dwUb and makes the next anchor); the height steps as in the others
+	lda #$00
+	sta dwFast
+	lda dwTn
+	sta dwNum
+	lda dwTn+1
+	sta dwNum+1
+	lda dwTd
+	sta dwDen
+	lda dwTd+1
+	sta dwDen+1
+	lda hwDir
+	bne hwSs_sub
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwSs_h
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwSs_h
+hwSs_sub:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwSs_h
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwSs_h:
+	ldx dwC
+	lda filled,x
+	bne hwSs_skip	; an object or a nearer wall holds it: not drawn, and the anchor is not made now (the next column that is drawn makes it: dwCnt 4)
+	lda dwUb
+	sta dwU
+	lda dwUb+1
+	sta dwU+1
+	jsr hwTexNext
+	lda dwEx
+	beq hwSs_ok
+	jsr hwTexUcur
+hwSs_ok:
+	lda dwU+1	; texI = (U >> 5) & 15
+	lsr
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	ldx dwC
+	jmp hwLStore
+hwSs_skip:
+	lda #$04
+	sta dwCnt
+	jmp hwLineNext
 hwL0:
 	sec
 	lda dwDen
@@ -736,9 +1056,9 @@ hwL0:
 	lda dwDen+1
 	sbc dwDst+1
 	sta dwDen+1
-	bmi hwLRet
+	jmi hwLRet
 	ora dwDen
-	beq hwLRet
+	jeq hwLRet
 	clc
 	lda dwNum
 	adc dwNst
@@ -756,6 +1076,7 @@ hwL0:
 	eor #$80
 hwL1:
 	bpl hwBeyond
+hwLStep:
 	lda hwDir
 	bne hwSub
 	clc
@@ -803,6 +1124,10 @@ hwStepped:
 	sta dwU+1
 	jmp hwFilled
 hwBeyond:
+	lda hwWeOk
+	bne hwBy_we
+	jsr hwWeCalc
+hwBy_we:
 	lda hwWe
 	sta hwW
 	lda hwWe+1
@@ -828,9 +1153,8 @@ hwBy_jamb:
 hwBy_st:
 	lda hwW+2
 	sta cqH,x
-	lda dwPage
-	clc
-	adc cqColHi,y
+	lda cqColHi,y
+	ora dwPage
 	sta cqPHI,x
 	lda cqColLo,y
 	sta cqPLO,x
@@ -871,9 +1195,8 @@ hwLStore:
 	lda hwW+2	; the column: its height, taken, and the pointer to its texture column (drawColumn)
 	sta cqH,x
 	sta filled,x
-	lda dwPage
-	clc
-	adc cqColHi,y
+	lda cqColHi,y
+	ora dwPage
 	sta cqPHI,x
 	lda cqColLo,y
 	sta cqPLO,x
@@ -897,9 +1220,8 @@ hwDs2:
 	lda hwW+2
 	sta cqH,x
 	sta filled,x
-	lda dwPage
-	clc
-	adc cqColHi,y
+	lda cqColHi,y
+	ora dwPage
 	sta cqPHI,x
 	lda cqColLo,y
 	sta cqPLO,x
@@ -925,6 +1247,19 @@ _exp2_24:
 	beq hwE_done
 	cpx #$10
 	bcs hwE_sat
+	cpx #$08
+	bcc hwE_left
+	lda hwR+1	; 8 or more: a byte at once, then the rest by bits
+	sta hwR+2
+	lda hwR
+	sta hwR+1
+	lda #$00
+	sta hwR
+	txa
+	sec
+	sbc #$08
+	tax
+	beq hwE_done
 hwE_left:
 	asl hwR
 	rol hwR+1
@@ -956,9 +1291,8 @@ hwE_zero:
 	sta hwR+2
 	rts
 
-; set the line at this column: curY > 0, den, dstep
-hwLinwInit:
-; the height at the far end of the wall (y2 = y1 + dy): what the columns past it get
+; the height at the far end of the wall (y2 = y1 + dy), what the columns past it get: hwWe
+hwWeCalc:
 	lda dwY2+1
 	bmi hwLi_noend
 	ora dwY2
@@ -983,12 +1317,20 @@ hwLinwInit:
 	sta hwWe+1
 	lda hwR+2
 	sta hwWe+2
-	jmp hwLi_cur
+	jmp hwWe_set
 hwLi_noend:
 	lda #$00
 	sta hwWe
 	sta hwWe+1
 	sta hwWe+2
+hwWe_set:
+	lda #$01
+	sta hwWeOk
+	rts
+; set the line at this column: curY > 0, den, dstep
+hwLinwInit:
+	lda #$00
+	sta hwWeOk	; (the end height is made when a column needs it)
 hwLi_cur:
 	lda dwCurY
 	ldx dwCurY+1
@@ -1086,13 +1428,22 @@ hwTu_z:
 	tax
 	beq hwTu_t
 hwTu_nz:
+	lda dwTd	; _div88(numer, denom) = exp2(log2(numer) - log2(denom)), without the argument cells
+	ldx dwTd+1
+	jsr log2
+	sta tmp+2
+	stx tmp+3
 	lda dwTn
 	ldx dwTn+1
-	sta _div88_args
-	stx _div88_args+1
-	lda dwTd
-	ldx dwTd+1
-	jsr _div88
+	jsr log2
+	sec
+	sbc tmp+2
+	tay
+	txa
+	sbc tmp+3
+	tax
+	tya
+	jsr exp2
 	cpx #$00
 	beq hwTu_t
 	lda #$ff	; t > 255: 255
@@ -1100,8 +1451,6 @@ hwTu_t:
 	ldx dwFit
 	bne hwTu_fit1
 	lsr
-	jsr _fastMultiplySetup8x8
-	lda dwLen
 	jsr _fastMultiply8x8
 	clc
 	rts
@@ -1134,36 +1483,27 @@ hwTexUcur:
 
 ; the next anchor, 4 columns on: U there exactly, and the step per column to it
 hwTexNext:
-	lda dwNst
-	sta dwTn
-	lda dwNst+1
-	sta dwTn+1
-	asl dwTn
-	rol dwTn+1
-	asl dwTn
-	rol dwTn+1
+	ldx #$00
 	clc
-	lda dwTn
+	lda dwNst4
 	adc dwNum
 	sta dwTn
-	lda dwTn+1
+	lda dwNst4+1
 	adc dwNum+1
 	sta dwTn+1
-	lda dwDst
-	sta dwTd
-	lda dwDst+1
-	sta dwTd+1
-	asl dwTd
-	rol dwTd+1
-	asl dwTd
-	rol dwTd+1
+	bvc hwTnw1
+	inx
+hwTnw1:
 	sec
 	lda dwDen
-	sbc dwTd
+	sbc dwDst4
 	sta dwTd
 	lda dwDen+1
-	sbc dwTd+1
+	sbc dwDst4+1
 	sta dwTd+1
+	bvc hwTnw2
+	inx
+hwTnw2:
 	sec
 	lda dwTn
 	sbc dwTd
@@ -1172,35 +1512,51 @@ hwTexNext:
 	bvc hwTn_c
 	eor #$80
 hwTn_c:
-	bpl hwTn_bad	; numer >= denom: the anchor is past the wall's far end (t >= 1). Not a clamped U (255: a line too flat, so the columns of the end came out a texture column short, and the columns beyond held that): exact U in every column
+	jpl hwTn_bad	; numer >= denom: the anchor is past the wall's far end (t >= 1). Not a clamped U (255: a line too flat, so the columns of the end came out a texture column short, and the columns beyond held that): exact U in every column
+	stx dwWrap
 	jsr hwTexU
-	bcs hwTn_bad
+	jcs hwTn_bad
 	sta dwUb
 	stx dwUb+1
-	sec
-	lda dwUb
+	sec	; dU = (Ub - U) >> 2, arithmetic
 	sbc dwU
 	sta dwdU
-	lda dwUb+1
+	txa
 	sbc dwU+1
+	cmp #$80
+	ror
+	ror dwdU
+	cmp #$80
+	ror
+	ror dwdU
 	sta dwdU+1
-	lda dwdU+1
-	cmp #$80
-	ror dwdU+1
-	ror dwdU
-	lda dwdU+1
-	cmp #$80
-	ror dwdU+1
-	ror dwdU
 	lda #$00
 	sta dwEx
 	sta dwCnt
+; the next four columns are inside the wall when the numbers are linear between here and the anchor and neither end is beyond it or past it: the anchor is not beyond (checked above), the base is not (numer <
+; denom), the denoms are positive, and neither sum wrapped (then no partial sum did: the numbers of the four columns are in between, in exact arithmetic)
+	sta dwFast
+	lda dwWrap
+	bne hwFa_no
+	sec
+	lda dwNum
+	sbc dwDen
+	lda dwNum+1
+	sbc dwDen+1
+	bvc hwFa1
+	eor #$80
+hwFa1:
+	bpl hwFa_no	; the base column is beyond: the exact stepping
+	lda #$04
+	sta dwFast
+hwFa_no:
 	rts
 hwTn_bad:
 	lda #$01
 	sta dwEx
 	lda #$00
 	sta dwCnt
+	sta dwFast
 	rts
 
 ; the first column of a wall with a line: U from the t just computed (dwT, at most 255), then the first anchor
