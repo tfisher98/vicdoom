@@ -20,7 +20,7 @@ _weaponSymbol:
 !segment CODE
 
 !ifopt HALFRES=1
-hudscr = $0400 + 40*2	; the HUD: its middle row (the ammo, health and armor counters) is row 2 of the text screen: the VIC shows rows 1-3 below the view (charhalf.asm)
+hudscr = $0400 + 40*3 - 1	; the HUD: its middle row (the ammo, health and armor counters) is row 3 of the text screen: the VIC shows rows 2-4 below the view (charhalf.asm). The row's first column is hudscr + 1: the weapon's icon is at the left border, the armor's last digit is at column 15, a blank, the key cards at 17-19
 !else
 hudscr = $0400 + 40*21
 !endif

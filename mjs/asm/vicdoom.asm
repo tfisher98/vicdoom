@@ -52,7 +52,11 @@ _frame:
 _flashBorderTime:
 	!byte $00
 _keyCardNames:
+!ifopt HALFRES=1
+	!word vicdoom__L0001+288	; (without its leading space: the name goes in one column to the right, after the "A " of the message)
+!else
 	!word vicdoom__L0001+287
+!endif
 	!word vicdoom__L0001+292
 	!word vicdoom__L0001+298
 _godMode:
@@ -120,8 +124,8 @@ vicdoom__L0001:
 	!byte $53, $45, $43, $55, $52, $49, $54, $59, $20, $41, $52, $4D, $4F, $52, $21, $00
 	!byte $43, $4F, $4D, $42, $41, $54, $20, $41, $52, $4D, $4F, $52, $21, $00, $41, $4D
 	!byte $4D, $4F, $21, $00, $4D, $45, $44, $49, $4B, $49, $54, $21, $00, $52, $45, $44
-	!byte $20, $4B, $45, $59, $43, $41, $52, $44, $21, $00, $47, $52, $45, $45, $4E, $20
-	!byte $4B, $45, $59, $43, $41, $52, $44, $21, $00, $42, $4C, $55, $45, $20, $4B, $45
+	!byte $20, $4B, $45, $59, $43, $41, $52, $44, $21, $00, $47, $4F, $4C, $44, $20
+	!byte $4B, $45, $59, $43, $41, $52, $44, $21, $00, $00, $42, $4C, $55, $45, $20, $4B, $45
 	!byte $59, $43, $41, $52, $44, $21, $00, $00, $00, $00, $00, $43, $48, $41, $49, $4E
 	!byte $53, $41, $57, $21, $00, $53, $48, $4F, $54, $47, $55, $4E, $21, $00, $43, $48
 	!byte $41, $49, $4E, $47, $55, $4E, $21, $00, $46, $49, $53, $54, $00, $43, $48, $41
@@ -135,7 +139,7 @@ vicdoom__L0001:
 	!byte $00, $43, $4F, $4D, $50, $55, $54, $45, $52, $20, $53, $54, $41, $54, $49, $4F
 	!byte $4E, $00, $50, $48, $4F, $42, $4F, $53, $20, $41, $4E, $4F, $4D, $41, $4C, $59
 	!byte $00, $4D, $49, $4C, $49, $54, $41, $52, $59, $20, $42, $41, $53, $45, $00, $20
-	!byte $52, $45, $44, $00, $47, $52, $45, $45, $4E, $00, $42, $4C, $55, $45, $00, $59
+	!byte $52, $45, $44, $00, $47, $4F, $4C, $44, $00, $00, $42, $4C, $55, $45, $00, $59
 	!byte $4F, $55, $20, $47, $4F, $54, $20, $54, $48, $45, $00, $50, $56, $49, $43, $54
 	!byte $4F, $52, $4D, $55, $53, $00, $50, $48, $49, $43, $4F, $44, $45, $00, $D2, $AF
 	!byte $C9, $4E, $49, $54, $3A, $20, $C9, $4E, $49, $54, $20, $C4, $CF, $CF, $CD, $00
@@ -981,7 +985,7 @@ cpP:
 cpArmor:
 	!byte 100, 200	; the green and the blue armor (the types 5, 6): the armor; the combat armor is the same index
 cpKeyMask:
-	!byte 2, 4, 8	; the red, green and blue card (the types 9, 10, 11)
+	!byte 2, 4, 8	; the red, gold and blue card (the types 9, 10, 11)
 cpWeapon:
 	!byte 1, 3, 4	; the chainsaw, the shotgun and the chaingun (the types 16, 17, 18): the weapon's number
 
@@ -2312,6 +2316,10 @@ _main_L065D:
 	tay
 	lda #1
 	sta doorStatus,y
+!ifopt HALFRES=1
+	tya
+	jsr _doorKill	; (a monster in the doorway: killed, it would be inside the wall; the player is pushed out)
+!endif
 ; playSound(SOUND_DORCLS);
 	lda #$03
 	jsr _playSound
@@ -2390,7 +2398,7 @@ _main_L065E:
 	dec _main_L0682
 ; cputsxy(12, 16, keyCardNames[prop]);
 !ifopt HALFRES=1
-	lda #$08
+	lda #$09	; (the message "NEED A" + a blank of 6 + "KEY" starts at 2: the name is after the A and a space, 4 characters at most: RED, GOLD, BLUE)
 !else
 	lda #$0C
 !endif

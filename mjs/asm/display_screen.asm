@@ -10,17 +10,17 @@ charrowsize = 40
 charscreenstart = $0400
 charcolorstart = $d800
 !ifopt HALFRES=1
-; the HUD: the three bottom rows are rows 1-3 of the text screen (the VIC reads them from bank 0 below the view: charhalf.asm); the messages are in the right half of rows 2 and 3
-message1 = charscreenstart + charrowsize*2 + 20
-message2 = charscreenstart + charrowsize*3 + 20
+; the HUD: the three bottom rows are rows 2-4 of the text screen (the VIC reads them from bank 0 below the view, with VCBASE 80, 120, 160: charhalf.asm); the messages are in the right half of rows 3 and 4
+message1 = charscreenstart + charrowsize*3 + 20
+message2 = charscreenstart + charrowsize*4 + 20
 !else
 message1 = charscreenstart + charrowsize*14
 message2 = charscreenstart + charrowsize*15
 !endif
 menustart = charscreenstart + charrowsize*11
 !ifopt HALFRES=1
-facestart = charscreenstart + charrowsize*1+10
-facecolorstart = charcolorstart + charrowsize*1+10
+facestart = charscreenstart + charrowsize*2+9
+facecolorstart = charcolorstart + charrowsize*2+9
 !else
 facestart = charscreenstart + charrowsize*20+10
 facecolorstart = charcolorstart + charrowsize*20+10
@@ -387,20 +387,12 @@ cqg_colorFace:
 ; convert to yellow (7) or cyan (3)
 	tay
 	lda faceColor,y
-!ifopt HALFRES=1
-	sta cqFaceCol	; the face's top row is set by the raster IRQ (its colour RAM cells are the view's)
-!endif
 	ldx #5
 display_screen_u6:
 	ldy faceOff,x
 	sta facecolorstart,y
 	dex
-!ifopt HALFRES=1
-	cpx #1	; not the first row (faceOff 0, 1): cqFaceCol
-	bne display_screen_u6
-!else
 	bpl display_screen_u6
-!endif
 	rts
 			; .endproc
 
@@ -459,14 +451,14 @@ _print3DigitNumToScreen:	; .proc _print3DigitNumToScreen
 cqg_print3DigitNumToScreen:
 !endif
 !ifopt HALFRES=1
-	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not, and their colour RAM cells are the view's
+	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not
 	bpl cqg2_print3DigitNumToScreen
 	cpx #$04
 	bne cqg3_print3DigitNumToScreen
-	cmp #$50
-	bcc cqg3_print3DigitNumToScreen
-	cmp #$64
-	bcc cqg2_print3DigitNumToScreen
+	cmp #$7d	; the health (hudscr + 6) and the armor (hudscr + 14): the debug counters print at other cells of the row
+	beq cqg2_print3DigitNumToScreen
+	cmp #$85
+	beq cqg2_print3DigitNumToScreen
 cqg3_print3DigitNumToScreen:
 	rts
 cqg2_print3DigitNumToScreen:
@@ -512,14 +504,12 @@ _print2DigitNumToScreen:	; .proc _print2DigitNumToScreen
 cqg_print2DigitNumToScreen:
 !endif
 !ifopt HALFRES=1
-	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not, and their colour RAM cells are the view's
+	bit cqActive	; in the game only the HUD's counters (the left half of its middle row) are printed: the debug counters of the original are not
 	bpl cqg2_print2DigitNumToScreen
 	cpx #$04
 	bne cqg3_print2DigitNumToScreen
-	cmp #$50
-	bcc cqg3_print2DigitNumToScreen
-	cmp #$64
-	bcc cqg2_print2DigitNumToScreen
+	cmp #$79	; the ammo (hudscr + 2)
+	beq cqg2_print2DigitNumToScreen
 cqg3_print2DigitNumToScreen:
 	rts
 cqg2_print2DigitNumToScreen:

@@ -189,11 +189,20 @@ texFrameTexture:
 	!byte 20, 19, 25
 !endif
 
+!ifopt HALFRES=1
+; the width in columns of an object at the height h is h * k / 8 (rounded): k = 8 / 5 / 4 / 3 / 2 where the original's half width was h>>1 / (h + h>>2)>>2 / h>>2 / (h + h>>1)>>3 / h>>3 (its scales 2, 3, 4, 5, 8)
+texFrameWidthK:
+	!byte 3, 3, 5, 5, 3, 3, 3, 3
+	!byte 2, 2, 2, 2, 2, 3, 2, 8
+	!byte 3, 3, 3, 4, 4, 4, 5, 5
+	!byte 5, 4, 8
+!else
 texFrameWidthScale:
 	!byte 5, 5, 3, 3, 5, 5, 5, 5
 	!byte 8, 8, 8, 8, 8, 5, 8, 2
 	!byte 5, 5, 5, 4, 4, 4, 3, 3
 	!byte 3, 4, 2
+!endif
 
 ; from the bottom of the texture
 texFrameStartY:

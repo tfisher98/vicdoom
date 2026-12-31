@@ -40,6 +40,10 @@ hsG:
 hsThat:
 	!fill 1, 0	; the sector across it, $ff for a wall
 
+cqSwAny:
+	!fill 1, 0	; a lit switch was drawn: cqSwM has marks
+cqSwM:
+	!fill 40, 0	; per char column pair: the colour cell of a lit switch's column
 ; the wall
 dwTex:
 	!fill 1, 0	; the edge's texture byte
@@ -348,6 +352,11 @@ hsWall1:
 	lda hsG
 	jsr _automap_sawEdge
 	jsr hsDrawWall
+	lda dwTexIdx
+	cmp #$05
+	bne hsNoSw
+	jsr hsSwitch	; (the switch texture: lit when its door is open)
+hsNoSw:
 ; a wall whose first column's ray misses it (denom <= 0) drew nothing: that column is the next edge's (a column of a corridor's far wall stayed empty between two walls). At most 8 in a row.
 	lda _dwHole
 	beq hsNoHole
@@ -366,6 +375,55 @@ hsAdv2:
 	sta hsCurI
 	jmp hsWalk
 
+; A switch is lit (white) while the door it works is open (the end-of-level switch: once it is pressed, _endLevel). The door is the edge after the switch (props 1: open, 2: remove) or the one before (3). The pairs of the columns the switch
+; has drawn (the texture's page, a height) are marked in cqSwM: the colour cells are set by the pass, later, so cqSwApply (after it, _cq_present) gives the marked pairs the lit colour.
+hsSwitch:
+	ldy hsG
+	lda edgeTex,y
+	and #$c0
+	cmp #$c0
+	bne hsSw_r
+	lda edgeTex,y
+	and #$38
+	bne hsSw_k
+	lda _endLevel	; prop 0: the end of the level: lit once it is pressed (the frame that is drawn after the key is the last one)
+	bne hsSw_m
+	rts
+hsSw_k:
+	cmp #$18
+	beq hsSw_p	; prop 3: the door is the edge before
+	iny
+	bne hsSw_d	; (always)
+hsSw_p:
+	dey
+hsSw_d:
+	lda doorStatus,y
+	and #$0f
+	bne hsSw_r	; shut
+hsSw_m:
+	ldx dwCL
+hsSw_l:
+	cpx dwCR
+	bcs hsSw_r
+	lda cqPHI,x
+	and #$fc
+	cmp dwPage
+	bne hsSw_n
+	lda cqH,x
+	beq hsSw_n
+	txa
+	lsr
+	tay
+	lda #$01
+	sta cqSwM,y
+	sta cqSwAny
+hsSw_n:
+	inx
+	bne hsSw_l	; (always: the columns are 0..80)
+hsSw_r:
+	rts
+
+; ---------------------------------------------------------------
 ; carry set: the edge [curX, nextX) covers the centre of the view (curX <= 0, nextX > 0) and the centre column is still empty
 hsAtCenter:
 	lda hsCurX

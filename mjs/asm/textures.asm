@@ -3,6 +3,10 @@
 ; imports: (none)
 
 !segment TEXTURES
+!ifopt HALFRES=1
+; HALFRES: the same textures with the patterns recoded (generators/charhalf.mjs hrRecode): 11 is the colour of the column pair, 10 the blue; the bytes below are the original's
+	!gen hrtextures
+!else
 
 
 ; ---- begin include PANEL.S
@@ -189,5 +193,4 @@
 	!byte 0, 0, 0, 128, 160, 168, 40, 40, 40, 40, 168, 160, 32, 160, 168, 168, 152, 168, 96, 104, 168, 168, 160, 160, 160, 0, 0, 0, 128, 0, 0, 0
 
 ; ---- end include
-
-
+!endif

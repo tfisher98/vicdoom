@@ -104,8 +104,7 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 
 !ifopt CHARQUAD=1
 !ifopt HALFRES=1
-; the half-width of an object in columns from its half-height h: here h is on twice the original's scale (rows of 2 raster lines), so the original's formulas already give the 80-column width
-_getWidthFromHeight:
+; (HALFRES: the width of an object is made in _drawObject: round(h * k / 8) columns, k = texFrameWidthK)
 !else
 ; the half-width of an object in columns from its half-height h. The formulas below are the original's: a column twice as wide as a row, h in rows of the same scale. Here the pixels are square
 ; (80 columns for the same field of view, h on the original's scale), so the same object is twice as many columns wide.
@@ -124,6 +123,8 @@ _getWidthFromHeight_raw:
 _getWidthFromHeight:	; .proc _getWidthFromHeight
 !endif
 
+!ifopt HALFRES=1
+!else
 !segment CODE
 
 ; switch (ws)
@@ -185,6 +186,7 @@ _getWidthFromHeight_L0011:
 	rts
 
 			; .endproc
+!endif
 
 !ifopt HALFRES=1
 !else
@@ -1335,7 +1337,7 @@ dobH:
 dobType:
 	!fill 1, $00
 dobW:
-	!fill 1, $00	; the half width in columns
+	!fill 1, $00	; the half width in columns (HALFRES: the whole width W)
 dobTex:
 	!fill 1, $00	; the texture
 dobStartY:
@@ -1383,6 +1385,65 @@ dob_hc:
 	ldy _drawObject_args+7
 	ldx objType,y
 	stx dobType
+!ifopt HALFRES=1
+; the width W in columns = round(h * k / 8), at least 1: an object too far for a column is not nothing (and W may be odd). h = 0: not drawn
+	lda dobH
+	jeq dob_ret
+	ldy texFrameWidthK,x
+	cpy #$03
+	beq dw_35	; (the common one first)
+	cpy #$02
+	beq dw_2
+	cpy #$05
+	beq dw_35
+	cpy #$04
+	bne dw_end	; k = 8: W = h
+	lsr	; k = 4: (h + 1) >> 1
+	adc #$00
+	jmp dw_end
+dw_2:
+	lsr	; k = 2: (h + 2) >> 2: the bit shifted out last rounds
+	lsr
+	adc #$00
+	jmp dw_end
+dw_35:	; k = 3 or 5: (h * k + 4) >> 3, h * k = (h << s) + h, s = 1 or 2 (k = 5: Y = 5, s = 2)
+	sta tmp3
+	ldx #$01
+	cpy #$05
+	bne dw_s
+	inx
+dw_s:
+	lda #$00
+	sta tmp4
+	lda tmp3
+dw_sl:
+	asl
+	rol tmp4
+	dex
+	bne dw_sl
+	clc
+	adc tmp3
+	bcc dw_a1
+	inc tmp4
+dw_a1:
+	clc
+	adc #$04
+	bcc dw_a2
+	inc tmp4
+dw_a2:
+	lsr tmp4
+	ror
+	lsr tmp4
+	ror
+	lsr tmp4
+	ror
+dw_end:
+	cmp #$01
+	bcs dw_ok
+	lda #$01
+dw_ok:
+	sta dobW
+!else
 	lda texFrameWidthScale,x	; w = the width in columns of an object of this scale at this height
 	sta _getWidthFromHeight_args+1
 	lda dobH
@@ -1391,6 +1452,7 @@ dob_hc:
 	sta dobW
 	cmp #$00
 	jeq dob_ret
+!endif
 	lda _drawObject_args+5	; sx = vx / (vy / 40): in the view, between -63 and 63
 	sta tmp1
 	lda _drawObject_args+6
@@ -1410,6 +1472,18 @@ dob_pos:
 	jcs dob_ret
 dob_in:
 	sta dobSx
+!ifopt HALFRES=1
+	lda dobW	; leftX = startX = sx - W / 2 (rounded down), endX = startX + W (bytes)
+	lsr
+	eor #$ff
+	sec
+	adc dobSx
+	sta dobLeft
+	sta dobStart
+	clc
+	adc dobW
+	sta dobEnd
+!else
 	sec	; leftX = startX = sx - w, endX = sx + w (bytes)
 	sbc dobW
 	sta dobLeft
@@ -1418,6 +1492,7 @@ dob_in:
 	clc
 	adc dobW
 	sta dobEnd
+!endif
 	lda dobStart	; no part in the span x_L .. x_R: nothing (startX >= x_R or endX <= x_L, signed)
 	sec
 	sbc _drawObjectsInSector_args
@@ -1472,8 +1547,14 @@ dob_look:
 	ldy dobType	; the texture
 	cpy #$05
 	bcs dob_item
+!ifopt HALFRES=1
+	lda dobW
+	cmp #$02
+	bcc dob_unseen	; a column: drawn, but too far to be seen (the old width was 0 here: it did not wake the monster)
+!endif
 	lda _drawObject_args+7	; an enemy: it thinks about being seen, its texture is its state's
 	jsr _p_enemy_wasseenthisframe
+dob_unseen:
 	lda _drawObject_args+7
 	jsr _p_enemy_get_texture
 	sta dobTex
@@ -1489,6 +1570,10 @@ dob_look:
 dob_item:
 	lda texFrameTexture,y
 	sta dobTex
+!ifopt HALFRES=1
+	lda cqTypeCol,y	; the colour of the pattern 11 in the cells of the object's columns
+	sta cqObjCol
+!endif
 	lda _drawObject_args
 	beq dob_u
 	lda texFrameStartY,y
@@ -1507,7 +1592,11 @@ dob_u:
 	sbc dobLeft
 	jsr _getObjectTexIndex
 	sta dobU+1
+!ifopt HALFRES=1
+	lda #$10	; du = 16 / W (the texture's 16 columns over the whole width)
+!else
 	lda #$08
+!endif
 	ldx #$00
 	sta _div88_args
 	stx _div88_args+1

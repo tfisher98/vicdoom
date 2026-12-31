@@ -83,7 +83,7 @@ export const hrIrqTables = () => {
   IRQS.forEach((S, n) => {
     const j = n - 2, band = j >= 0 && j < NB, pg = band ? pages[j] : pages[0];
     t18[S - T0] = d018Of(pg); tdd[S - T0] = ddOf(pg);
-    t11[S - T0] = band ? 0x18 | ((56 + 4 * j) & 7) : n === 1 ? 0x7c : 0x78;
+    t11[S - T0] = band ? 0x18 | ((56 + 4 * j) & 7) : n === 1 || n === IRQS.length - 1 ? 0x7c : 0x78;
   });
   return { t18, tdd, t11 };
 };
@@ -110,6 +110,43 @@ export const hrnib = () => [...Array.from({ length: 16 }, (_, n) => { const L = 
 // the automap's pixel (x, y), x 0..159, y 0..79: bit cqAmBit[(y & 1) * 4 + (x & 3)] of the code in column x >> 2, band y >> 1
 export const hramclear = () => pages.map(a => `	sta ${a},x`);                      // the automap's clear: one store to each page, X = the column
 export const hrambit = () => [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
+
+// ---- the colour of a column pair --------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// The patterns of a pixel: 00 = $d021 (black), 01 = $d022 (yellow), 10 = $d023 (blue), 11 = the colour RAM cell of the char column (a pair of view columns): its colour is chosen per texture (the cell is 8 + the colour).
+// The game's textures (the file `textures`, asm/textures.asm) have 10 = orange and 11 = blue: here the orange is pattern 11 (the colour of the column) and the blue pattern 10 (the same for all), so a texture is recoded:
+const RED = 2, WHITE = 1, CYAN = 3, PURPLE = 4, GREEN = 5;
+const SAME = [0, 1, 3, 2];                                                                                              // old pattern -> new: orange <-> blue
+// regions of the sheets with their own recode (rows counted from the top of the sheet, columns from the left): the health kit (sheet 23, rows 0-7, columns 0-7: yellow -> white (the column's colour), orange (its cross) -> yellow,
+// blue stays blue), the basic armor (sheet 22, rows 16-23: yellow -> green (the column's colour)) and the combat armor (rows 24-31: its blue -> cyan (the column's colour), its orange -> blue)
+const RECODE = [{ t: 23, r0: 0, r1: 7, c0: 0, c1: 7, map: [0, 3, 1, 2] }, { t: 22, r0: 16, r1: 23, c0: 0, c1: 15, map: [0, 3, 1, 2] }, { t: 22, r0: 24, r1: 31, c0: 0, c1: 15, map: [0, 1, 2, 3] }];
+export const hrRecode = raw => {
+  const out = Uint8Array.from(raw);
+  for (let t = 0; t < raw.length / 128; t++) for (let r = 0; r < 32; r++) for (let c = 0; c < 16; c++) {
+    const reg = RECODE.find(g => g.t === t && r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1), map = reg ? reg.map : SAME;
+    const i = t * 128 + (c >> 2) * 32 + (31 - r), sh = 6 - 2 * (c & 3);
+    out[i] = (out[i] & ~(3 << sh)) | (map[(raw[i] >> sh) & 3] << sh);
+  }
+  return out;
+};
+// the original's texture bytes: the !byte lines of asm/textures.asm
+export const hrtextures = () => {
+  const src = readFileSync(new URL('../asm/textures.asm', import.meta.url), 'utf8'), v = [];
+  for (const l of src.split('\n')) { const m = /^\s*!byte\s+(.*)$/.exec(l); if (m) v.push(...m[1].split(',').map(s => +s.trim())); }
+  if (v.length !== NTEX * 128) throw new Error(`textures.asm: ${v.length} bytes, ${NTEX * 128} expected`);
+  return [...hrRecode(Uint8Array.from(v))];
+};
+// the colour RAM cell of the pair per wall-format texture (the set textures 26..33 never come through drawColumn, padded) and per object type: the demons' textures purple, the others red; the armors and the health kit have their own
+export const TEX_COL = Object.fromEntries([14, 15, 16].map(t => [t, PURPLE]));
+export const TYPE_COL = { 5: GREEN, 6: CYAN, 8: WHITE, 10: WHITE, 11: CYAN };	// the armors, the health kit, and the key cards of the yellow-bodied (10) and blue-bodied (11) sprites
+// per page / 1K ($10-$3f for $4000-$ffff): the cell of the texture whose page it is (walls and enemies, the textures 0-25; red where there is none; $ff for a texture without a pixel of the pattern 11)
+export const hrpgcol = () => { const raw = recoded(), v = new Array(0x30).fill(8 + RED); TEXPAGES.forEach((a, t) => { v[(a >> 10) - 0x10] = hasCol(raw, t, 0, 31, 0, 15) ? 8 + (TEX_COL[t] ?? RED) : NOCOL; }); return v; };
+// A texture (or object piece) with no pixel of the pattern 11 has no colour of its own: its cell is $ff (negative), and the pass and the object draw leave the cell as it is
+const NOCOL = 0xff;
+const T_SX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // enemy.asm texFrameStartX: the half width types draw the left or the right 8 columns
+const recoded = () => Uint8Array.from(hrtextures());
+const pix = (raw, t, r, c) => (raw[t * 128 + (c >> 2) * 32 + (31 - r)] >> (6 - 2 * (c & 3))) & 3;
+const hasCol = (raw, t, r0, r1, c0, c1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (pix(raw, t, r, c) === 3) return true; return false; };
+export const hrtypecol = () => { const raw = recoded(); return Array.from({ length: 27 }, (_, ty) => { if (!T_HT[ty]) return 8 + RED; const r1 = 31 - T_SY[ty], w = T_W[ty] || 16; return hasCol(raw, T_TEX[ty], r1 - T_HT[ty] + 1, r1, T_SX[ty], T_SX[ty] + w - 1) ? 8 + (TYPE_COL[ty] ?? RED) : NOCOL; }); };
 
 
 // ---- the transparent objects (items, barrels, corpses, lamps) -- the wall storage format, with partial-height textures --------------------------------------------------------------------------------
@@ -200,6 +237,7 @@ export const hrobjfull = () => {
 // bank 1 at boot, holds them. Page $f400: the blank column (51 zero bytes) and the bottom view routine; page $f800: the top view routine and the first 6 rows of the full one, which goes on in page $fc00 (a jmp) up to row 16, and from $ff05 (rows 17-19) (the MMU registers are at $ff00-$ff04: a jmp over them).
 // The draw runs with CR = $7e, and the code is only ever executed from there.
 import { assemble } from '../tools/asm.mjs';
+import { readFileSync } from 'fs';
 export const OBJ_ADDR = 0xf450;
 let objImg = null;
 export const hrObjImage = () => {

@@ -388,7 +388,11 @@ _getObjectTexIndex_txnotzero:
 	sta tmp
 	txa
 	sec
+!ifopt HALFRES=1
+	sbc #5	; (the argument is the whole width, not the half: log2(W / 2) = log2(W) - 1)
+!else
 	sbc #6
+!endif
 	sta tmp+1
 
 ; take log of w

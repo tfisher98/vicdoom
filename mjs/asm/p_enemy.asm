@@ -1451,7 +1451,11 @@ _p_enemy_single_think_L0112:
 	lda _distanceFromPlayer
 	sta _print3DigitNumToScreen_args
 	ldx #$04
+!ifopt HALFRES=1
+	lda #$7C	; (not printed in the game: the HUD's health digits are at $047d)
+!else
 	lda #$7D
+!endif
 	jsr _print3DigitNumToScreen
 ; print3DigitNumToScreen(mobjIndex, 0x0400 + 40*4 +5);
 	lda _p_enemy_single_think_args

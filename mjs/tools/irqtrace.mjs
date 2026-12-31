@@ -9,7 +9,7 @@ let on = false, prev = null, raw = 0, calls = 0, hitsOn = 0;
 const by = new Map(), seq = [], bad = [];
 const parse = o => { const m = /\.;([0-9a-f]{4})\s.*?(\d+)\s+(\d+)\s*(?:\d+)?\s*$/m.exec(o) ?? null; return m ? { pc: parseInt(m[1], 16), lin: +m[2], cyc: +m[3] } : null; };
 const r = await runScenario(d64, img, sc, {
-  setup: async (mon, addr) => { const names = ['cqIrq47', 'cqIrq51', 'cqIrq210', 'cqIrq215', 'cqIrq219', 'cqIrq223', 'cqIrq251']; let any = false; for (const n of names) { try { await mon.cmd(`break ${addr(n).toString(16)}`); any = true; } catch {} } if (!any) await mon.cmd(`break ${addr('cqIrq').toString(16)}`); },
+  setup: async (mon, addr) => { const names = ['cqIrq47', 'cqIrq51', 'cqIrq210', 'cqIrq215', 'cqIrq219', 'cqIrq223', 'cqIrq227', 'cqIrq251']; let any = false; for (const n of names) { try { await mon.cmd(`break ${addr(n).toString(16)}`); any = true; } catch {} } if (!any) await mon.cmd(`break ${addr('cqIrq').toString(16)}`); },
   onEarly: async (o, mon) => {
     calls++;
     if (!on) return;

@@ -293,3 +293,72 @@ mvNext:
 	lda mvRet
 	rts
 
+; ---- a door that shuts on a monster ----
+; A monster in the doorway when the door shuts is inside the wall (a snapshot had one at the end of a door's line, outside every sector, where every step towards a wall is refused: it never moved again). The original
+; comment, "should just get pushed out", holds for the player (hrpush) only. _doorKill, called with the door's edge in A right after the door is shut: for each live monster (an imp ... : objType < 5, with its mobj) in the
+; door's two sectors, a step of nothing (_try_move: the test of an object against its sector's edges, "within a unit of the line or behind it" is a wall) is run with the door shut and then with it open; the monsters
+; that only the shut door blocks are killed (_p_enemy_damage: the death state and sound). The door is shut again when it returns. A monster that stands next to another wall is not the door's doing: not touched.
+!segment BSS
+dkE:
+	!fill 1, 0	; the door's edge
+dkO:
+	!fill 1, 0	; the object
+
+!segment CODE
+_doorKill:
+	sta dkE
+	tay
+	lda edgeSec2,y
+	pha
+	lda edgeSec1,y
+	jsr dkSector
+	pla
+dkSector:
+	cmp #64	; $ff: no sector
+	bcs dk_rts
+	tay
+	lda sectorFirstObj,y
+dk_l:
+	cmp #$ff
+	beq dk_rts
+	sta dkO
+	tay
+	lda objType,y
+	cmp #5
+	bcs dk_n	; not a monster
+	ldx mobjForObj,y
+	lda mobjAllocated,x
+	beq dk_n
+	tya
+	cmp objForMobj,x
+	bne dk_n	; (an object that never woke has mobj 0, which is another's)
+	sty _objIndex
+	jsr dkTest	; the shut door
+	cmp #$ff
+	bne dk_n	; it does not block this one
+	ldx dkE
+	lda #0
+	sta doorStatus,x
+	jsr dkTest	; the door open
+	tay
+	ldx dkE
+	lda #1
+	sta doorStatus,x
+	cpy #$ff
+	beq dk_n	; blocked without the door: a wall of its own
+	lda dkO
+	sta _p_enemy_damage_args+1
+	lda #100
+	jsr _p_enemy_damage
+dk_n:
+	ldy dkO
+	lda sectorNextObj,y
+	jmp dk_l
+dk_rts:
+	rts
+dkTest:	; a step of nothing for the object _objIndex: $ff when it is blocked, else its sector
+	lda #0
+	sta _try_move_args+2
+	sta _try_move_args+3
+	tax
+	jmp _try_move
