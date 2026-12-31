@@ -305,6 +305,8 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
 - **The column loop** does no calls in the steady state: the line steps in place, and the column's cells (`cqH`, `filled`, the texture pointer) are stored inline, what `drawColumn` does.
 - **Measured** (the same 104 scenes replayed in the emulator, the render only): the wall code 52,621 -> 33,851 cycles a frame; the whole render 133,834 -> 110,610 (-17.4%). `tools/scenehot.mjs` attributes the cycles to routines.
 
+**A span the sector behind a portal does not start at (`hsFfX`, in `CQCODE`).** The span a portal hands on can begin one column left of where the sector behind it does: the wall edge before the portal drew nothing for its last column (its ray misses it: `_dwHole`), and that column went on to the portal. `ffeis` (`hsFfO`) wants an edge that starts at or left of the span's first column, found none, and dropped the whole sector: a user's snapshot (level 4, sector 10 looking through an alcove into the rooms beyond) had 14 columns with no wall. When no edge covers the column, `hsFfX` takes the edge that faces the camera (sx2 > sx1, not both ends behind it) and starts furthest left of those right of the column; the walk starts with it at the span's column. The pose is a test (`test-charquad.mjs pose`, reached through the game's own level path: the level-1 harness cannot make it).
+
 ## The player's collision by hand (HALFRES): `asm/hrpush.asm`
 
 `push_out` keeps the player a disc of radius 2 map units (512 raw; 256 raw = one unit) outside every solid edge: a wall's face pushes along its normal, its end (a vertex, when the player is beside the wall's end) pushes radially, so the player slides along a wall he walks into at an angle and stops in a corner he cannot slide out of. The old version (the cc65 output of `src/vicdoom.c`) took each edge's length with a 24-bit square root, did its products through the C runtime and divided twice (24 / 16 bits) for each push, and walked all of it again after each push: 8,800 cycles a frame with nothing near, 20,000-32,000 near walls, 95,000 in a corner. The new one is written from the maths up:
@@ -339,6 +341,38 @@ The new one is the same algorithm, test for test, and gives the same answer in e
 - **Zero multipliers.** A product by 0 is 0 (checked: the routine returns exactly 0), and 66% of the edges of the levels are axis-aligned (`ex` or `ey` is 0): their other product is skipped. A setup is done where a product is, the stages no longer rely on the multiplier left by the one before.
 - **Measured** (emulator cycles a call, the 192,360 steps, whose points are biased to the edges: more edges are close than for a monster in the middle of a room): 5,998 -> 2,362 (-60.6%); VICE's are about 1.38 times those. The code is 619 bytes (the cc65 version 706 and 24 bytes of static locals).
 - **What a faster test does not change:** the old code has no radius: an object is a point, with a margin of a unit in front of the edges it walks towards; the first open portal that matches ends the walk, a wall seen earlier does not; the extents of a portal are those of the edge, those of a wall a little more. All as before.
+
+## Code under the KERNAL ROM (HALFRES): the placement engine
+
+The main RAM area (`$3700-$97ff`) was full: the game's code, 22K, left a hundred bytes. The C128's RAM under the KERNAL ROM (`$c000-$cfff` and `$e000-$feff` of bank 0: 4K and 7.75K) is free whenever the ROM is not mapped, and the game
+mode (CR `$3e`, from `_cq_enter` to `_cq_leave`) never maps it. Code that runs only there can live under the ROM. Code that runs in the KERNAL mode (the menus, the summary screens, the file loads) cannot: the ROM is what the CPU
+sees at those addresses then.
+
+* **The memory map** (`layout/merged.cfg`) has two areas, `HIGHA` (`$c000`, file `phigha`) and `HIGHB` (`$e000`, file `phighb`), with the segments `HCODEA` and `HCODEB`. The boot (`cqLoadHigh`, `asm/charhalf.asm`) loads the
+  files into bank 0 with the KERNAL's LOAD, which stores into the RAM under its ROM. Without code placed the files are a byte long.
+* **The engine** is in lest's layout library (`vendor/lest/tools/layout/place.mjs`): `planPlacement` packs pieces (a module's CODE chunk, or one `.proc` of a compiled module) into regions, biggest first into the first region
+  they are allowed in that has room; `applyPlacement` moves the lines. The constraints are the `allow` lists. `link.mjs` builds the pieces from `layout/place.json` (`modules`, `procs`) and sizes them from the unmodified link.
+  HALFRES builds only; `PLACE=0` turns it off, `PLACEFILE=` takes another plan, `BUILD_VARIANT=name` builds into `build/name/` beside the other build.
+* **The constraints** are derived from evidence and from what the code can reach, not typed in. The headless machine records per address whether the CPU ran there with the ROM mapped or in the game mode (`MODETRACE=file`);
+  `tools/placeplan.mjs` makes the pieces of the build (`.proc` blocks, or whole modules) and builds the graph of what refers to what (`jsr`, `jmp`, `#<`, `!word`, and every data label: a variable in a placed chunk reads as ROM too).
+  A piece is pinned when it ran with the ROM mapped, when it was never seen in the game mode (its mode is unknown: the summary screen, before the end-of-level test existed, was one such), or when something pinned can reach it.
+  The other roots are the code segments that run in the KERNAL mode or in either (`romSegments` of `place.json`: the start-up, the low code, the boot and the mode switches) and the code of a module outside its
+  procedures when the module ran with the ROM mapped. The game-mode segments are the ones `CQCODE2`, `CQCODE3` and `CQCODEG`. The dispatcher `_main` (the menu loop and the game loop in one function) is not followed: its
+  callees are decided by the trace, and `_main`'s own order was checked: the placed ones are called between `_setUpScreenForGameplay` and `_cq_leave`. What is left, that ran in the game mode, may be placed. To redo it:
+  `BUILD_VARIANT=trace PLACE=0 MODETRACE=build/trace/modetrace.bin HEADLESS=1 ... node mjs/test-all.mjs`, then `BUILD_VARIANT=trace node mjs/tools/placeplan.mjs build/trace/modetrace.bin`.
+* **The checks**: the headless machine throws if the CPU runs at `$c000-$feff` with the ROM mapped (it used to treat such addresses as KERNAL calls and return from them), and with `STRICTROM=1` if it reads there; the real-VICE
+  suite has the real ROM. The first plan passed both suites and crashed at the second level of a real game: its test for the end of a level poked the level change and skipped the summary screen, which called a placed
+  runtime routine (`shlax1`) in the KERNAL mode. `test-summary.mjs` now lets the level end as the game does (the melt, the summary screen); it fails on that plan with the crash. The trace is evidence, not proof: a path no test
+  takes (the victory screen, the help screens) is covered only by the rule that code never seen in the game mode is pinned with what it reaches. `placeplan.mjs` prints every piece with why it stays or goes, for review.
+
+What the old segments still do: the fixed-address areas (zero page, the stack code, the common RAM, the tables and the code both RAM banks run, the data files) are the memory map's; what the layout engine places freely
+(the zero-page promotion, the overlay of the static frames, and now the code) is not named in it any more.
+
+The result (the HALFRES build, `layout/place.json` as the planner made it: 64 pieces, 16 whole modules and 48 procedures): the main RAM area has 9,567 bytes free (it had 1), `HCODEA` holds 1,971 of 4,096 bytes and `HCODEB` 7,536 of 7,936; the two files are 1.9K and 7.4K on the disk. The game's speed is not touched (the code is the same, in other RAM: 107,162 cycles a frame in VICE against 107,184 with nothing placed, PAL, the walk of tools/fpstest.mjs).
+
+## What the enemies see: `P_CheckSight`
+
+The original's `P_CheckSight` is not a line of sight: an enemy sees the player when it is in the player's sector, when the renderer drew it this frame (`MF_WASSEENTHISFRAME`), or when it is close (its timeout under 10 and the distance under 10, or the distance under 3). The close cases went through walls: an imp behind a door, within the melee range of 4, clawed a player standing in front of it, every other frame (a user's snapshot, level 4). The close cases count now only when the actor's sector is next to the player's: an edge of it leads there and is not a closed door (the type bits `$40` of the edge's texture byte, `doorStatus`'s low nibble not 0: the same test as the portal walk). `cqCheckNear` (`asm/charhalf.asm`, `CQCODE`) is the tail of the HALFRES `_P_CheckSight`; `test-sight.mjs` checks every pair of the level's sectors, the doors shut and open, against a model made from the level data (15,376 cases).
 
 ## One build for the logic
 

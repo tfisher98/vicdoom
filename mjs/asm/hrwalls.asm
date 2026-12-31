@@ -221,10 +221,10 @@ hsFfP3:
 hsFfPn:
 	iny
 	bne hsFfP
-; any other sector: sx1 <= xL, sx2 > xL and one of the ends not behind the camera
+; any other sector: sx1 <= xL, sx2 > xL and one of the ends not behind the camera. None: hsFfX (the span's first column can be one the sector's edges start after: see there)
 hsFfO:
 	cpy hsN
-	jcs hsPop
+	jcs hsFfX
 	tya
 	tax
 	inx

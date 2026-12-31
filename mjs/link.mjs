@@ -9,11 +9,11 @@
 //   MULTAB=static   the quarter-square multiply tables are built into HILUTS at build time instead of by the program (measured: -68 bytes of image, +938 packed: off)
 //
 // A module is mjs/asm/<name>.asm (project) or mjs/asm/rt/<name>.asm (runtime library), split into chunks at `!segment NAME` lines; `modules.json` is the link order.
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'fs';
+import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { assemble } from './tools/asm.mjs';
-import { parseCfg, promoteZeroPage, loadcopyModule } from './vendor/lest/tools/layout/index.mjs';
+import { parseCfg, promoteZeroPage, loadcopyModule, planPlacement, applyPlacement, procBlocks } from './vendor/lest/tools/layout/index.mjs';
 import { generate } from './generators/index.mjs';
 import { overlayFrames } from './tools/overlay.mjs';
 import { execFileSync } from 'child_process';
@@ -40,7 +40,7 @@ BUILD_OPTS.SLOPE64 = BIG || CQ ? '1' : '0';       // derived: the ray slope is x
 // (BV_H / BV_HH stay the original 48 / 24: drawLine and the automap place their window by them; the view's own height is HR_H / HR_HH)
 const VIEW_EQUATES = HR ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 40, BV_NEAR: 65, HR_H: 80, HR_HH: 40 } : CQ ? { BV_W: 80, BV_HW: 40, BV_H: 48, BV_HH: 24, BV_COLS: 40, BV_ROWS: 24, BV_NEAR: 33 }
   : BIG ? { BV_W: 64, BV_HW: 32, BV_H: 80, BV_HH: 40, BV_COLS: 16, BV_ROWS: 10, BV_NEAR: 65 } : { BV_W: 32, BV_HW: 16, BV_H: 64, BV_HH: 32, BV_COLS: 8, BV_ROWS: 8, BV_NEAR: 33 };
-const IMG = join(HERE, BASE ? 'build/img-base' : 'build/img');
+const IMG = join(HERE, BASE ? 'build/img-base' : process.env.BUILD_VARIANT ? `build/${process.env.BUILD_VARIANT}/img` : 'build/img');      // BUILD_VARIANT=name: a second build beside the first (build/name/), to compare or to try a layout
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
 
@@ -88,6 +88,21 @@ function layoutProgram(layout) {
     const graph = new Map(JSON.parse(readFileSync(join(HERE, 'build/survey.json'), 'utf8')).map(f => [f.name, { kind: f.kind, calls: f.calls }]));
     ovl = overlayFrames(mods, graph); mods.push(ovl.extra);
   }
+  let plc = null;
+  if (layout && HR && process.env.PLACE !== '0') {       // placement under the constraints of layout/place.json (the library's planPlacement): the modules whose code may run under the KERNAL ROM go to the regions there
+    const rules = JSON.parse(readFileSync(process.env.PLACEFILE ? join(ROOT, process.env.PLACEFILE) : join(HERE, 'layout/place.json'), 'utf8'));
+    const base = new Map(JSON.parse(readFileSync(join(HERE, 'build/img-base/chunks.json'), 'utf8')).map(c => [c.id, c.end - c.start]));      // the sizes of the unmodified link (the layout engine only shrinks them)
+    const regions = rules.regions.map(n => { const s = cfg.segments.find(x => x.name === n), a = cfg.memory.find(x => x.name === s?.load); if (!a) throw new Error(`place.json: region ${n} is not a segment of the memory map`); return { name: n, capacity: a.size }; });
+    const bySrc = new Map(); for (const [, len, where] of JSON.parse(readFileSync(join(HERE, 'build/img-base/lines.json'), 'utf8'))) bySrc.set(where, (bySrc.get(where) ?? 0) + len);      // bytes per source line, same link
+    const pieces = [];
+    for (const m of mods) {
+      const lines = m.chunks.get('CODE'); if (!lines?.length) continue;
+      if (rules.modules?.includes(m.name)) pieces.push({ id: m.name + ':CODE', size: base.get(m.name + ':CODE') ?? 0, allow: rules.regions });
+      for (const b of procBlocks(lines)) if (rules.procs?.[m.name]?.includes(b.name)) pieces.push({ id: `${m.name}:CODE:${b.name}`, size: lines.slice(b.from, b.to + 1).reduce((s, l) => s + (bySrc.get(l.src) ?? 0), 0), allow: rules.regions });
+    }
+    const plan = planPlacement({ pieces, regions, slack: rules.slack ?? 0 });
+    plc = { moved: applyPlacement(mods, plan.assign), plan };
+  }
   if (loadSegs.length) mods.push(loadcopyModule(loadSegs));
   const lines = [], todo = [];
   for (const [k, v] of Object.entries(VIEW_EQUATES)) lines.push({ text: `${k} = ${v}`, src: 'link' });
@@ -113,7 +128,7 @@ function layoutProgram(layout) {
       if (s.name === 'INIT') lines.push({ text: '!chunk -', src: 'link' }, { text: '\t!byte 0', src: 'link' });
     }
   }
-  return { lines, todo, cfg, mods, lay, loadSegs, ovl };
+  return { lines, todo, cfg, mods, lay, loadSegs, ovl, plc };
 }
 
 // The output files are CONCATENATIONS, not memory images (ld65's rule, kept): each memory area with a file contributes its non-bss segments' bytes from the area start to
@@ -175,7 +190,8 @@ if (LAYOUT) {
   if (CQ) zp.pool = zp.pool.filter(a => ![0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff, 0xf7, 0xee].includes(a));    // CHARQUAD's own (charquad.asm, segment ZEROPAGE)
   layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp, opts: {} };
 }
-const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl } = layoutProgram(layout);
+const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl, plc } = layoutProgram(layout);
+if (plc) { console.log(`  placed ${plc.moved} module(s) under the ROM: ${[...plc.plan.used].map(([n, u]) => n + ' ' + u + ' B').join(', ')}`); for (const x of plc.plan.report) console.log('    ' + x); }
 if (ovl) for (const r of ovl.report) console.log(r);
 if (lay) for (const r of lay.report) console.log(r);
 // two passes when segments are merged: the first gives the sizes and so the file layout, hence the load addresses the copy table needs; the second has them
@@ -183,6 +199,7 @@ const equates = loads => loadSegs.flatMap(s => ['LOAD', 'RUN', 'SIZE'].map(k => 
 let res = assemble([...lines, ...equates(null)]);
 if (loadSegs.length) res = assemble([...lines, ...equates(buildFiles(res, cfg, todo).loads)]);
 mkdirSync(IMG, { recursive: true });
+for (const f of ['phigha', 'phighb']) rmSync(join(IMG, f), { force: true });      // (an area with no code writes no file: not the last build's)
 const { files, loads } = buildFiles(res, cfg, todo);
 for (const s of loadSegs) console.log(`  merged ${s.name.padEnd(10)} ${String(loads[s.name].SIZE).padStart(5)} B  stored at $${loads[s.name].LOAD.toString(16)}  runs at $${loads[s.name].RUN.toString(16)}`);
 for (const [f, parts] of files) { const out = Buffer.concat(parts); writeFileSync(join(IMG, f), out); console.log(`  file ${f.padEnd(14)} ${String(out.length).padStart(6)} bytes`); }

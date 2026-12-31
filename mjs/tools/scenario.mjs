@@ -39,7 +39,7 @@ export async function runScenario(d64, imgDir, sc, { log = () => {}, setup, onRe
       if (mon.pcOf(o) !== RI) throw new Error(`scenario ${sc.name}, hit ${h}: stopped at $${hex(mon.pcOf(o))}, not _readInput`);
       onReply?.(h, o);
       for (const e of sc.events) if (e.at === h) await poke(e.poke);
-      if (onHit) await onHit(h, mon);          // e.g. a screenshot at frame h
+      if (onHit) await onHit(h, mon, port);          // e.g. a screenshot at frame h
       for (const hd of sc.holds ?? []) if (h >= hd.from && h < hd.to) await poke(hd.poke);
       if (sc.driver) {                                      // closed loop: a generator that sees the game's state each frame (sc.stateVars, one byte each) and yields the pokes
         if (!driver) { driver = sc.driver(); driver.next(); }

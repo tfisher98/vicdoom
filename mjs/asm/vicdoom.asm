@@ -1192,6 +1192,9 @@ _setUpScreenForMenu:	; .proc _setUpScreenForMenu
 
 !ifopt CHARQUAD=1
 	jsr _cq_leave
+!ifopt HALFRES=1
+	jmp _clearScreen	; the text screen holds what the last screen left (the start-up messages, the HUD): the menu starts from a blank one (drawBorders is a stub here)
+!endif
 !endif
 
 ; drawBorders(32);
@@ -2398,7 +2401,7 @@ _main_L065E:
 	dec _main_L0682
 ; cputsxy(12, 16, keyCardNames[prop]);
 !ifopt HALFRES=1
-	lda #$09	; (the message "NEED A" + a blank of 6 + "KEY" starts at 2: the name is after the A and a space, 4 characters at most: RED, GOLD, BLUE)
+	lda #$08	; (the message "NEED A" + a blank of 6 + "KEY" starts at 1: the A is in column 6, the name after a space, in columns 8-11 (4 characters at most: RED, GOLD, BLUE), the KEY in 13-15)
 !else
 	lda #$0C
 !endif

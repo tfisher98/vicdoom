@@ -7,12 +7,21 @@
 //   * time: one cycle of the CPU is one cycle of the machine: 63 cycles a line, 312 lines a frame (PAL), the raster interrupt is taken when the line is reached and the I flag is clear.
 // Not modelled: sprites, the bitmap and character output (the view is bank 1 RAM the game fills: tools/hrcheck.mjs and the like read it), the SID, the CIA timers, the serial bus, the keyboard matrix
 // (a scenario pokes the game's key variables, as scenario.mjs does).
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { CPU } from './emu.mjs';
 await import('../vendor/lest/src/d64lib.js');
 
 export const CYC_LINE = 63, LINES = 312;
+
+// MODETRACE=<file>: per address, which MMU mode the CPU ran its instructions in (bit 0: the KERNAL ROM mapped over $c000-$ffff, bit 1: the game mode, no ROM), merged into the file at exit (tools/placeplan.mjs reads it:
+// the code that never ran with the ROM mapped may be placed under it)
+const STRICT_ROM = process.env.STRICTROM === '1';      // STRICTROM=1: a data read at $c000-$feff with the ROM mapped throws too (the ROM is what the CPU would read there)
+const MODE_TRACE = process.env.MODETRACE ? new Uint8Array(65536) : null;
+if (MODE_TRACE) process.on('exit', () => {
+  const f = process.env.MODETRACE; if (existsSync(f)) { const old = readFileSync(f); for (let a = 0; a < 65536; a++) MODE_TRACE[a] |= old[a] ?? 0; }
+  writeFileSync(f, MODE_TRACE);
+});
 
 export class Machine {
   constructor(d64, imgDir, { log = () => {} } = {}) {
@@ -56,6 +65,7 @@ export class Machine {
   rd(a) {
     if (a < 0xd000 || a >= 0xe000) {
       if (a >= 0xff00 && a <= 0xff04) return a === 0xff00 ? this.cr : 0;
+      if (STRICT_ROM && a >= 0xc000 && a < 0xff00 && (this.cr & 0x30) !== 0x30 && !this.b1(a)) throw new Error(`a read of $${a.toString(16)} with the KERNAL ROM mapped (CR=$${this.cr.toString(16)}, pc $${this.cpu.pc.toString(16)}): RAM under the ROM is not what the CPU sees in the KERNAL mode`);
       return this.b1(a) ? this.m1[a] : this.m0[a];
     }
     if (!this.io()) return this.bankOf(a)[a];
@@ -155,8 +165,13 @@ export class Machine {
   }
   step() {
     const c = this.cpu, pc = c.pc;
+    if (MODE_TRACE) MODE_TRACE[pc] |= (this.cr & 0x30) !== 0x30 ? 1 : 2;
     const h = this.hooks[pc]; if (h && h(this) === 'stop') return 'stop';
-    if (pc >= 0xc000) { const t = this.traps.get(pc); if (t) { t(); c.cycles += 12; this.checkIrq(); return; } if (pc >= 0xff33 && pc >= 0xff80) { this.log(`KERNAL ${pc.toString(16)} (ignored)`); this.rts(); return; } }
+    if (pc >= 0xc000 && (this.cr & 0x30) !== 0x30) {      // the KERNAL / editor ROM is in at $c000-$ffff (CR bits 5-4 not 11): there is no RAM to run there; the entries the game calls are done by the host
+      const t = this.traps.get(pc); if (t) { t(); c.cycles += 12; this.checkIrq(); return; }
+      if (pc >= 0xff80) { this.log(`KERNAL ${pc.toString(16)} (ignored)`); this.rts(); return; }
+      if (pc < 0xff00) throw new Error(`the CPU runs at $${pc.toString(16)} with the KERNAL ROM mapped (CR=$${this.cr.toString(16)}): code placed under the ROM is called outside the game mode`);
+    }
     c.step(); this.checkIrq();
   }
   // run until a hook says 'stop' or the budget of cycles is used

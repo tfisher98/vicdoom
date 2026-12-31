@@ -29,6 +29,9 @@ cqClC = $3570
 cqSplitB = $3590	; the split of the buffer being drawn, in bands: $ff none
 cqClN = $3591
 cqFE = $3592
+cqFxBest = $359f	; hsFfX: the smallest start found, and its edge
+cqFxIdx = $35a0
+cqnN = $35a1	; cqCheckNear: the number of edges of the actor's sector
 cqObjC7 = $3593	; the colour of the object being drawn (0-7)
 cqoR = $3594	; the first lit row of the object column recorded (from the top of its piece; $ff: a blank column), the waiting column's, and of the two columns of the pair being drawn
 cqpR = $3595
@@ -666,7 +669,7 @@ cqsa_n:
 cqsa_r:
 	rts
 
-!segment CQCODE
+!segment CQCODEG	; (code that runs only in the game mode: CR $3e, no ROM; layout/place.json: the planner takes it for a caller that may call code under the ROM)
 ; The colour of the object clashes with the pair's (the cell X, in chip A): the cell and the colour go to the list of the clashes, and the split is the band of the object's top if that is higher. Carry set on return: the list is full (the caller
 ; stores the colour in chip A, over the other's). Keeps X. Clobbers A Y
 cqClash:
@@ -802,6 +805,137 @@ cqfb_b:
 	inc $01
 	rts
 
+; P_CheckSight's proximity rules (p_enemy.asm: its tail call): an enemy that was not drawn this frame and is not in the player's sector "sees" the player when it is close: its timeout under 10 and the distance under 10, or
+; the distance under 3. That went through walls: an imp behind a door, within the melee range of 4, clawed the player standing in front of it, every other frame. It counts now only when the actor's sector is NEXT
+; to the player's: an edge of it leads there, and is not a closed door (the type bits $40 of the edge's texture byte, doorStatus's low nibble not 0: as hrwalls' portal walk). Returns A = 1 or 0, X = 0 (as
+; P_CheckSight). Clobbers Y, ptr1, ptr2
+cqCheckNear:
+	ldx mobjIndex
+	lda mobjTimeout,x
+	cmp #$0a
+	bcs cqn_3
+	lda _distanceFromPlayer
+	cmp #$0a
+	bcc cqn_adj
+cqn_3:
+	lda _distanceFromPlayer
+	cmp #$03
+	bcs cqn_no
+cqn_adj:
+	ldy _objIndex
+	ldx objSec,y
+	cpx #$ff
+	beq cqn_no	; (out of the world)
+	lda secNumVerts,x
+	sta cqnN
+	clc
+	lda secBaseLo,x
+	adc #<slotOther
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotOther
+	sta ptr1+1
+	clc
+	lda secBaseLo,x
+	adc #<slotEdge
+	sta ptr2
+	lda secBaseHi,x
+	adc #>slotEdge
+	sta ptr2+1
+	ldy #0
+cqn_l:
+	lda (ptr1),y	; the sector across the edge ($ff: a wall)
+	cmp _playerSector
+	bne cqn_n
+	lda (ptr2),y
+	tax
+	lda edgeTex,x
+	and #$c0
+	cmp #$40
+	bne cqn_yes	; not a door
+	lda doorStatus,x
+	and #$0f
+	beq cqn_yes	; open
+cqn_n:
+	iny
+	cpy cqnN
+	bcc cqn_l
+cqn_no:
+	ldx #0
+	txa
+	rts
+cqn_yes:
+	ldx #0
+	lda #1
+	rts
+
+; hrwalls' first edge of a sector, when none starts at or before the span's first column (hsFfO ran out). The span of a portal can begin one column left of where the sector behind it does: the wall edge
+; before the portal drew nothing for its last column (its ray misses it: _dwHole), and that column went on to the portal. No edge covers it, and the whole sector was dropped (14 columns of a view had no
+; wall: a user's snapshot, level 4). The first edge is then the one that faces the camera (sx2 > sx1, not both ends behind it) and starts furthest left of those right of the column: the walk starts at the
+; span's column with it (the edge's line is extended by the column, as the hole rule does for a wall). Found: hsFound with Y = the edge; none: hsPop. Clobbers A X Y
+hsFfX:
+	lda #$40	; (above every column, -64 .. 63: the signed differences below stay within a byte)
+	sta cqFxBest
+	lda #$ff
+	sta cqFxIdx
+	ldy #0
+hsFx_l:
+	cpy hsN
+	bcs hsFx_d
+	tya
+	tax
+	inx
+	cpx hsN
+	bne hsFx_1
+	ldx #0
+hsFx_1:
+	lda xfvertCls,y
+	ora xfvertCls,x
+	beq hsFx_n	; both ends behind the camera
+	lda xfvertScreenX,x
+	sec
+	sbc xfvertScreenX,y
+	bmi hsFx_n	; sx2 < sx1: it faces away
+	beq hsFx_n
+	lda xfvertScreenX,y
+	sec
+	sbc hsXL
+	bmi hsFx_n	; starts left of the column (hsFfO has seen those)
+	lda xfvertScreenX,y
+	sec
+	sbc cqFxBest
+	bpl hsFx_n	; not further left than the best
+	lda xfvertScreenX,y
+	sta cqFxBest
+	sty cqFxIdx
+hsFx_n:
+	iny
+	bne hsFx_l
+hsFx_d:
+	ldy cqFxIdx
+	cpy #$ff
+	bne hsFx_f
+	jmp hsPop
+hsFx_f:
+	jmp hsFound
+
+!segment CQCODE	; (the boot)
+; the code under the KERNAL ROM (layout/place.json: the modules that run only in the game mode, CR $3e, where $c000-$feff is RAM), two files into bank 0: PHIGHA at $c000, PHIGHB at $e000. The KERNAL's LOAD
+; stores into the RAM under its ROM. Boot only: then the expander
+cqLoadHigh:
+	lda #<cq_name3
+	ldx #>cq_name3
+	jsr _load_data_file
+	lda #<cq_name4
+	ldx #>cq_name4
+	jsr _load_data_file
+	jmp _cq_expand
+cq_name3:
+	!byte $50, $48, $49, $47, $48, $41, 0	; PHIGHA
+cq_name4:
+	!byte $50, $48, $49, $47, $48, $42, 0	; PHIGHB
+
+!segment CQCODEG
 ; the first lit row of every column of every piece of the object sets (generators/charhalf.mjs hrfirstlit): [set * 32 + half * 16 + column], counted from the top of the piece's rows; $ff: a blank column
 cqLit:
 	!gen hrfirstlit
@@ -1070,7 +1204,7 @@ _cq_boot:
 	lda #0
 	jsr _load_bank
 	jsr cqInit
-	jmp _cq_expand
+	jmp cqLoadHigh	; (bank 0 is the KERNAL's bank again) the code that lives under the ROM, then the expander
 ; the cells and the variables the handlers and the pass share with the game: in the common RAM, not initialised by the loader
 cqVarsInit:
 	ldx #79
@@ -1151,7 +1285,7 @@ cqt_n:
 	bcc cqt_l
 cqt_d:
 	rts
-cqMsgKey:	; "NEED A       KEY": the colour name goes in at column 7
+cqMsgKey:	; "NEED A       KEY" at column 1: the colour name goes in at column 8 (vicdoom.asm)
 	!byte $4e, $45, $45, $44, $20, $41, $20, $20, $20, $20, $20, $20, $4b, $45, $59, 0
 cqRowLo:
 	!byte $50, $78, $a0	; the HUD's rows in the text screen: $0400 + 40 * 2, 3, 4

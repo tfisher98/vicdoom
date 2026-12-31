@@ -137,12 +137,12 @@ export const hrtextures = () => {
 };
 // the colour RAM cell of the pair per wall-format texture (the set textures 26..33 never come through drawColumn, padded) and per object type: the demons' textures purple, the others red; the armors and the health kit have their own
 export const TEX_COL = Object.fromEntries([14, 15, 16].map(t => [t, PURPLE]));
-export const TYPE_COL = { 5: GREEN, 6: CYAN, 8: WHITE, 10: WHITE, 11: CYAN };	// the armors, the health kit, and the key cards of the yellow-bodied (10) and blue-bodied (11) sprites
+export const TYPE_COL = { 5: GREEN, 6: CYAN, 8: WHITE, 10: WHITE, 11: CYAN, 22: PURPLE };	// the armors, the health kit, the key cards of the yellow-bodied (10) and blue-bodied (11) sprites, and the demon corpse (purple like the living demon)
 // per page / 1K ($10-$3f for $4000-$ffff): the cell of the texture whose page it is (walls and enemies, the textures 0-25; red where there is none; $08, colour 0, for a texture without a pixel of the pattern 11: the cell has no colour yet)
 export const hrpgcol = () => { const raw = recoded(), v = new Array(0x30).fill(8 + RED); TEXPAGES.forEach((a, t) => { v[(a >> 10) - 0x10] = hasCol(raw, t, 0, 31, 0, 15) ? 8 + (TEX_COL[t] ?? RED) : 0x08; }); return v; };
 // A texture (or object piece) with no pixel of the pattern 11 has no colour of its own: its cell is $ff (negative), and the pass and the object draw leave the cell as it is
 const NOCOL = 0xff;
-const T_SX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // enemy.asm texFrameStartX: the half width types draw the left or the right 8 columns
+export const T_SX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // enemy.asm texFrameStartX: the half width types draw the left or the right 8 columns
 const recoded = () => Uint8Array.from(hrtextures());
 const pix = (raw, t, r, c) => (raw[t * 128 + (c >> 2) * 32 + (31 - r)] >> (6 - 2 * (c & 3))) & 3;
 const hasCol = (raw, t, r0, r1, c0, c1) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (pix(raw, t, r, c) === 3) return true; return false; };
@@ -151,7 +151,7 @@ export const hrfirstlit = () => { const raw = recoded(), v = new Array(256).fill
   for (let p = 0; p < 2 * NSET; p++) { const pc = PIECES[p]; if (!pc) continue;
     for (let c = 0; c < 16; c++) { if (c >= pc.w) continue; let top = -1; for (let r = 0; r < pc.ht; r++) if (pix(raw, pc.t, 31 - (pc.sy + r), c) !== 0) top = r; if (top >= 0) v[(p >> 1) * 32 + (p & 1) * 16 + c] = pc.ht - 1 - top; } }
   return v; };
-export const hrtypecol = () => { const raw = recoded(); return Array.from({ length: 27 }, (_, ty) => { if (!T_HT[ty]) return 8 + RED; const r1 = 31 - T_SY[ty], w = T_W[ty] || 16; return hasCol(raw, T_TEX[ty], r1 - T_HT[ty] + 1, r1, T_SX[ty], T_SX[ty] + w - 1) ? 8 + (TYPE_COL[ty] ?? RED) : NOCOL; }); };
+export const hrtypecol = () => { const raw = recoded(); return Array.from({ length: 27 }, (_, ty) => { if (!T_HT[ty]) return 8 + RED; const r1 = 31 - T_SY[ty], w = T_W[ty] || 16; return hasCol(raw, T_TEX[ty], r1 - T_HT[ty] + 1, r1, T_SX[ty], Math.min(15, T_SX[ty] + w - 1)) ? 8 + (TYPE_COL[ty] ?? RED) : NOCOL; }); };
 
 
 // ---- the transparent objects (items, barrels, corpses, lamps) -- the wall storage format, with partial-height textures --------------------------------------------------------------------------------
@@ -164,10 +164,10 @@ export const hrtypecol = () => { const raw = recoded(); return Array.from({ leng
 // The object sets are made at boot from the sheets (asm/cqexpand.asm). The pages of the sheets 19 20 22 23 24, which are not walls (walls use 0..7, enemies 8..18, type 13 the sheet 21), and 3 of the pages
 // that held the raw copies, are the sets' pages.
 export const NSET = 8;
-const T_TEX = [8, 11, 14, 17, 11, 22, 22, 23, 23, 23, 23, 23, 24, 21, 24, 22, 20, 23, 22, 20, 20, 20, 20, 19, 20, 19, 25];    // enemy.asm texFrameTexture, the original
-const T_SY = [0, 0, 0, 0, 0, 8, 0, 8, 24, 24, 16, 16, 16, 0, 0, 16, 24, 0, 24, 0, 0, 8, 16, 0, 24, 16, 0];                       // texFrameStartY (from the bottom of the sheet)
-const T_HT = [0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 16, 0, 16, 4, 8, 8, 8, 8, 8, 8, 8, 16, 8, 16, 32];                              // texFrameHeight
-const T_W = [0, 0, 0, 0, 0, 16, 16, 16, 16, 16, 16, 16, 16, 0, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];                   // the columns of the sheet stored: all 16 (the half width types 8..11 draw the left or the right 8 of them, texFrameStartX is added to the column by drawObject)
+export const T_TEX = [8, 11, 14, 17, 11, 22, 22, 23, 23, 23, 23, 23, 24, 21, 24, 22, 20, 23, 22, 20, 20, 20, 20, 19, 20, 19, 25];    // enemy.asm texFrameTexture, the original
+export const T_SY = [0, 0, 0, 0, 0, 8, 0, 8, 24, 24, 16, 16, 16, 0, 0, 16, 24, 0, 24, 0, 0, 8, 16, 0, 24, 16, 0];                       // texFrameStartY (from the bottom of the sheet)
+export const T_HT = [0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 16, 0, 16, 4, 8, 8, 8, 8, 8, 8, 8, 16, 8, 16, 32];                              // texFrameHeight
+export const T_W = [0, 0, 0, 0, 0, 16, 16, 16, 16, 16, 16, 16, 16, 0, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];                   // the columns of the sheet stored: all 16 (the half width types 8..11 draw the left or the right 8 of them, texFrameStartX is added to the column by drawObject)
 export const OBJ_TYPES = Array.from({ length: 27 }, (_, i) => i).filter(i => T_HT[i] > 0 && i !== 13);                              // the transparent ones
 export const OBJ_FULL = 26;
 // the unique pieces, in the order of their first type; piece p is in set p >> 1, half p & 1

@@ -202,12 +202,20 @@ if (mode === 'frames' && HR) {
     { at: [0x77, 0x27, 0xa9, 0xdc, 0x23], sec: 0x13, check: (H, PLO, PHI) => { const c = i => PHI[i] * 256 + PLO[i]; return (c(18) === c(17) || c(19) === c(18) || c(38) === c(37) || c(39) === c(38)) ? `the last texture columns repeat: ${[16, 17, 18, 19, 36, 37, 38, 39].map(i => c(i).toString(16)).join(' ')}` : null; } },
     // a fifth (sector 17, x $13fc, y $f27e, angle $3b; a user's snapshot): the near wall on the left ends at column 34, its ray past the end at column 34; the distant wall that starts at 35 is what that column
     // sees (the column was the near wall's last one, h = 32, a column of the wall in front of the distance). Past the end a wall's filler is not taken: the next edge owns the column.
-    { at: [0xfc, 0x13, 0x7e, 0xf2, 0x3b], sec: 17, check: H => H[34] >= (H[33] + H[35]) / 2 ? `column 34 has h=${H[34]} (the near wall's end) between ${H[33]} and ${H[35]}` : null }];
+    { at: [0xfc, 0x13, 0x7e, 0xf2, 0x3b], sec: 17, check: H => H[34] >= (H[33] + H[35]) / 2 ? `column 34 has h=${H[34]} (the near wall's end) between ${H[33]} and ${H[35]}` : null },
+    // a sixth, in LEVEL 4 (sector 10, x $1e3d, y $db71, angle 2; a user's snapshot): the alcove sector 9 north of the room is seen through a portal of columns -7..16; the wall edge before the portal had drawn nothing for its
+    // last column (the ray misses it), and that column went on to the portal and so to the sector behind it, 8, whose first edge starts one column right of it: ffeis found no edge covering the span's first
+    // column and dropped the sector: 14 columns (33-46) had no wall. The first edge to the right of the column facing the camera is now taken (hsFfX).
+    { level: 4, at: [0x3d, 0x1e, 0x71, 0xdb, 0x02], sec: 10, check: H => { const none = H.map((h, i) => h === 0 ? i : -1).filter(i => i >= 0); return none.length ? `columns ${none.join(' ')} have no wall: ${H.join(' ')}` : null; } }];
   for (const p of poses) {
     const [x0, x1, y0, y1, ang] = p.at;
-    const sc = { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke: { _playerx: [x0, x1], _playery: [y0, y1], _playera: ang, _playerSector: p.sec ?? 0x1d } }], holds: [], checkpoints: [433], extraMem: [[0, 0x10000]] };
+    const poke = { _playerx: [x0, x1], _playery: [y0, y1], _playera: ang, _playerSector: p.sec ?? 0x1d };
+    // (a pose in level 4 is reached by the game's own level path, as the 'levels' scenario does: the level poked at frame 800, its first frames run, the player put at the pose at 950)
+    const lv = SCENARIOS.levels, cp = p.level ? 956 : 433;
+    const sc = p.level ? { name: 'pose', hits: 960, events: [...lv.events.filter(e => e.at < 950), { at: 950, poke }], holds: lv.holds.slice(0, 3), checkpoints: [cp], extraMem: [[0, 0x10000]] }
+      : { name: 'pose', hits: 440, events: [...SCENARIOS.level1.events, { at: 430, poke }], holds: [], checkpoints: [cp], extraMem: [[0, 0x10000]] };
     const r = await runScenario(d64, img, sc);
-    const m = Uint8Array.from(r.checkpoints[433]?.mem_0 ?? []);
+    const m = Uint8Array.from(r.checkpoints[cp]?.mem_0 ?? []);
     if (m.length !== 65536) { fails.push('no memory image'); continue; }
     const H = Array.from(m.subarray(S.cqH, S.cqH + 80)), PLO = Array.from(m.subarray(S.cqPLO, S.cqPLO + 80)), PHI = Array.from(m.subarray(S.cqPHI, S.cqPHI + 80)), e = p.check(H, PLO, PHI);
     console.log(`pose x=${(x1 << 8 | x0).toString(16)}: ${80 - H.filter(h => h === 0).length} of 80 columns have a wall${e ? ' -- ' + e.slice(0, 80) : ''}`);

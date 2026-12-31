@@ -4,7 +4,7 @@
 // stackcode, sluts, lowcode and hicode are inside the main program, so they are not files. Levels 2-9 and all music are assembled from mjs/asm/levels and
 // mjs/asm/music (blobs.mjs); the text screens are raw files in mjs/assets/text.
 import { execFileSync } from 'child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 await import('./vendor/lest/src/d64lib.js');
@@ -15,19 +15,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const MERGE = process.env.MERGE !== '0';
 const CQ = process.env.CHARQUAD === '1';
-const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, 'build/doom128.d64');
+const BD = process.env.BUILD_VARIANT ? `build/${process.env.BUILD_VARIANT}` : 'build';      // BUILD_VARIANT=name: build/name/ instead of build/
+const out = process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || join(HERE, BD, 'doom128.d64');
 
 // 1. link: the asm modules -> the images the memory map describes
 const r = execFileSync(process.execPath, [join(HERE, 'link.mjs')], { encoding: 'utf8' });
 const last = r.trim().split('\n').at(-1);
 if (!/^link: /.test(last)) { console.error(r); throw new Error('link failed: ' + last); }
-for (const l of r.trim().split('\n')) if (/^(zero page|  instructions|  merged)/.test(l)) console.log(l);
+for (const l of r.trim().split('\n')) if (/^(zero page|  instructions|  merged|  placed|    )/.test(l)) console.log(l);
 console.log(last);
-const img = f => readFileSync(join(HERE, 'build/img', f));
+const img = f => readFileSync(join(HERE, BD, 'img', f));
+const imgOr = f => existsSync(join(HERE, BD, 'img', f)) ? img(f) : Buffer.from([0]);
 // 2. the main program, packed into a self-starting BASIC-launched executable for the C128
-mkdirSync(join(HERE, 'build'), { recursive: true });
-const packed = join(HERE, 'build/doom128.prg');
-execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, 'build/img/doom_u128.prg')], { stdio: 'pipe' });
+mkdirSync(join(HERE, BD), { recursive: true });
+const packed = join(HERE, BD, 'doom128.prg');
+execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, BD, 'img/doom_u128.prg')], { stdio: 'pipe' });
 // 3. data files with a load address in front
 const withAddr = (addr, data) => Buffer.concat([Buffer.from([addr & 255, addr >> 8]), data]);
 const text = f => withAddr(0xbe00, readFileSync(join(HERE, 'assets/text', f)));
@@ -38,6 +40,7 @@ const files = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
   ...(CQ ? [['pcqdata', process.env.HALFRES === '1' ? withAddr(DATA_ADDR, Buffer.from(hrDataImage(cqxlate()))) : withAddr(0xa800, Buffer.from([...cqstride(), ...cqxlate()]))]] : []),   // CHARQUAD: stride tables + xlate, loaded into bank 1 at $a800
   ...(CQ && process.env.HALFRES === '1' ? [['pcqobj', withAddr(OBJ_ADDR, Buffer.from(hrObjImage().img))]] : []),   // HALFRES: the transparent objects' drawing routines, into bank 1
+  ...(CQ && process.env.HALFRES === '1' ? [['phigha', withAddr(0xc000, imgOr('phigha'))], ['phighb', withAddr(0xe000, imgOr('phighb'))]] : []),   // HALFRES: the code under the KERNAL ROM (layout/place.json); a byte of padding when none is placed
   ['pintermus', blob('pintermus')], ['pvictormus', blob('pvictormus')],
   ...(MERGE ? [] : [['psluts', withAddr(0x0f00, img('sluts'))]]), ['psounds', withAddr(0xba70, img('sounds'))], ...(MERGE ? [] : [['plowcode', withAddr(0x1140, img('lowcode'))]]),
   ...(MERGE ? [] : [['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))]]),

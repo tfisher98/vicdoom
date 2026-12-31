@@ -1534,6 +1534,11 @@ _P_CheckSight_L0147:
 	ldx #$00
 	lda #$01
 	rts
+!ifopt HALFRES=1
+; if (mobjTimeout() < 10 && distanceFromPlayer < 10 || distanceFromPlayer < 3) the sector of the player's has to be the actor's or next to it, not through a closed door: charhalf.asm cqCheckNear
+_P_CheckSight_L014B:
+	jmp cqCheckNear
+!else
 ; if (mobjTimeout() < 10 && distanceFromPlayer < 10) return true;
 _P_CheckSight_L014B:
 	ldx mobjIndex
@@ -1561,6 +1566,7 @@ _P_CheckSight_L0154:
 	txa
 ; }
 	rts
+!endif
 
 			; .endproc
 
