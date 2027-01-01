@@ -51,6 +51,14 @@ cqrC = $359d
 cqH = $0200	; height of each column's wall, 0 = none (ceiling and floor only): 80 bytes
 cqPLO = $0250	; its texture column: 80
 cqPHI = $02be	; (80, to $030d)
+; A PAIR WITH A RANGE OF ROWS (windows): the rows of the pair loop do not depend on one another, so the pass can draw the rows a..b-1 of a pair: cqDrawPairX (bank 1's own RAM, built by generators/charhalf.mjs hrPairxImage: there is no room for it
+; in the mirrored block) takes the pair's end row from cqREa and goes in at the row 0 and out by an rts patched over the row cqREa; cqDrawPairR (a, b in cqRS, cqRE) is the same for any range. The pass calls through cqPT, which the walk sets each frame
+; (cqDrawPair: the whole of every pair, as before; cqDrawPairX: the pairs have ranges).
+cqRS = $02a0	; the first row to draw and the row after the last one (1..R)
+cqRE = $02a1
+cqPT = $030e	; the pass's call of a pair (an address, low byte first): cqDrawPair or cqDrawPairX
+cqREa = $0336	; per pair (40): the row after the last one the pass draws, R when all of them; cqDrawPairX puts R back after a pair with a range (to $035d: bytes the KERNAL does not touch)
+!gen hrpairxeq
 CQV = $03b3	; below it, $0377-$03b2: the code of CQCOMMON
 cqOUT = CQV	; the expander's column, 51 bytes (it is stored into bank 1 from here)
 cqBack = CQV + 51	; the buffer the pass draws into: 0 or 40 (the first column of it in a page)
@@ -132,6 +140,10 @@ _cq_present:
 	clc
 	adc #40
 	sta cqEnd
+	lda cqPT	; the call of a pair: the walk's choice (the whole pair or one with a range), set into the instruction here, so a frame without ranges pays nothing
+	sta cqp_jsr+1
+	lda cqPT+1
+	sta cqp_jsr+2
 	ldy cqBack
 cqp_l:
 	sty cqCOL
@@ -174,6 +186,7 @@ cqp_e:
 	lda #$08
 cqp_s:
 	sta $d800,y
+cqp_jsr:
 	jsr cqDrawPair
 	ldy cqCOL
 	iny

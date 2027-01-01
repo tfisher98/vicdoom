@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 await import('./vendor/lest/src/d64lib.js');
 import { PRODUCTS, blobFile } from './blobs.mjs';
 import { cqstride, cqxlate } from './generators/charquad.mjs';
-import { hrDataImage, DATA_ADDR, hrObjImage, OBJ_ADDR } from './generators/charhalf.mjs';
+import { hrDataImage, DATA_ADDR, hrObjImage, OBJ_ADDR, hrPairxImage, PAIRX_ADDR } from './generators/charhalf.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const MERGE = process.env.MERGE !== '0';
@@ -34,11 +34,21 @@ execFileSync(EXO, ['sfx', 'basic', '-t128', '-o', packed, join(HERE, BD, 'img/do
 const withAddr = (addr, data) => Buffer.concat([Buffer.from([addr & 255, addr >> 8]), data]);
 const text = f => withAddr(0xbe00, readFileSync(join(HERE, 'assets/text', f)));
 const blob = name => blobFile(PRODUCTS.find(p => p.file === name));      // levels 2-9 and the music: assembled from mjs/asm/levels, mjs/asm/music
+// HALFRES: the data file of bank 1's table pages, with the routines of the pairs that have a range of rows in the free bytes of its first page (generators/charhalf.mjs hrPairxImage): they call into the pair loop's rows, whose addresses are the link's
+const hrData = () => {
+  const d = hrDataImage(cqxlate()), S = JSON.parse(img('syms.json').toString());
+  for (const [k, v] of Object.entries({ cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqBack: 0x03b3 + 51 })) if (S[k] !== v) throw new Error(`pair routines: ${k} is $${S[k]?.toString(16)} in the link, $${v.toString(16)} in generators/charhalf.mjs`);
+  const p = hrPairxImage(Array.from({ length: 21 }, (_, k) => { if (S['cqdp' + k] === undefined) throw new Error('no label cqdp' + k); return S['cqdp' + k]; })), at = PAIRX_ADDR - DATA_ADDR;
+  if (S.cqDrawPairX !== PAIRX_ADDR) throw new Error(`cqDrawPairX is $${S.cqDrawPairX?.toString(16)} in the link`);
+  if (d.slice(at, at + p.size).some(b => b)) throw new Error('the page $b000 is not free where the pair routines go');
+  d.set(p.bytes, at); return d;
+};
 const files = [
   ['doom128.prg', readFileSync(packed)], ['ptextures', withAddr(0xa000, img('textures'))],
+  ...(process.env.TESTLEVEL === '1' ? [['pe1m0', blob('pe1m0')], ['pe1m0mus', blob('pe1m0mus')]] : []),      // the windows' test level
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}`, n === 1 ? withAddr(0xae00, img('e1m1')) : blob(`pe1m${n}`)]),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
-  ...(CQ ? [['pcqdata', process.env.HALFRES === '1' ? withAddr(DATA_ADDR, Buffer.from(hrDataImage(cqxlate()))) : withAddr(0xa800, Buffer.from([...cqstride(), ...cqxlate()]))]] : []),   // CHARQUAD: stride tables + xlate, loaded into bank 1 at $a800
+  ...(CQ ? [['pcqdata', process.env.HALFRES === '1' ? withAddr(DATA_ADDR, Buffer.from(hrData())) : withAddr(0xa800, Buffer.from([...cqstride(), ...cqxlate()]))]] : []),   // CHARQUAD: stride tables + xlate, loaded into bank 1 at $a800
   ...(CQ && process.env.HALFRES === '1' ? [['pcqobj', withAddr(OBJ_ADDR, Buffer.from(hrObjImage().img))]] : []),   // HALFRES: the transparent objects' drawing routines, into bank 1
   ...(CQ && process.env.HALFRES === '1' ? [['phigha', withAddr(0xc000, imgOr('phigha'))], ['phighb', withAddr(0xe000, imgOr('phighb'))]] : []),   // HALFRES: the code under the KERNAL ROM (layout/place.json); a byte of padding when none is placed
   ['pintermus', blob('pintermus')], ['pvictormus', blob('pvictormus')],

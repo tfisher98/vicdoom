@@ -136,6 +136,10 @@ dwTd:
 ; and covers its columns
 ; ---------------------------------------------------------------
 _drawSpans:
+	lda #<cqDrawPair	; the pass draws every pair whole unless a window of the frame says otherwise (cqPT)
+	sta cqPT
+	lda #>cqDrawPair
+	sta cqPT+1
 	lda #$00
 	sta hsTop
 	lda _playerSector

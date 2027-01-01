@@ -5,8 +5,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { runScenarioFast } from './scenfast.mjs';
 import { SCENARIOS } from '../tests/scenarios.mjs';
+import { BAND_PAGE } from '../generators/charhalf.mjs';
 const [rd, ri, nd, ni, level = '1', step = '6', astep = '1'] = process.argv.slice(2);
-const L = +level, STEP = +step, ASTEP = +astep;
+const L = +level, STEP = +step, ASTEP = +astep, PAGES = process.env.PAGES === '1';      // PAGES=1: compare the 40 band pages of bank 1 (the picture) instead of the column arrays
 const lv = SCENARIOS.levels;
 const H0 = 400 + (L - 2) * 200;      // the levels scenario starts level L at this frame
 const scen = (from, to) => L === 1 ? { ...SCENARIOS.level1, name: 'wc', hits: to, checkpoints: [] }
@@ -39,7 +40,7 @@ async function collect(d64, img, poses) {
     M[A('_playerx')] = p.x & 255; M[A('_playerx') + 1] = p.x >> 8; M[A('_playery')] = p.y & 255; M[A('_playery') + 1] = p.y >> 8; M[A('_playera')] = ang; M[A('_playerSector')] = p.s;
     cnt = 0; want = 3; let okRun; try { okRun = m.run(6e6); } catch (e) { console.log(`  crashed at pose (${p.x}, ${p.y}, sector ${p.s}) angle ${ang}: ${e.message}`); throw e; }
     if (!okRun) { out.push({ p, ang, row: ['stalled'] }); stalled++; continue; }
-    const row = []; for (const nme of ['cqH', 'cqPLO', 'cqPHI', 'filled']) for (let i = 0; i < 80; i++) row.push(M[A(nme) + i]);
+    const row = []; if (PAGES) { for (const a of BAND_PAGE) for (let i = 0; i < 80; i++) row.push(m.m1[a + i]); } else for (const nme of ['cqH', 'cqPLO', 'cqPHI', 'filled']) for (let i = 0; i < 80; i++) row.push(M[A(nme) + i]);
     out.push({ p, ang, row });
   }
   if (stalled) console.log(`  (${stalled} of ${out.length} frames did not finish in the budget: the same must hold of both builds)`);
@@ -48,7 +49,7 @@ async function collect(d64, img, poses) {
 const poses = await collect(rd, ri, null);
 console.log(`${poses.length} poses from the walk of level ${L}`);
 const A_ = await collect(rd, ri, poses), B_ = await collect(nd, ni, poses);
-let bad = 0, total = A_.length; const names = ['cqH', 'cqPLO', 'cqPHI', 'filled'];
+let bad = 0, total = A_.length; const names = PAGES ? BAND_PAGE.map((_, i) => 'page' + i) : ['cqH', 'cqPLO', 'cqPHI', 'filled'];
 for (let k = 0; k < total; k++) {
   const a = A_[k].row, b = B_[k].row; if (a[0] === 'stalled' || b[0] === 'stalled') { if (a[0] !== b[0]) { bad++; if (bad <= 6) console.log(`  DIFF pose (${A_[k].p.x}, ${A_[k].p.y}, sector ${A_[k].p.s}) angle ${A_[k].ang}: one build stalled, the other did not`); } continue; } let d = -1; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { d = i; break; }
   if (d >= 0) { bad++; if (bad <= 6) console.log(`  DIFF pose (${A_[k].p.x}, ${A_[k].p.y}, sector ${A_[k].p.s}) angle ${A_[k].ang}: ${names[Math.floor(d / 80)]}[${d % 80}] ref ${a[d]} new ${b[d]}`); }

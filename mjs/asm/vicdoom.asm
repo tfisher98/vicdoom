@@ -1825,7 +1825,11 @@ _main_L054B:
 	lda #$00
 	jsr _runMenu
 ; level = 1;
+!ifopt TESTLEVEL=1
+	lda #$00	; (the test level)
+!else
 	lda #$01
+!endif
 	sta _level
 ; godMode = 0;
 	lda #$00
@@ -2071,6 +2075,9 @@ _main_L05F7:
 	bne _main_L0716
 ;; reset
 ; level = 1;
+!ifopt TESTLEVEL=1
+	lda #$00
+!endif
 	sta _level
 ; health = 0;
 	lda #$00

@@ -51,10 +51,11 @@ export const DATA_ADDR = 0xb000;
 export const hrdrawpair = () => {
   const L = [];
   for (let k = 0; k < R; k++) L.push(
-    `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqxb${k}+1`, `\tasl`, `\tsax cqxt${k}+1`,
+    `cqdp${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqxb${k}+1`, `\tasl`, `\tsax cqxt${k}+1`,
     `\tldx cqH2`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCB),y`, `\tldy cqCOL`, `\tand #$55`,
     `cqxt${k}:`, `\tora #0`, `\tsta ${pages[R - 1 - k]},y`,
     `\tlda ${XLATE},x`, `cqxb${k}:`, `\tora #0`, `\tsta ${pages[R + k]},y`);
+  L.push(`cqdp${R}:`);      // the row after the last: the routine's rts
   return L;
 };
 export const hrtexpage = () => OBJPAGES.map(a => a >> 8);
@@ -285,3 +286,31 @@ export const hrblank = () => [BLANK & 255, BLANK >> 8];
 export const hrobjel = () => [...hrobjebl(), ...hrobjetl(), ...hrobjefl()];
 export const hrobjeh = () => [...hrobjebh(), ...hrobjeth(), ...hrobjefh()];
 export const objHt = ty => T_HT[ty], objW = ty => T_W[ty];
+
+
+// ---- the pairs with a range of rows (windows) ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+// The rows of the pair loop (cqDrawPair) do not depend on one another, so the pass can draw the rows a .. b-1 of a pair: the call goes in at the row a (a jmp through cqdr_j: the rts of the last row returns to it) and the row b's first byte
+// (ldx cqH1, $a6) is an rts for the call. The routines are bank 1's own RAM (the mirrored block that holds the pair loop is full): the free bytes of the first table page, $b050-$b0ff, loaded with PCQDATA; the pass (mirrored, CR = $7e)
+// calls them through cqPT. cqDrawPairX draws the pair's rows 0 .. cqREa[pair] - 1 (the walk sets it; R: all of them, the default, which the routine puts back), cqDrawPairR the rows cqRS .. cqRE - 1.
+export const PAIRX_ADDR = 0xb050, PAIRX_MAX = 0xb100 - 0xb050;
+const COMMON = { cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqCOL: 0xfb, cqBack: 0x03b3 + 51 };      // (asm/charhalf.asm: the equates; build.mjs checks them against the link)
+export const hrPairxImage = rows => {
+  const L = [...Object.entries(COMMON).map(([k, v]) => `${k} = $${v.toString(16)}`), '* = $' + PAIRX_ADDR.toString(16),
+    'cqDrawPairX:', ' lda cqCOL', ' sec', ' sbc cqBack', ' tax', ' lda cqREa,x', ' cmp #' + R, ' beq cqdx_all', ' sta cqRE', ' lda #' + R, ' sta cqREa,x', ' lda #0', ' sta cqRS',
+    'cqDrawPairR:', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_n', ' lda cqPrLo,x', ' sta cqdr_p+1', ' sta cqdr_q+1', ' lda cqPrHi,x', ' sta cqdr_p+2', ' sta cqdr_q+2', ' lda #$60',
+    'cqdr_p:', ' sta $1000',
+    'cqdr_n:', ' ldy cqRS', ' lda cqPrLo,y', ' sta cqdr_j+1', ' lda cqPrHi,y', ' sta cqdr_j+2', ' jsr cqdr_j', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_r', ' lda #$a6',
+    'cqdr_q:', ' sta $1000',
+    'cqdr_r:', ' rts',
+    'cqdr_j:', ' jmp $0000',
+    'cqdx_all:', ' jmp $' + (rows[0] ?? 0x2800).toString(16),
+    'cqPrLo:', ' !byte ' + rows.map(a => a & 255).join(', '),
+    'cqPrHi:', ' !byte ' + rows.map(a => a >> 8).join(', ')];
+  const r = assemble(L);
+  const size = r.hi - PAIRX_ADDR; if (size > PAIRX_MAX) throw new Error(`the pair routines are ${size} bytes: ${PAIRX_MAX} fit`);
+  const bytes = new Uint8Array(size); for (let i = 0; i < size; i++) bytes[i] = r.mem[PAIRX_ADDR + i];
+  return { bytes, labels: r.labels, size };
+};
+// the equates the main program needs (the routines' sizes do not depend on the row addresses: a placeholder gives the labels)
+export const hrpairxeq = () => { const { labels } = hrPairxImage(Array(R + 1).fill(0x2800)); const a = n => { const v = labels.get(n); return typeof v === 'object' ? v.v : v; };
+  return ['cqDrawPairX = $' + a('cqDrawPairX').toString(16), 'cqDrawPairR = $' + a('cqDrawPairR').toString(16)]; };
