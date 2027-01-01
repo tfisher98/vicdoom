@@ -1,0 +1,9 @@
+{
+ "x_R": "unused in the game (drawLine's leftover): its zero-page byte held what the boot left; it floats now (layout/zpfloat.json), BSS zero or a promoted byte",
+ "outsideSector": "unused in the game (mapAsm's leftover): as x_R",
+ "x0": "unused in the game (drawLine's): as x_R",
+ "sx": "unused in the game (drawLine's): as x_R",
+ "sy": "unused in the game (drawLine's): as x_R",
+ "chk": "unused in the game (drawLine's): as x_R",
+ "drewAPixel": "unused in the game (drawLine's): as x_R"
+}

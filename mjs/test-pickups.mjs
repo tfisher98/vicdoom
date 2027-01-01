@@ -60,7 +60,7 @@ for (let k = 0; k < 4000; k++) {
   M[A('objYlo') + O] = (r16(A('_playery')) + d[1]) & 255; M[A('objYhi') + O] = ((r16(A('_playery')) + d[1]) >> 8) & 255;
   // the real distance rule: the routine's own P_ApproxDistance of the difference (< 3), asked first
   const dx = (M[A('objXlo') + O] | M[A('objXhi') + O] << 8) - r16(A('_playerx')), dy = (M[A('objYlo') + O] | M[A('objYhi') + O] << 8) - r16(A('_playery'));
-  w16(A('tmp1'), dx); w16(A('tmp3'), dy); call(A('_P_ApproxDistance')); const isNear = m.cpu.a < 3;
+  M[A('tmp1')] = dx & 255; M[A('tmp2')] = dx >> 8 & 255; M[A('tmp3')] = dy & 255; M[A('tmp4')] = dy >> 8 & 255;      /* (by name: tmp1 and tmp2 are not neighbours when they float) */ call(A('_P_ApproxDistance')); const isNear = m.cpu.a < 3;
   for (const n of NAMES) M[addr[n]] = s[n]; M.set(s.weapons, W); M[A('objType') + O] = type; M[A('objSec') + O] = sec;
   // the hooks: the random draw, the HUD calls, the message
   let hud = 0, msgs = []; const hooks = [];

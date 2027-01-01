@@ -81,7 +81,28 @@ function layoutProgram(layout) {
   const mods = order.map(readModule);
   let lay = null;
   mods.forEach((m, i) => { if (!m) throw new Error(`no asm for module ${order[i]}`); });
-  if (layout) { lay = promoteZeroPage(mods, layout.rows, layout.zp, layout.opts); mods.push(lay.extra); }
+  if (layout) {
+    // FLOATING zero-page variables (layout/zpfloat.json, tools/zpfloat.mjs): the hand-assigned ones that are not indirect pointers (and are safe to move) become BSS variables, their bytes join the pool, and the engine
+    // below places every variable by the profile (ZPFLOAT=0: they stay where the source puts them)
+    const zfl = join(HERE, 'layout/zpfloat.json');
+    if (process.env.ZPFLOAT !== '0' && existsSync(zfl)) {
+      const free = [];
+      for (const g of JSON.parse(readFileSync(zfl, 'utf8')).groups.filter(g => !process.env.ZPFLOAT_ONLY || process.env.ZPFLOAT_ONLY.split(',').includes(g.names[0]))) {      // ZPFLOAT_ONLY=a,b: only these (to find which one a failure is)
+        const m = mods.find(x => x && x.name === g.module), zc = m?.chunks.get('ZEROPAGE'); if (!zc) throw new Error(`zpfloat: module ${g.module} has no ZEROPAGE chunk (${g.names[0]})`);
+        const all = [...g.names, ...g.derived.map(d => d.name)];
+        if (g.module === 'zeropage') for (const n of all) { const i = zc.findIndex(l => new RegExp('^' + n + '\\s*=\\s*\\$').test(l.text.trim())); if (i < 0) throw new Error(`zpfloat: no equate for ${n}`); zc.splice(i, 1); }
+        else { const i = zc.findIndex(l => l.text.trim() === g.names[0] + ':'); if (i < 0 || !/^!res\s+\d+/.test(zc[i + 1]?.text.trim() ?? '')) throw new Error(`zpfloat: no ${g.names[0]}: / !res in ${g.module}`); zc.splice(i, 2, { text: `\t!res ${g.size}\t; (${g.names[0]} floats: the bytes after it keep their addresses)`, src: 'zpfloat' }); }
+        const bss = m.chunks.get('BSS') ?? (m.order.push('BSS'), m.chunks.set('BSS', []).get('BSS'));
+        for (const n of g.names) bss.push({ text: n + ':', src: 'zpfloat' });
+        bss.push({ text: `	!fill ${g.size}, 0`, src: 'zpfloat' });
+        for (const d of g.derived) bss.push({ text: `${d.name} = ${g.names[0]} + ${d.off}`, src: 'zpfloat' });
+        for (const n of g.names) { const r = layout.rows.find(x => x.name === n); if (!r) throw new Error(`zpfloat: no classification row for ${n}`); r.verdict = 'MOVE'; r.seg = 'BSS'; }
+        for (let i = 0; i < g.size; i++) free.push(g.addr + i);
+      }
+      layout.zp = { ...layout.zp, pool: [...new Set([...layout.zp.pool, ...free])].sort((x, y) => x - y) };
+    }
+    lay = promoteZeroPage(mods, layout.rows, layout.zp, layout.opts); mods.push(lay.extra);
+  }
   let ovl = null;
   if (OVERLAY) {                                                         // after the promotion: what is left in the BSS is overlaid
     execFileSync(process.execPath, [join(HERE, 'tools/survey.mjs')], { stdio: 'pipe' });
@@ -188,7 +209,10 @@ if (LAYOUT) {
   // ZP_POOL=$30-$3f,$50-$55 overrides the pool (the zero-page probe builds a second disk whose promoted variables sit elsewhere; see zpprobe.mjs)
   if (process.env.ZP_POOL) zp.pool = process.env.ZP_POOL.split(',').flatMap(r => { const [a, b = a] = r.split('-').map(x => parseInt(x.replace('$', ''), 16)); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
   if (CQ) zp.pool = zp.pool.filter(a => ![0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff, 0xf7, 0xee].includes(a));    // CHARQUAD's own (charquad.asm, segment ZEROPAGE)
-  layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp, opts: {} };
+  // profile-guided: cycles a frame each variable's zero-page form saves (tools/zpprofile.mjs writes layout/zpweights.json); ZPW=0 ranks by the sites per byte as before
+  const zpw = join(HERE, 'layout/zpweights.json');
+  const weights = process.env.ZPW !== '0' && existsSync(zpw) ? JSON.parse(readFileSync(zpw, 'utf8')) : null;
+  layout = { rows: JSON.parse(readFileSync(join(HERE, 'build/classify.json'), 'utf8')), zp, opts: { weights } };
 }
 const { lines, todo, cfg, mods: lmods, lay, loadSegs, ovl, plc } = layoutProgram(layout);
 if (plc) { console.log(`  placed ${plc.moved} module(s) under the ROM: ${[...plc.plan.used].map(([n, u]) => n + ' ' + u + ' B').join(', ')}`); for (const x of plc.plan.report) console.log('    ' + x); }

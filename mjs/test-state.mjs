@@ -23,7 +23,7 @@ const layoutDep = () => {
   for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.reloc || v.overlay) s.add(v.name);   // tables of addresses; locals that share bytes with other functions' locals
   return s;
 };
-const skipSet = () => new Set([...(process.env.HEADLESS === '1' ? Object.keys(readList('headless.json')) : []), ...volatile(), ...layoutDep(), ...Object.keys(readList('changed.json')), ...(process.env.LINWALL === '1' ? Object.keys(readList('changed-linwall.json')) : []), ...Object.keys(readList('changed-charquad.json'))]);
+const skipSet = () => new Set([...(process.env.HEADLESS === '1' ? Object.keys(readList('headless.json')) : []), ...volatile(), ...layoutDep(), ...Object.keys(readList('changed.json')), ...(process.env.LINWALL === '1' ? Object.keys(readList('changed-linwall.json')) : []), ...Object.keys(readList('changed-charquad.json')), ...Object.keys(readList('changed-zpfloat.json'))]);
 const log = m => console.log(m);
 if (cmd === 'record') {
   const r = await runScenario(d64, img, sc, { log });
