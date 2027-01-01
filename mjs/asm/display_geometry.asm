@@ -2599,6 +2599,10 @@ _drawTransparentObjects_L0355:
 !segment CODE
 
 ;; draw back to front
+!ifopt HALFRES=1
+	lda wnN	; a frame with a window: what is drawn before its entry of the queue is behind it, cut at its pairs' rows (cqREa: cqoDraw)
+	sta wnClip
+!endif
 ; for (i = numTransparent-1; i != -1; --i) {
 	lda _numTransparent
 	sec
@@ -2613,6 +2617,8 @@ _drawTransparentObjects_L0356:
 	lda _transO,y
 	bpl dto_obj
 	and #$7f
+	ldx #$00
+	stx wnClip	; (what comes after is nearer)
 	jsr hsWinDraw	; a window of the queue (hrwalls.asm)
 	jmp dto_next
 dto_obj:

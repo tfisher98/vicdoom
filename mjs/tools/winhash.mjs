@@ -16,7 +16,7 @@ let cnt = 0; m.hooks[A('_displayRenderFrame')] = () => { cnt++; return cnt >= 3 
 const snap = snapshot(m), w16 = (a, v) => { M[a] = v & 255; M[a + 1] = (v >> 8) & 255; };
 const res = {};
 for (const sec of [0, 1]) for (let y = -11; y <= 11; y += STEP) for (let x = sec === 0 ? -19 : 3; x <= (sec === 0 ? -1 : 21); x += STEP) for (let a = 0; a < 64; a += ASTEP) {
-  restore(m, snap); M[A('_godMode')] = 1; M[A('_health')] = 100; w16(A('_playerx'), x * 256); w16(A('_playery'), y * 256); M[A('_playera')] = a; M[A('_playerSector')] = sec; cnt = 0;
+  restore(m, snap); M[A('_godMode')] = 1; M[A('_health')] = 100; if (process.env.NOOBJ) for (let q = 0; q < 64; q++) M[A('sectorFirstObj') + q] = 0xff; w16(A('_playerx'), x * 256); w16(A('_playery'), y * 256); M[A('_playera')] = a; M[A('_playerSector')] = sec; cnt = 0;
   if (!m.run(6e6)) { res[`${x},${y},${a},${sec}`] = 'stalled'; continue; }
   const h = createHash('md5'); for (const p of BAND_PAGE) h.update(Buffer.from(m.m1.subarray(p, p + 80))); res[`${x},${y},${a},${sec}`] = h.digest('hex');
 }

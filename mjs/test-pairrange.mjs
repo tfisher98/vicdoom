@@ -37,7 +37,7 @@ for (let n = 0; n < 600; n++) {
   m.cr = 0x7e;
   setPages(col, noise); call(code0); const whole = pagesOf(col);
   setPages(col, noise);
-  if (mode === 0) { const e = Math.max(1, re - rs); M[REA + p] = e; call(X); if (M[REA + p] !== R) { bad++; lastMsg = `cqREa[${p}] is ${M[REA + p]} after the call (R expected)`; } }
+  if (mode === 0) { const e = Math.max(1, re - rs); M[REA + p] = e; call(X); if (M[REA + p] !== e) { bad++; lastMsg = `cqREa[${p}] is ${M[REA + p]} after the call (${e} expected: the routine leaves it)`; } M[REA + p] = R; }
   else { M[RS] = rs; M[RE] = re; call(RR); }
   const got = pagesOf(col); m.cr = saveCr; cases++;
   const lo = mode === 0 ? 0 : rs, hi = mode === 0 ? Math.max(1, re - rs) : re;

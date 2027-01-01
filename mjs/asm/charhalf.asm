@@ -52,12 +52,12 @@ cqH = $0200	; height of each column's wall, 0 = none (ceiling and floor only): 8
 cqPLO = $0250	; its texture column: 80
 cqPHI = $02be	; (80, to $030d)
 ; A PAIR WITH A RANGE OF ROWS (windows): the rows of the pair loop do not depend on one another, so the pass can draw the rows a..b-1 of a pair: cqDrawPairX (bank 1's own RAM, built by generators/charhalf.mjs hrPairxImage: there is no room for it
-; in the mirrored block) takes the pair's end row from cqREa and goes in at the row 0 and out by an rts patched over the row cqREa; cqDrawPairR (a, b in cqRS, cqRE) is the same for any range. The pass calls through cqPT, which the walk sets each frame
+; in the mirrored block) takes the pair's end row from cqREa (and leaves it) and goes in at the row 0 and out by an rts patched over the row cqREa; cqDrawPairR (a, b in cqRS, cqRE) is the same for any range. The pass calls through cqPT, which the walk sets each frame
 ; (cqDrawPair: the whole of every pair, as before; cqDrawPairX: the pairs have ranges).
 cqRS = $02a0	; the first row to draw and the row after the last one (1..R)
 cqRE = $02a1
 cqPT = $030e	; the pass's call of a pair (an address, low byte first): cqDrawPair or cqDrawPairX
-cqREa = $0336	; per pair (40): the row after the last one the pass draws, R when all of them; cqDrawPairX puts R back after a pair with a range (to $035d: bytes the KERNAL does not touch)
+cqREa = $0336	; per pair (40): the row after the last one the pass draws, R when all of them; kept for the frame (the window's face pass reads the rows again): _drawSpans puts R in all of them after a frame that had a window (to $035d: bytes the KERNAL does not touch)
 !gen hrpairxeq
 CQV = $03b3	; below it, $0377-$03b2: the code of CQCOMMON
 cqOUT = CQV	; the expander's column, 51 bytes (it is stored into bank 1 from here)
@@ -1701,6 +1701,26 @@ cqoDraw:
 	lda #CQ_R-1
 cqod_a:
 	sta cqoK1
+!ifopt HALFRES=1
+	lda wnClip	; an object behind a window: no row from the pair's end row (cqREa) on
+	beq cqod_nk
+	lda cqCOL
+	sec
+	sbc cqBack
+	tax
+	lda cqREa,x
+	cmp #CQ_R
+	bcs cqod_nk
+	tax
+	bne cqod_k
+	rts
+cqod_k:
+	dex
+	cpx cqoK1
+	bcs cqod_nk
+	stx cqoK1
+cqod_nk:
+!endif
 	ldx #0
 	lda cqoHt
 	cmp #16

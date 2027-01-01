@@ -298,7 +298,7 @@ export const PAIRX_ADDR = 0xb050, PAIRX_MAX = 0xb100 - 0xb050;
 const COMMON = { cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqCOL: 0xfb, cqBack: 0x03b3 + 51 };      // (asm/charhalf.asm: the equates; build.mjs checks them against the link)
 export const hrPairxImage = rows => {
   const L = [...Object.entries(COMMON).map(([k, v]) => `${k} = $${v.toString(16)}`), '* = $' + PAIRX_ADDR.toString(16),
-    'cqDrawPairX:', ' lda cqCOL', ' sec', ' sbc cqBack', ' tax', ' lda cqREa,x', ' cmp #' + R, ' beq cqdx_all', ' sta cqRE', ' lda #' + R, ' sta cqREa,x', ' lda #0', ' sta cqRS',
+    'cqDrawPairX:', ' lda cqCOL', ' sec', ' sbc cqBack', ' tax', ' lda cqREa,x', ' cmp #' + R, ' beq cqdx_all', ' sta cqRE', ' lda #0', ' sta cqRS',
     'cqDrawPairR:', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_n', ' lda cqPrLo,x', ' sta cqdr_p+1', ' sta cqdr_q+1', ' lda cqPrHi,x', ' sta cqdr_p+2', ' sta cqdr_q+2', ' lda #$60',
     'cqdr_p:', ' sta $1000',
     'cqdr_n:', ' ldy cqRS', ' lda cqPrLo,y', ' sta cqdr_j+1', ' lda cqPrHi,y', ' sta cqdr_j+2', ' jsr cqdr_j', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_r', ' lda #$a6',

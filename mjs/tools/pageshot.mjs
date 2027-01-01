@@ -15,6 +15,7 @@ const LEVEL = +(process.env.LEVEL ?? 1), lv = SCENARIOS.levels, TO = 400 + (LEVE
 const r = await runScenarioFast(d64, img, LEVEL === 1 ? { ...SCENARIOS.level1, events: [...SCENARIOS.level1.events, { at: 301, poke: { _godMode: 1, _health: 100 } }], name: 'pageshot', hits: +(process.env.HIT ?? 320), checkpoints: [] } : { name: 'pageshot', hits: TO + 1, events: lv.events.filter(e => e.at < TO), holds: lv.holds.slice(0, LEVEL - 1), checkpoints: [] });
 const m = r.machine, M = m.m0, RI = A('_readInput');
 M[A('_godMode')] = 1; M[A('_health')] = 100;      // (the imps of the test level kill a player who stands still)
+if (process.env.NOOBJ) for (let q = 0; q < 64; q++) M[A('sectorFirstObj') + q] = 0xff;      // NOOBJ=1: no object in any sector
 if (process.env.SNAP) { const sn = readFileSync(process.env.SNAP); if (sn.length !== 65536) throw new Error('SNAP: 64K expected'); let n = 0; for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.addr > 1) for (let k = 0; k < v.size; k++, n++) M[v.addr + k] = sn[v.addr + k]; for (let a = 0xae00; a < 0xb750; a++, n++) M[a] = sn[a]; M[A('_godMode')] = 1; M[A('_health')] = 100; if (process.env.DEBUG) console.log('snapshot: ' + n + ' bytes of variables and the level data (MAPDATA) copied'); }      // SNAP=file: the variables (vars.json: zero page, DATA, BSS) and the level's data of a VICE snapshot (bsave 0 0 ffff) put into the machine, the code stays the build's: its level, objects, player
 if (pose) {
   const w16 = (a, v) => { M[a] = v & 255; M[a + 1] = (v >> 8) & 255; };
