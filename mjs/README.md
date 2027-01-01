@@ -329,6 +329,32 @@ zero-page addressing would save, by variable), `irqzp.mjs` (the zero page the in
 the pages are exchanged, the port at $00/$01 is not remapped, and writes to it also store a stray byte in the mapped page's bytes 0 and 1). `tools/mklbl.mjs` writes only the names that are addresses
 (a label, an equate of `_equates.asm` or of a ZEROPAGE chunk: `build/img/addrs.json`), not the constants.
 
+## Half-wall windows (HALFRES): the design, and what is built
+
+A **window** is a wall whose middle half (|d| < h/2 of the wall's half-height h, in pixel rows from the horizon) is an opening onto another room; the top and bottom quarters are a wall face. The view is mirrored about the horizon, so
+the window is symmetric and the existing pair loop (`cqDrawPair`, 20 row pairs, the top page at `R-1-k`, the bottom at `R+k`, k = 0 at the horizon) draws its parts by rows.
+
+**The map.** A window is three sectors: the near room A, a narrow *windowsill* sector S (four vertices: a rectangle, the window's thickness), and the far room B. A's edge `face` and B's edge `far` are NORMAL-type edges with the property bits
+(`EDGE_PROP_MASK` $38) = 1 (`edgeTex & $f8 == $08`; the texture index is the low 3 bits as for any wall, the type bits $c0 are 00; $80 is the jamb and is not free); S's other two edges are walls. Both edges are windows: seen from B the far edge is the
+face. S is never entered: the face blocks movement (collision), not sight, shots or fireballs. The test level is `mjs/levels-src/e1m0.mjs` (`TESTLEVEL=1`; `tools/mklevel.mjs` turns a description into `asm/levels/e1m0.asm` and checks it).
+
+**Geometry that makes it cheap.** S is a rectangle, so the far edge is the face edge translated by S's side vector s: the far vertices' camera coordinates are the face vertices' plus a constant T = 2 (s_x cos - s_y sin, s_x sin + s_y cos) (bit for bit what
+transforming them would give: the sums are modulo 2^16). The two edges are parallel, so along every ray the far depth is a constant multiple of the face depth and the far height is the face height divided by it.
+
+**The walk.** At a window edge (`edgeTex & $f8 == $08`, a portal to S): project the far edge (the far vertices and their screen columns: P); draw the face like any wall (`hsDrawWall`) and then move its columns out of the
+ordinary arrays into a second set (`fH`, `fLO`, `fHI` in bank 0) leaving the ordinary ones empty (h = 0): the columns of the face span that P covers are THROUGH (not filled, the walk pushes the sector beyond S with span F ∩ P), the
+rest are REVEAL (filled, no far content). The far edge's height line gives, per through column, the opening's height at the far edge. A window entry goes into the transparent-object queue at this point: that queue is drawn back to front (a
+parent sector's objects are queued when it is popped, the window now, the sector beyond's later), so the window is drawn after the objects behind it and before the parent's.
+
+**The pass.** Pairs whose two columns are both THROUGH draw only the rows of the far opening (`cqDrawPairX`, the per-pair end row `cqREa`): the rest would be overpainted. Every other pair is drawn whole as before. At the window's queue entry
+(bank 0, through `cqoGo`'s bank switch and early-exit patch) each pair of the window's columns gets, in row intervals, per column: the far content where it was drawn (skipped: already there), black (the pair routine with the blank column: byte 0 of every
+texture column is 0, checked: 544 of 544) between the far opening's rows and the face's opening's rows, and the face (`fH`, `fLO`, `fHI`) from there out. A column of a pair that is not a window column takes its ordinary
+wall (it is redrawn with the same pixels: harmless). The colour cell of a window pair is the face's. Pixel accuracy at the two boundaries is a mask (AND, per column, from the stride table with the opening's height): cell-aligned at first.
+
+**Built so far** (committed): the test level; `cqDrawPairX` / `cqDrawPairR` (bank 1's own RAM, `generators/charhalf.mjs` hrPairxImage: the pair loop's rows are independent, in at a row by a jmp, out by a patched rts), tested by `test-pairrange.mjs`;
+`tools/pageshot.mjs` (a pose of the player, the 80x80 view as a PNG, no VICE) and `wallcompare.mjs PAGES=1` (pages compared). The window edges are still plain portals. The mirrored block (`$2400`-`$2fff`) has 16 bytes free, common RAM 8 bytes + the
+per-pair array at `$0336`: anything new for bank 1 goes in bank 1's own RAM (the free bytes of `$b000` 42, the object image's 116) or in bank 0.
+
 ## The player's collision by hand (HALFRES): `asm/hrpush.asm`
 
 `push_out` keeps the player a disc of radius 2 map units (512 raw; 256 raw = one unit) outside every solid edge: a wall's face pushes along its normal, its end (a vertex, when the player is beside the wall's end) pushes radially, so the player slides along a wall he walks into at an angle and stops in a corner he cannot slide out of. The old version (the cc65 output of `src/vicdoom.c`) took each edge's length with a 24-bit square root, did its products through the C runtime and divided twice (24 / 16 bits) for each push, and walked all of it again after each push: 8,800 cycles a frame with nothing near, 20,000-32,000 near walls, 95,000 in a corner. The new one is written from the maths up:
