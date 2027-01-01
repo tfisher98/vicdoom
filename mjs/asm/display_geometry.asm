@@ -63,7 +63,10 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 !segment CODE
 
 ; clearFilled();
+!ifopt HALFRES=1
+!else
 	jsr _clearFilled
+!endif
 ; numTransparent = 0;
 	lda #$00
 	sta _numTransparent

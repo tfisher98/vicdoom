@@ -24,8 +24,12 @@ drawColumnAsm_c128__buffer = $BE00
 tmasktab:
 	!byte $C0, $30, $0C, $03
 
+!ifopt HALFRES=1
+filled = cqH	; HALFRES: a column is taken when its height is not 0 (cqH is the one array)
+!else
 filled:
 	!fill BV_W, 0	; SCREENWIDTH
+!endif
 
 !ifopt CHARQUAD=1
 !else

@@ -5,7 +5,7 @@
 ;   * every variable is the size of its range: columns are bytes (the screen column + 40, 0..80, in the wall loop; a signed -40..40 on the span stack), edges, sectors and local indices are bytes (a slot number is not: 258 slots in the biggest level),
 ;     the transformed vertices are 16-bit, the wall's ray numbers are 16-bit (numer, denom, and their steps dy >> 5 (-2048..2047)), the texture coordinate U is 8.8 in 16 bits (t is a byte)
 ;   * ffeis reads one depth class per vertex (xfvertCls: 0 behind the camera, 1 on its plane, 2 in front), not a 16-bit compare of its y
-;   * the column loop does no calls in the steady state: the height line and the texture coordinate step in place, and the column's cells (cqH, filled, the texture pointer) are stored inline
+;   * the column loop does no calls in the steady state: the height line and the texture coordinate step in place, and the column's cells (cqH, the texture pointer; a column is taken when its height is not 0) are stored inline
 ;     (what drawColumn does)
 ; Types of the walk: a screen x is a signed byte (the span's columns -40..40, a vertex's -64..63); every difference of two of them is within +-104, so a plain sbc with its N flag is the signed compare.
 !ifopt HALFRES=1
@@ -226,7 +226,7 @@ wnFHI:
 wnMk:
 	!fill 80, 0
 wnPre:
-	!fill 80, 0	; the columns already filled before the face was drawn
+	!fill 80, 0	; cqH as it was before the face was drawn (a column taken by an object or a nearer wall)
 
 !segment CODE
 
@@ -823,7 +823,7 @@ hwfl_r:
 
 ; ---------------------------------------------------------------
 ; a window edge (a portal to the windowsill, edgeTex & $f8 = $08) over the columns [curX, nextX): the far edge first (hwFarSetup: the columns the sector beyond is seen through, and the height of the far edge in them), then the face,
-; drawn as a wall: the columns it took are moved out of the ordinary arrays into the face's (height 0 there: blank; filled, except the columns seen through, which the sector beyond fills). wnMk: 1 a column of the face alone, 2 one
+; drawn as a wall: the columns it took are copied into the face's arrays; those seen through are then made free in the ordinary ones (height 0: the sector beyond takes them), the others keep the face. wnMk: 1 a column of the face alone, 2 one
 ; seen through. The pairs of columns that are all of the window draw only the rows of the far opening in the pass. The sector beyond is pushed with the columns seen through; the window goes into the queue: after the objects
 ; behind it, which are queued later. Too many windows or objects queued: a plain wall.
 ; ---------------------------------------------------------------
@@ -847,12 +847,9 @@ hsWindow:
 	adc #BV_HW
 	sta wnX1
 	ldx wnX0
-	beq hwn_s0
-	dex	; (from the column left of the span too: the wall's setup may claim it, hwClaim)
-hwn_s0:
 	stx wnS
 hwn_sv:
-	lda filled,x
+	lda cqH,x
 	sta wnPre,x
 	lda #$00
 	sta wnMk,x
@@ -874,7 +871,7 @@ hwn_sv:
 hwn_pp:
 	lda wnPre,x
 	jne hwn_nx
-	lda filled,x
+	lda cqH,x
 	jeq hwn_nx
 	lda cqH,x
 	sta wnFH,x
@@ -884,8 +881,6 @@ hwn_pp:
 	sta wnFHI,x
 	lda #$01
 	sta wnMk,x
-	lda #$00
-	sta cqH,x
 	lda wnFok
 	beq hwn_nx
 	lda wnFarH,x
@@ -905,7 +900,7 @@ hwn_pp:
 	lda #$02
 	sta wnMk,x
 	lda #$00
-	sta filled,x
+	sta cqH,x	; seen through: free, the sector beyond takes it
 	cpx wnT0
 	bcs hwn_t1
 	stx wnT0
@@ -920,11 +915,6 @@ hwn_nx:
 	inx
 	cpx wnX1
 	jne hwn_pp
-	ldx wnS
-	lda wnMk,x
-	beq hwn_xs
-	stx wnX0	; the window begins at the claimed column
-hwn_xs:
 	ldx wnN
 	lda wnX0
 	sta wnXa,x
@@ -1313,7 +1303,7 @@ hsAc1:
 	lda hsNxtX
 	bmi hsAcNo
 	beq hsAcNo
-	lda filled+BV_HW
+	lda cqH+BV_HW
 	bne hsAcNo
 	sec
 	rts
@@ -1410,7 +1400,7 @@ hwTrimL:
 	cmp dwCR
 	beq hwTrimR
 	ldx dwCL
-	lda filled,x
+	lda cqH,x
 	beq hwTrimR
 	inc dwCL
 	bne hwTrimL
@@ -1420,7 +1410,7 @@ hwTrimR:
 	beq hwTrimDone
 	ldx dwCR
 	dex
-	lda filled,x
+	lda cqH,x
 	beq hwTrimDone
 	stx dwCR
 	bne hwTrimR
@@ -1437,7 +1427,7 @@ hwLoop:
 	beq hwRet
 	cmp dwCL
 	beq hwFirst
-; a later column: the ray's numbers step; none of this wall left when denom is not above 0
+; a later column: the ray's numbers step; when denom is not above 0 the ray is parallel to the wall or past its vanishing point: the end (hwVanish)
 	sec
 	lda dwDen
 	sbc dwDst
@@ -1445,9 +1435,13 @@ hwLoop:
 	lda dwDen+1
 	sbc dwDst+1
 	sta dwDen+1
-	bmi hwRet
+	bmi hwLpv
 	ora dwDen
-	beq hwRet
+	bne hwLpn
+hwLpv:
+	jsr hwVanish
+	jmp hwLpx
+hwLpn:
 	clc
 	lda dwNum
 	adc dwNst
@@ -1455,8 +1449,9 @@ hwLoop:
 	lda dwNum+1
 	adc dwNst+1
 	sta dwNum+1
+hwLpx:
 	ldx dwC	; no line yet: an empty column starts it
-	lda filled,x
+	lda cqH,x
 	bne hwNext
 	jmp hwInit
 hwNext:
@@ -1558,6 +1553,18 @@ hwHole:
 	lda #$01
 	sta _dwHole
 	rts
+; a column of the span whose ray is parallel to the wall or past its vanishing point (denom not above 0): the wall's line is seen end on, the far end is the last of the span's columns that the ray arithmetic
+; reaches (the screen column of the far vertex is rounded, the ray's centre is one column right of the column's), so the column is the end: numer $7fff, denom 1: t = 255, numer >= denom. Clobbers A.
+hwVanish:
+	lda #$01
+	sta dwDen
+	lda #$00
+	sta dwDen+1
+	lda #$ff
+	sta dwNum
+	lda #$7f
+	sta dwNum+1
+	rts
 
 ; the column has no line yet and is empty: t = numer / denom (0 if numer is not above 0, at most 255), the depth there curY = (dy * (t >> 1) >> 8) << 1 + y1; none: nothing drawn
 hwInit:
@@ -1607,22 +1614,6 @@ hwT8:
 	jsr hwTexInit
 ; draw the column, then the rest of the wall with the line stepping
 	jsr hwDrawSlow
-; the column just left of it, if a wall before this one only filled it in (a height in cqH, not taken: hwBeyond, past that wall's far end), is this wall's: it is the something in the distance
-; (this column's cells, copied: its ray was valid, the left one's may not be)
-	ldx dwC
-	beq hwNoClaim
-	lda filled-1,x
-	bne hwNoClaim
-	lda cqH-1,x
-	beq hwNoClaim
-	lda cqH,x
-	sta cqH-1,x
-	sta filled-1,x
-	lda cqPLO,x
-	sta cqPLO-1,x
-	lda cqPHI,x
-	sta cqPHI-1,x
-hwNoClaim:
 	inc dwC
 ; ---- the steady state: the line is set ----
 hwLine:
@@ -1683,7 +1674,7 @@ hwFh1:
 	lda dwU+1
 	adc dwdU+1
 	sta dwU+1
-	lda filled,x
+	lda cqH,x
 	bne hwFn1	; an object or a nearer wall holds it: stepped, not drawn
 	lda dwU+1	; texI = (U >> 5) & 15
 	lsr
@@ -1697,7 +1688,6 @@ hwFh1:
 	tay
 	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
 	sta cqH,x
-	sta filled,x
 	lda cqColHi,y
 	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
 	sta cqPHI,x
@@ -1749,7 +1739,7 @@ hwFh2:
 	lda dwU+1
 	adc dwdU+1
 	sta dwU+1
-	lda filled,x
+	lda cqH,x
 	bne hwFn2	; an object or a nearer wall holds it: stepped, not drawn
 	lda dwU+1	; texI = (U >> 5) & 15
 	lsr
@@ -1763,7 +1753,6 @@ hwFh2:
 	tay
 	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
 	sta cqH,x
-	sta filled,x
 	lda cqColHi,y
 	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
 	sta cqPHI,x
@@ -1815,7 +1804,7 @@ hwFh3:
 	lda dwU+1
 	adc dwdU+1
 	sta dwU+1
-	lda filled,x
+	lda cqH,x
 	bne hwFn3	; an object or a nearer wall holds it: stepped, not drawn
 	lda dwU+1	; texI = (U >> 5) & 15
 	lsr
@@ -1829,7 +1818,6 @@ hwFh3:
 	tay
 	lda hwW+2	; the column: its height, taken, and the pointer to its texture column
 	sta cqH,x
-	sta filled,x
 	lda cqColHi,y
 	ora dwPage	; (the pages are 1K: their numbers are multiples of 4, the column's offset is 0 .. 3)
 	sta cqPHI,x
@@ -1893,7 +1881,7 @@ hwSs_sub:
 	sta hwW+2
 hwSs_h:
 	ldx dwC
-	lda filled,x
+	lda cqH,x
 	bne hwSs_skip	; an object or a nearer wall holds it: not drawn, and the anchor is not made now (the next column that is drawn makes it: dwCnt 4)
 	lda dwUb
 	sta dwU
@@ -1928,9 +1916,13 @@ hwL0:
 	lda dwDen+1
 	sbc dwDst+1
 	sta dwDen+1
-	jmi hwLRet
+	bmi hwLv
 	ora dwDen
-	jeq hwLRet
+	bne hwLn
+hwLv:
+	jsr hwVanish
+	jmp hwLc
+hwLn:
 	clc
 	lda dwNum
 	adc dwNst
@@ -1938,6 +1930,7 @@ hwL0:
 	lda dwNum+1
 	adc dwNst+1
 	sta dwNum+1
+hwLc:
 ; past the wall's far end (numer >= denom): the height stays that of the end vertex, the texture coordinate holds
 	sec
 	lda dwNum
@@ -2006,11 +1999,10 @@ hwBy_we:
 	sta hwW+1
 	lda hwWe+2
 	sta hwW+2
-; A column past the wall's far end (its ray meets the line beyond the end: the far vertex's column is rounded, the numbers are not). It is drawn as a filler, so that no column stays empty (the end height,
-; the exact last texture column), but NOT taken: the next edge, or a wall behind, may own it (it was something in the distance, seen past the end of this wall), and a wall that starts right after it takes
-; the columns left of its start that were filled in (hwClaim, below).
+; A column past the wall's far end (its ray meets the line beyond the end: the far vertex's column is rounded, the numbers are not). It belongs to the wall's span like any other, with the values clamped to
+; the end (the end height, the exact last texture column).
 	ldx dwC
-	lda filled,x
+	lda cqH,x
 	bne hwBy_next	; an object or a nearer wall holds it
 	lda dwFit
 	cmp #$02
@@ -2034,7 +2026,7 @@ hwBy_next:
 	jmp hwLineNext
 hwFilled:
 	ldx dwC	; an object or a nearer wall holds it: stepped, not drawn
-	lda filled,x
+	lda cqH,x
 	bne hwLineNext
 	lda dwFit
 	cmp #$02
@@ -2066,7 +2058,6 @@ hwLJamb:
 hwLStore:
 	lda hwW+2	; the column: its height, taken, and the pointer to its texture column (drawColumn)
 	sta cqH,x
-	sta filled,x
 	lda cqColHi,y
 	ora dwPage
 	sta cqPHI,x
@@ -2091,7 +2082,6 @@ hwDs2:
 	ldx dwC
 	lda hwW+2
 	sta cqH,x
-	sta filled,x
 	lda cqColHi,y
 	ora dwPage
 	sta cqPHI,x

@@ -458,8 +458,7 @@ _drawColumn:
 	adc #BV_HW
 	tax
 	pla
-	sta cqH,x
-	sta filled,x	; the column is taken (what testFilled and the next walls see)
+	sta cqH,x	; the column is taken (what testFilled and the next walls see: a height is not 0)
 	ldy dc_texIndex
 	lda cqTexPage,y
 	sta cqPHI,x
