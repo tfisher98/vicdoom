@@ -719,8 +719,11 @@ hwj_front:
 	lda xfvertYlo,y
 	ldx xfvertYhi,y
 	jsr log2
+	sec
+	sbc #$52	; K = 40 (as the transform)
 	sta tsLq
 	txa
+	sbc #0
 	clc
 	adc #(8-5)
 	sta tsEq
@@ -754,9 +757,7 @@ hwj_pos:
 	jsr exp2
 	ldy tsSg
 	bpl hwj_s2
-	eor #$ff
-	clc
-	adc #$01
+	eor #$ff	; the floor
 hwj_s2:
 	ldy vertexCounter
 	sta xfvertScreenX,y
@@ -1294,16 +1295,13 @@ hsSw_r:
 	rts
 
 ; ---------------------------------------------------------------
-; carry set: the edge [curX, nextX) covers the centre of the view (curX <= 0, nextX > 0) and the centre column is still empty
+; carry set: the edge [curX, nextX) covers the eye's column (x = -1: curX <= -1, nextX > -1) and it is still empty
 hsAtCenter:
 	lda hsCurX
-	bmi hsAc1
-	bne hsAcNo
-hsAc1:
+	bpl hsAcNo
 	lda hsNxtX
 	bmi hsAcNo
-	beq hsAcNo
-	lda cqH+BV_HW
+	lda cqH+BV_EYE
 	bne hsAcNo
 	sec
 	rts
@@ -1459,11 +1457,11 @@ hwNext:
 	jmp hwLoop
 hwRet:
 	rts
-; the first column: the ray's numbers from the wall's vector: with m = 2 x + 3 (x the column, -40..40), denom = dx - (dy * m >> 8) << 2, numer = (y1 * m >> 8) << 2 - x1, the steps dy >> 5 and y1 >> 5
+; the first column: the ray's numbers from the wall's vector: the ray through the centre of the column c (the eye is behind the column 39), m = (c - 39) / 40; in 1/64 of the units: denom = 5 dx / 8 - (dy * M >> 8) << 2,
+; numer = (y1 * M >> 8) << 2 - 5 x1 / 8 (M = c - 39), the steps dy >> 6 and y1 >> 6
 hwFirst:
-	asl
 	sec
-	sbc #77
+	sbc #BV_EYE
 	jsr _fastMultiplySetup16x8
 	lda dwDy
 	ldx dwDy+1
@@ -1474,11 +1472,13 @@ hwFirst:
 	rol dwT0+1
 	asl dwT0
 	rol dwT0+1
-	sec
 	lda dwDx
+	ldx dwDx+1
+	jsr hwT58
+	sec
 	sbc dwT0
 	sta dwDen
-	lda dwDx+1
+	txa
 	sbc dwT0+1
 	sta dwDen+1
 	jmi hwHole
@@ -1493,18 +1493,23 @@ hwFirst:
 	rol dwT0+1
 	asl dwT0
 	rol dwT0+1
+	lda dwX1
+	ldx dwX1+1
+	jsr hwT58
+	sta hwT1
+	stx hwT1+1
 	sec
 	lda dwT0
-	sbc dwX1
+	sbc hwT1
 	sta dwNum
 	lda dwT0+1
-	sbc dwX1+1
+	sbc hwT1+1
 	sta dwNum+1
 	lda dwDy
 	sta dwT0
 	lda dwDy+1
 	sta dwT0+1
-	ldy #$05
+	ldy #$06
 hwSh1:
 	lda dwT0+1
 	cmp #$80
@@ -1520,7 +1525,7 @@ hwSh1:
 	sta dwT0
 	lda dwY1+1
 	sta dwT0+1
-	ldy #$05
+	ldy #$06
 hwSh2:
 	lda dwT0+1
 	cmp #$80
@@ -1552,6 +1557,38 @@ hwSh2:
 hwHole:
 	lda #$01
 	sta _dwHole
+	rts
+; A/X = 5/8 of the signed 16-bit A/X (40 / 64): (v >> 1) + (v >> 3). Clobbers hwT1, hwT3
+hwT58:
+	sta hwT3
+	stx hwT3+1
+	lda hwT3+1
+	cmp #$80
+	ror
+	sta hwT1+1
+	lda hwT3
+	ror
+	sta hwT1
+	lda hwT1
+	sta hwT3
+	lda hwT1+1
+	sta hwT3+1
+	ldy #$02
+hwT58l:
+	lda hwT3+1
+	cmp #$80
+	ror hwT3+1
+	ror hwT3
+	dey
+	bne hwT58l
+	clc
+	lda hwT1
+	adc hwT3
+	pha
+	lda hwT1+1
+	adc hwT3+1
+	tax
+	pla
 	rts
 ; a column of the span whose ray is parallel to the wall or past its vanishing point (denom not above 0): the wall's line is seen end on, the far end is the last of the span's columns that the ray arithmetic
 ; reaches (the screen column of the far vertex is rounded, the ray's centre is one column right of the column's), so the column is the end: numer $7fff, denom 1: t = 255, numer >= denom. Clobbers A.
@@ -2165,10 +2202,10 @@ hwWeCalc:
 	sta hwV
 	stx hwV+1
 	sec
-	lda #$00
+	lda #$52
 	sbc hwV
 	sta hwV
-	lda #$10	; v = C - log, C = 16 (the view is twice the height)
+	lda #$0f	; v = C - log, C = 15.32 = $0f52: h = 40960 / y (a wall at the plane is 4 times the view's height)
 	sbc hwV+1
 	tax
 	lda hwV
@@ -2200,10 +2237,10 @@ hwLi_cur:
 	sta hwV
 	stx hwV+1
 	sec
-	lda #$00
+	lda #$52
 	sbc hwV
 	sta hwV
-	lda #$10
+	lda #$0f
 	sbc hwV+1
 	sta hwV+1
 	tax

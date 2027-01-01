@@ -1406,7 +1406,7 @@ _updateWeapons_L0486:
 ;; fist
 ; if (testFilled(0) > 32)
 	tax
-	axs #-BV_HW
+	axs #-BV_EYE
 	lda filled,x
 	cmp #BV_NEAR
 ; else
@@ -1424,7 +1424,7 @@ _updateWeapons_L0492:
 ; if (testFilled(0) > 32)
 	tya
 	tax
-	axs #-BV_HW
+	axs #-BV_EYE
 	lda filled,x
 	cmp #BV_NEAR
 ; else
@@ -1490,7 +1490,7 @@ _updateWeapons_L04C0:
 	lda _weapon
 	cmp #$03
 	bne _updateWeapons_L04C9
-	lda filled+BV_HW
+	lda filled+BV_EYE
 	cmp #BV_NEAR
 	bcc _updateWeapons_L04C9
 ; damage += 4;
@@ -2233,7 +2233,7 @@ _main_L0640:
 	and #$08
 	beq _main_L0648
 ; if (!(testFilled(0) > 32 && typeAtCenterOfView == TYPE_OBJECT))
-	lda filled+BV_HW
+	lda filled+BV_EYE
 	cmp #BV_NEAR
 	bcc _main_L064C
 	lda _typeAtCenterOfView
@@ -2344,7 +2344,7 @@ _main_L065E:
 	jeq _main_L06B1
 ;; tried to open a door (pressed K)
 ; if (testFilled(0) > 32)
-	lda filled+BV_HW
+	lda filled+BV_EYE
 	cmp #BV_NEAR
 	jcc _main_L06B1
 ; if (typeAtCenterOfView == TYPE_DOOR)

@@ -9,7 +9,7 @@ import { runScenario } from './tools/scenario.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
 const [mode, d64, img] = process.argv.slice(2);
 const fails = [];
-const HR = process.env.HALFRES === '1', HK = HR ? 2 : 1;      // HALFRES: heights are twice the original's
+const HR = process.env.HALFRES === '1', HK = HR ? 1.25 : 1;      // HALFRES: heights are 1.25 times the original's (a wall at the plane is 4 view heights: 320 rows of 80, the original's 256 of 64)
 if (mode === 'frames' && HR) {
   // HALFRES: the bands' pages in bank 1 (the CPU's view with CR = $7e) against the model (tools/hrcheck.mjs); the transparent objects are not drawn yet
   const { verifyHR } = await import('./tools/hrcheck.mjs');

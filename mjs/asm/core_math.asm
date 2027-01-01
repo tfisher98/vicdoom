@@ -164,6 +164,23 @@ _div128over:	; .proc _div128over
 	adc #$ff
 	tax
 	tya
+!ifopt HALFRES=1
+	clc
+	adc #$52	; HALFRES: a wall at the plane is 4 times as tall as the view (the original's), 320 rows for 80: h = 40960 / y = 1.25 * 32768 / y
+	tay
+	txa
+	adc #$00
+	tax
+	tya
+	jsr exp2
+	cpx #$00
+	bne _div128over_sat
+	rts
+_div128over_sat:
+	ldx #0
+	lda #$ff
+	rts
+!else
 !ifopt TALL=1
 	jsr exp2	; the view is twice the size: twice the height, saturating at 255 (the columns take it as a byte)
 	asl
@@ -181,6 +198,7 @@ _div128over_sat:
 	rts
 !else
 	jmp exp2
+!endif
 !endif
 			; .endproc
 
@@ -277,6 +295,15 @@ _transformx:	; .proc _transformx
 _leftShift4ThenDiv:	; .proc _leftShift4ThenDiv
 
 	jsr log2
+!ifopt HALFRES=1
+	sec
+	sbc #$52	; HALFRES: K = 40 = 32 * 1.25 columns per x / y: log2 1.25 = 0.3219, $52 of the 8.8
+	sta tmp
+	txa
+	sbc #$00
+	clc
+	adc #(8-5)
+!else
 	sta tmp
 	txa
 	clc
@@ -284,6 +311,7 @@ _leftShift4ThenDiv:	; .proc _leftShift4ThenDiv
 	adc #(8-5)	; compensate for 8.8 assumption in log and exp, and right shift denom (the view is twice as wide: shift by 5)
 !else
 	adc #(8-4)	; compensate for 8.8 assumption in log and exp, and right shift denom
+!endif
 !endif
 	sta tmp+1
 
@@ -342,6 +370,14 @@ _leftShift4ThenDiv_sat:
 	cpy #0
 	bpl _leftShift4ThenDiv_pwaspos
 
+!ifopt HALFRES=1
+	eor #$FF	; floor: -m - 1, the one's complement
+	tay
+	txa
+	eor #$FF
+	tax
+	tya
+!else
 	clc
 	eor #$FF
 	adc #1
@@ -351,6 +387,7 @@ _leftShift4ThenDiv_sat:
 	adc #0
 	tax
 	tya
+!endif
 
 _leftShift4ThenDiv_pwaspos:
 	rts

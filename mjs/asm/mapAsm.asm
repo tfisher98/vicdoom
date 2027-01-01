@@ -1053,7 +1053,9 @@ tsXpos:
 tsOver:
 	sta xfvertScreenX,y
 	dey
-	bmi tsRet
+	bpl tsLoopJ
+	rts
+tsLoopJ:
 	jmp tsLoop
 ; in front: sx = clamp(32 x' / y'), the log difference of the two (exp2 is one byte for a result under 64, which is all that is kept: a log difference of -2 or over is a result of 64 or over: the clamp)
 tsFront:
@@ -1066,10 +1068,20 @@ tsFront:
 	lda xfvertYlo,y
 	ldx xfvertYhi,y
 	jsr log2
+!ifopt HALFRES=1
+	sec
+	sbc #$52	; K = 40 = 32 * 1.25 columns per x' / y' (HALFRES): log2 1.25 = 0.3219, $52 of the 8.8
+	sta tsLq
+	txa
+	sbc #0
+	clc
+	adc #(8-5)
+!else
 	sta tsLq
 	txa
 	clc
 	adc #(8-5)	; the 8.8 of log and exp, and the slope's shift of 5 (SLOPE64)
+!endif
 	sta tsEq
 	ldy vertexCounter
 	lda xfvertXhi,y
@@ -1101,9 +1113,13 @@ tsPos:
 	jsr exp2	; under 64: the low byte
 	ldy tsSg
 	bpl tsSet
+!ifopt HALFRES=1
+	eor #$ff	; the floor: -m - 1 (the eye is behind the column x = -1: a column is left of a vertex when its centre is)
+!else
 	eor #$ff
 	clc
 	adc #1
+!endif
 tsSet:
 	ldy vertexCounter
 	sta xfvertScreenX,y

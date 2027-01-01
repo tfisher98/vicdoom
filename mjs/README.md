@@ -280,6 +280,22 @@ original's; `BV_H`/`BV_HH` stay 48/24 for the automap, the view's own are `HR_H`
   model (`tools/hrcheck.mjs`), the objects' columns are replayed in the emulator with bank 1 modelled (the flat 64K would let the pass's stores land in the game's code). `tools/hrshot.mjs <d64> <img>
   <hit> <out.png>` is a real VICE screenshot at a frame (`-exitscreenshotvicii`). `SCDIAG=1` on any scenario prints the machine's state when it stalls; the launch flag `-jamaction 2` makes a JAM visible.
 
+## The view (HALFRES): 90 degrees, the eye behind a column
+
+The original's view: 32 columns at `sx = 16 x / y` (a shift of 4), so the screen's edges are at x / y = +-1: 45 degrees to each side, 90 in all (the plane one unit out is 2 units wide), and `h = 32768 / y`: a wall flat against the plane is
+256 rows tall, 4 times the 64 rows of the view. Going to 80 columns with a shift of 5 (`SLOPE64`, K = 32) and `TALL` (`h = 65536 / y`) had made it 102 degrees. Now it is the original's again:
+
+- **Width.** `sx = floor(40 x / y)`: K = 40 = 32 * 1.25 (log2 1.25 = 0.3219 = $52 of the 8.8, subtracted from the log of y: `_leftShift4ThenDiv` for the objects, `tsFront` of the transform, `hwProj` of the far edge of a window). The view is 90 degrees.
+- **Height.** `h = 40960 / y` (1.25 * the original's `32768 / y`, $52 added to the log: `_div128over`; C = 15.32 = $0f52 in `hwLinwInit` and `hwWeCalc`): a wall at the plane is 320 rows tall, 4 times the 80 rows of the view, as in the original. The view is 2:1 (320 x 160
+  pixels, against the original's 64 x 64), so the picture is stretched across. A sprite's width is `round(h * k / 4)` (`k` = `texFrameWidthK`: the original's `k / 8` x 2), at most 255. `BV_NEAR` (the reach of the fist) is 41.
+- **The eye** is directly behind the column 39 (x = -1, the left one of the two in the middle), so the view is a column's half off centre. Column x has its centre at s = x + 1 in units of columns per x / y, and a wall's boundary is the column where that centre
+  passes its far vertex: `b = floor(s)`. The transform makes it with the one's complement for the negative side (-m - 1). The ray of the column c (0..79) is slope (c - 39) / 40: `M = c - 39` (`BV_EYE` = 39), `denom = 5 dx / 8 - (dy * M >> 8) << 2`,
+  `numer = (y1 * M >> 8) << 2 - 5 x1 / 8`, the steps `dy >> 6` and `y1 >> 6`. The object at the centre of the view, what a shot, a punch or a door takes, is in the column 39 (`hsAtCenter`, `dob_c6`, `testFilled(0)` in `vicdoom.asm`).
+- **Measured** over the level-1 walk (944 frames, 7572 walls; `tools/errstat.mjs`): the transform's wall ends are `b = 39.96 * X/Y - 0.50` with a mean distance of 0.262 columns from the line (ideal rounding is 0.262); the ray test's are the same
+  line, and 4 walls of 7572 have a column the ray test calls past the end (before: one in four, and the ray test half a column left of the transform). 97% of the ends are on the ideal column.
+
+**An object's columns are its own, not its sector's span** (`_drawObject`, HALFRES). An object stands in the sector beyond a portal but may be wider than the aperture and close: a user's snapshot (level 3) had a demon 5 units wide across a diagonal portal from the player, and its left 5 of 16 texture columns were cut at the portal's edge. Now its extent is leftX = sx - W / 2 (16 bits: W is up to 255, leftX down to -191; the byte version wrapped, and an object with leftX + W over 127 was not drawn at all: anything nearer than about 1.5 units) to leftX + W, clipped to the screen. In a column the walls have taken (`cqH` not 0) it is drawn if it is nearer (`cqH < hc`), as before, so a nearer wall still hides it; in a column nothing has taken it is drawn only inside the span (outside it is what a sibling portal's sector has yet to draw). `test-objclip.mjs` has the cases.
+
 ## Two hangs of a frame
 - **`log2(0)`** looped for ever (the shift-up loop never meets a 1). It returns -16.0 (`$f000`, below the log of any 8.8 value: `div88(a, 0)` and the like overflow to 0, `div128over(0)` too) from the path of 1 <= x < 128, which
   has done the first shift already: 6 cycles there (12 of the 85 calls a frame: 71 cycles of 138,000), none for the others. `build/log2cost.mjs` counts them.

@@ -53,7 +53,8 @@ if (process.env.HEADLESS === '1') step('the end of a level: the melt and the sum
 if (process.env.HEADLESS === '1') step('P_CheckSight: close enemies see the player only in its sector or next to it, not through a closed door', () => node('test-sight.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('the colour clash: chip B (the flush with the clash list), the split line and vector, the VIC chip bit', () => node('test-clash.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('a switch is lit while its door is open (the end-of-level one once pressed)', () => node('test-switch.mjs', [NEW, IMG]).trim().split('\n').at(-1));
-if (process.env.HEADLESS === '1') step('an object far away is drawn (the width round(h * k / 8), at least a column, odd or even)', () => node('test-objfar.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+if (process.env.HEADLESS === '1') step('an object far away is drawn (the width round(h * k / 4), at least a column, odd or even)', () => node('test-objfar.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+if (process.env.HEADLESS === '1') step('an object is drawn over the columns beside its sector\'s span where the walls are farther (not where nearer or nothing has taken them), and a close one is drawn', () => node('test-objclip.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1' && process.env.HALFRES === '1') step('the melt of the HALFRES view (a win and a death)', () => node('test-melt.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 step('automap draws on the window of the build (map, player arrow, cells)', () => node('test-automap.mjs', [NEW, IMG]).trim().split('\n').slice(-2).join(' | '));
 console.log(fail ? `\n${fail} step(s) FAILED` : '\nALL PASS');

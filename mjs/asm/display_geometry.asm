@@ -1359,6 +1359,12 @@ dobCur:
 	!fill 1, $00	; the column being drawn
 dobSx:
 	!fill 1, $00	; the column of the centre (a byte: it is between -63 and 63)
+dobLeftH:
+	!fill 1, $00	; HALFRES: the high byte of leftX (W up to 255: leftX down to -191)
+dobSL:
+	!fill 1, $00	; HALFRES: the span's x_L + 40 and x_R + 40 (0 .. 80): the columns the object's sector is seen through
+dobSR:
+	!fill 1, $00
 dobU:
 	!fill 2, $00
 dobDu:
@@ -1389,57 +1395,34 @@ dob_hc:
 	ldx objType,y
 	stx dobType
 !ifopt HALFRES=1
-; the width W in columns = round(h * k / 8), at least 1: an object too far for a column is not nothing (and W may be odd). h = 0: not drawn
+; the width W in columns = round(h * k / 4), at least 1, at most 255: the columns are twice as wide as the rows (the view is 320 x 160 for 80 x 80) and K = 40 with h = 40960 / y (the original's round(h * k / 8) with K = 16, h = 32768 / y: x 1.25 / 0.625).
+; h = 0: not drawn
 	lda dobH
 	jeq dob_ret
-	ldy texFrameWidthK,x
-	cpy #$03
-	beq dw_35	; (the common one first)
-	cpy #$02
-	beq dw_2
-	cpy #$05
-	beq dw_35
-	cpy #$04
-	bne dw_end	; k = 8: W = h
-	lsr	; k = 4: (h + 1) >> 1
-	adc #$00
-	jmp dw_end
-dw_2:
-	lsr	; k = 2: (h + 2) >> 2: the bit shifted out last rounds
-	lsr
-	adc #$00
-	jmp dw_end
-dw_35:	; k = 3 or 5: (h * k + 4) >> 3, h * k = (h << s) + h, s = 1 or 2 (k = 5: Y = 5, s = 2)
 	sta tmp3
-	ldx #$01
-	cpy #$05
-	bne dw_s
-	inx
-dw_s:
+	ldy texFrameWidthK,x
 	lda #$00
 	sta tmp4
-	lda tmp3
-dw_sl:
-	asl
-	rol tmp4
-	dex
-	bne dw_sl
+dw_m:
 	clc
 	adc tmp3
-	bcc dw_a1
+	bcc dw_m1
 	inc tmp4
-dw_a1:
+dw_m1:
+	dey
+	bne dw_m
 	clc
-	adc #$04
-	bcc dw_a2
+	adc #$02
+	bcc dw_a
 	inc tmp4
-dw_a2:
+dw_a:
 	lsr tmp4
 	ror
 	lsr tmp4
 	ror
-	lsr tmp4
-	ror
+	ldx tmp4
+	beq dw_end
+	lda #$ff
 dw_end:
 	cmp #$01
 	bcs dw_ok
@@ -1475,6 +1458,88 @@ dob_pos:
 	jcs dob_ret
 dob_in:
 	sta dobSx
+!ifopt HALFRES=1
+; leftX = sx - W / 2 (rounded down) in 16 bits (W is up to 255), endX = leftX + W, both clipped to the screen -40 .. 40 and not to the span: an object that stands across a portal (a sector's edge with no wall) is in
+; the sector beyond and is seen over the columns beside the portal too. It is drawn where its depth says so: in a column the walls have taken it is drawn if it is nearer (filled < hc, as anywhere), in a column nothing
+; has taken only inside the span (outside it is what a portal's sibling sector has yet to draw).
+	lda dobW
+	lsr
+	sta tmp3
+	lda dobSx
+	sec
+	sbc tmp3
+	sta dobLeft
+	lda #$00
+	ldx dobSx
+	bpl dob_l0
+	lda #$ff
+dob_l0:
+	sbc #$00
+	sta dobLeftH
+	lda dobLeft	; startX = max(leftX, -40)
+	ldx dobLeftH
+	beq dob_l1
+	cmp #$d8
+	bcs dob_l1
+	lda #$d8
+dob_l1:
+	sta dobStart
+	lda dobLeft	; endX = min(leftX + W, 40); nothing if that is not above -40
+	clc
+	adc dobW
+	sta tmp3
+	lda dobLeftH
+	adc #$00
+	bmi dob_l3
+	bne dob_l4
+	lda tmp3
+	cmp #40
+	bcc dob_l5
+dob_l4:
+	lda #40
+	bne dob_l5
+dob_l3:
+	lda tmp3
+	cmp #$d9
+	jcc dob_ret
+dob_l5:
+	sta dobEnd
+	lda dobStart	; nothing on the screen: startX >= endX (signed)
+	sec
+	sbc dobEnd
+	bvc dob_l6
+	eor #$80
+dob_l6:
+	jpl dob_ret
+	lda _drawObjectsInSector_args+1	; the span, as column indexes
+	clc
+	adc #BV_HW
+	sta dobSL
+	lda _drawObjectsInSector_args
+	clc
+	adc #BV_HW
+	sta dobSR
+dob_c6:
+	lda dobStart	; the eye's column (x = -1) is in it, and not covered: it is what the player is looking at
+	bpl dob_look
+	lda dobEnd
+	bmi dob_look
+	lda filled+BV_EYE
+	bne dob_c7
+	lda #BV_EYE	; (nothing has taken it: only inside the span)
+	cmp dobSL
+	bcc dob_look
+	cmp dobSR
+	bcs dob_look
+	lda #$00
+dob_c7:
+	cmp dobH
+	bcs dob_look
+	lda _drawObject_args+7
+	sta _recordObjectAtCenterOfView_args+1
+	lda _drawObject_args
+	jsr _recordObjectAtCenterOfView
+!else
 !ifopt HALFRES=1
 	lda dobW	; leftX = startX = sx - W / 2 (rounded down), endX = startX + W (bytes)
 	lsr
@@ -1530,20 +1595,18 @@ dob_c5:
 	lda _drawObjectsInSector_args
 	sta dobEnd
 dob_c6:
-	lda dobStart	; the centre of the view is in it, and not covered: it is what the player is looking at
-	beq dob_c7
+	lda dobStart	; the eye's column (x = -1) is in it, and not covered: it is what the player is looking at
 	bpl dob_look
-dob_c7:
 	lda dobEnd
-	beq dob_look
 	bmi dob_look
-	lda filled+BV_HW
+	lda filled+BV_EYE
 	cmp dobH
 	bcs dob_look
 	lda _drawObject_args+7
 	sta _recordObjectAtCenterOfView_args+1
 	lda _drawObject_args
 	jsr _recordObjectAtCenterOfView
+!endif
 dob_look:
 	lda #$00
 	sta dobFlip
@@ -1663,6 +1726,16 @@ dob_col:
 	adc #BV_HW	; filled[column]: what is drawn there already, in rows; an object is drawn where it is higher
 	tax
 	lda filled,x
+!ifopt HALFRES=1
+	bne dob_cm
+	txa	; nothing there: only inside the span
+	cmp dobSL
+	bcc dob_next
+	cmp dobSR
+	bcs dob_next
+	lda #$00
+dob_cm:
+!endif
 	cmp dobH
 	bcs dob_next
 	lda _drawObject_args

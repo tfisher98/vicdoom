@@ -11,13 +11,19 @@ import { BAND_PAGE } from '../generators/charhalf.mjs';
 const [d64, img, out, px, py, pa, ps, sc0] = process.argv.slice(2);
 const SC = +(sc0 ?? 4), pose = px !== undefined && px !== '-';
 const syms = JSON.parse(readFileSync(join(img, 'syms.json'), 'utf8')), A = n => { if (syms[n] === undefined) throw new Error('no symbol ' + n); return syms[n]; };
-const r = await runScenarioFast(d64, img, { ...SCENARIOS.level1, events: [...SCENARIOS.level1.events, { at: 301, poke: { _godMode: 1, _health: 100 } }], name: 'pageshot', hits: +(process.env.HIT ?? 320), checkpoints: [] });
+const LEVEL = +(process.env.LEVEL ?? 1), lv = SCENARIOS.levels, TO = 400 + (LEVEL - 2) * 200 + 70;      // LEVEL=n: by the game's own level path, as the levels scenario
+const r = await runScenarioFast(d64, img, LEVEL === 1 ? { ...SCENARIOS.level1, events: [...SCENARIOS.level1.events, { at: 301, poke: { _godMode: 1, _health: 100 } }], name: 'pageshot', hits: +(process.env.HIT ?? 320), checkpoints: [] } : { name: 'pageshot', hits: TO + 1, events: lv.events.filter(e => e.at < TO), holds: lv.holds.slice(0, LEVEL - 1), checkpoints: [] });
 const m = r.machine, M = m.m0, RI = A('_readInput');
 M[A('_godMode')] = 1; M[A('_health')] = 100;      // (the imps of the test level kill a player who stands still)
+if (process.env.SNAP) { const sn = readFileSync(process.env.SNAP); if (sn.length !== 65536) throw new Error('SNAP: 64K expected'); let n = 0; for (const v of JSON.parse(readFileSync(join(img, 'vars.json'), 'utf8'))) if (v.addr > 1) for (let k = 0; k < v.size; k++, n++) M[v.addr + k] = sn[v.addr + k]; for (let a = 0xae00; a < 0xb750; a++, n++) M[a] = sn[a]; M[A('_godMode')] = 1; M[A('_health')] = 100; if (process.env.DEBUG) console.log('snapshot: ' + n + ' bytes of variables and the level data (MAPDATA) copied'); }      // SNAP=file: the variables (vars.json: zero page, DATA, BSS) and the level's data of a VICE snapshot (bsave 0 0 ffff) put into the machine, the code stays the build's: its level, objects, player
 if (pose) {
   const w16 = (a, v) => { M[a] = v & 255; M[a + 1] = (v >> 8) & 255; };
   w16(A('_playerx'), Math.round(+px * 256)); w16(A('_playery'), Math.round(+py * 256)); M[A('_playera')] = +pa; M[A('_playerSector')] = +ps;
 }
+if (process.env.OBJ) { const [o, ox, oy, osec] = process.env.OBJ.split(',').map(Number); if (osec !== undefined) M[A('objSec') + o] = osec; M[A('objXlo') + o] = ox & 255; M[A('objXhi') + o] = (ox >> 8) & 255; M[A('objYlo') + o] = oy & 255; M[A('objYhi') + o] = (oy >> 8) & 255;
+  const c = m.cpu, save = {}; for (const [k, v] of Object.entries(c)) if (typeof v === 'number' || typeof v === 'boolean') save[k] = v;      // the sector lists again from the positions (addObjectsToSectors), the registers kept
+  c.push(0xff); c.push(0xf9); c.pc = A('_addObjectsToSectors'); for (let n = 0; n < 3e6 && c.pc !== 0xfffa; n++) m.step(); if (c.pc !== 0xfffa) throw new Error('addObjectsToSectors did not return'); Object.assign(c, save);
+}      // OBJ=o,x,y[,sector]: an object moved (raw 8.8 coordinates) and put in a sector's list
 let cnt = 0; delete m.hooks[RI];      // (the scenario's stop at this hit)
 m.hooks[A('_displayRenderFrame')] = () => { cnt++; return cnt >= 3 ? 'stop' : undefined; };      // (a render takes several ticks: stop at the start of the third render: the second is complete)
 const c0 = m.cpu.cycles, okRun = m.run(6e6);
