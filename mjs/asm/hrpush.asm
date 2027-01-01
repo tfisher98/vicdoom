@@ -296,6 +296,10 @@ ppEj:
 	lda doorStatus,x
 	and #$0f
 	bne ppWall	; a closed door
+	lda edgeTex,x
+	and #$f8
+	cmp #$08
+	jeq ppWall	; a window: its face blocks, the windowsill is never entered
 	ldx #0	; an open portal: is the sector across already in the queue?
 ppFind:
 	lda ppSec,x
@@ -393,6 +397,10 @@ ppOpen:
 	lda doorStatus,x
 	and #$0f
 	bne ppOn
+	lda edgeTex,x
+	and #$f8
+	cmp #$08
+	beq ppOn	; a window
 	sec
 	rts
 ppOn:

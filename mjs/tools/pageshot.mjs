@@ -11,16 +11,19 @@ import { BAND_PAGE } from '../generators/charhalf.mjs';
 const [d64, img, out, px, py, pa, ps, sc0] = process.argv.slice(2);
 const SC = +(sc0 ?? 4), pose = px !== undefined && px !== '-';
 const syms = JSON.parse(readFileSync(join(img, 'syms.json'), 'utf8')), A = n => { if (syms[n] === undefined) throw new Error('no symbol ' + n); return syms[n]; };
-const r = await runScenarioFast(d64, img, { ...SCENARIOS.level1, name: 'pageshot', hits: +(process.env.HIT ?? 320), checkpoints: [] });
+const r = await runScenarioFast(d64, img, { ...SCENARIOS.level1, events: [...SCENARIOS.level1.events, { at: 301, poke: { _godMode: 1, _health: 100 } }], name: 'pageshot', hits: +(process.env.HIT ?? 320), checkpoints: [] });
 const m = r.machine, M = m.m0, RI = A('_readInput');
 M[A('_godMode')] = 1; M[A('_health')] = 100;      // (the imps of the test level kill a player who stands still)
 if (pose) {
   const w16 = (a, v) => { M[a] = v & 255; M[a + 1] = (v >> 8) & 255; };
   w16(A('_playerx'), Math.round(+px * 256)); w16(A('_playery'), Math.round(+py * 256)); M[A('_playera')] = +pa; M[A('_playerSector')] = +ps;
 }
-let cnt = 0; m.hooks[RI] = () => { cnt++; return cnt >= 3 ? 'stop' : undefined; };
-m.run(6e6);
+let cnt = 0; delete m.hooks[RI];      // (the scenario's stop at this hit)
+m.hooks[A('_displayRenderFrame')] = () => { cnt++; return cnt >= 3 ? 'stop' : undefined; };      // (a render takes several ticks: stop at the start of the third render: the second is complete)
+const c0 = m.cpu.cycles, okRun = m.run(6e6);
+if (process.env.DEBUG) console.log('renders counted', cnt, 'run returned', okRun, 'cycles used', m.cpu.cycles - c0);
 if (process.env.DEBUG) console.log('player', (M[A('_playerx')] | M[A('_playerx') + 1] << 8) / 256, (M[A('_playery')] | M[A('_playery') + 1] << 8) / 256, 'angle', M[A('_playera')], 'sector', M[A('_playerSector')], 'level', M[A('_level')], 'cqH', [...M.subarray(A('cqH'), A('cqH') + 80)].join(','));
+if (process.env.DEBUG && syms.wnMk) { const row = (n, k = 1) => [...M.subarray(A(n), A(n) + 80)].map((v, i) => i % k === 0 ? v : null).filter(v => v !== null).join(','); console.log('wnMk ', row('wnMk')); console.log('wnFH ', row('wnFH')); console.log('wnFarH', row('wnFarH')); console.log('cqH  ', row('cqH')); console.log('wnN', M[A('wnN')], 'wnX', M[A('wnXa')], M[A('wnXb')]); }
 const show = M[A('cqShow')];      // the buffer the display shows (0 or 40): the one just drawn
 const PAL = [[0, 0, 0], [255, 255, 255], [136, 0, 0], [170, 255, 238], [204, 68, 204], [0, 204, 85], [0, 0, 170], [238, 238, 119], [221, 136, 85], [102, 68, 0], [255, 119, 119], [51, 51, 51], [119, 119, 119], [170, 255, 102], [0, 136, 255], [187, 187, 187]];
 const G = [PAL[0], PAL[7], PAL[14], null], W = 80, H = 80, px4 = new Uint8Array(W * H * 3);

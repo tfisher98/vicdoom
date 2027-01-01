@@ -43,6 +43,8 @@ mvQ:
 	!fill 2, 0	; distance
 mvL2:
 	!fill 2, 0	; len * len
+mvFly:
+	!fill 1, 0	; the object is a fireball (an imp's shot): it flies through a window
 
 !segment CODE
 
@@ -56,6 +58,13 @@ _try_move:
 	txa
 	adc objYhi,y
 	sta mvTy+1
+	lda #$00
+	ldx objType,y
+	cpx #$19
+	bne mvF1
+	lda #$01
+mvF1:
+	sta mvFly
 	lda _try_move_args+2
 	clc
 	adc objXlo,y
@@ -228,6 +237,13 @@ mvS3:
 	lda doorStatus,x
 	and #$0f
 	bne mvWall
+	lda edgeTex,x
+	and #$f8
+	cmp #$08
+	bne mvPt
+	lda mvFly
+	jeq mvWall	; a window blocks a step, but not a fireball's
+mvPt:
 	lda mvLen	; distance > len
 	cmp mvQ
 	lda #0

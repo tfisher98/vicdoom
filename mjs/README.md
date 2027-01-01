@@ -355,6 +355,16 @@ wall (it is redrawn with the same pixels: harmless). The colour cell of a window
 `tools/pageshot.mjs` (a pose of the player, the 80x80 view as a PNG, no VICE) and `wallcompare.mjs PAGES=1` (pages compared). The window edges are still plain portals. The mirrored block (`$2400`-`$2fff`) has 16 bytes free, common RAM 8 bytes + the
 per-pair array at `$0336`: anything new for bank 1 goes in bank 1's own RAM (the free bytes of `$b000` 42, the object image's 116) or in bank 0.
 
+**Known, not a bug: the texture column of a wall depends on the objects in front of it.** The wall's texture coordinate is exact every fourth drawn column and a straight line between (`hwTexNext`). A column an object or a nearer wall already
+filled is stepped over and not drawn, and the next column that is drawn becomes the anchor, so where an object stands moves the anchors along the wall and the columns between them are rounded to a texture column one off, now and then (at a
+pose of the test level, with the player still: 2 of 52 wall columns differ between a render with the objects and one without; `mjs/build/anchortest.mjs`). It is the same rounding the build before had; neither picture is wrong. A fix would put the
+anchors on a fixed screen-column phase (an anchor on a filled column is computed but not drawn: one division, ~690 cycles, only then), which changes some texture columns in every level and the baselines of the exactness tests.
+
+**Built since, for the windows:** the window edge in the walk (`hsWindow`: the far edge from the face's vertices plus the windowsill's side vector, its heights from the wall setup in a heights-only mode `dwFarOnly`, the face moved into its own columns, the
+sector beyond pushed with the columns seen through), the window pass in the transparent-object queue (`hsWinDraw`: black band and face as ranges of rows of the pair loop through `cqoGo`), the face blocking the player and the monsters but not fireballs
+(`hrpush`, `hrmove`), `tools/winsweep.mjs` (many poses of the test level: crashes, stalls, `CHECK=2`: the columns outside a window are the pixels of a render with the window drawn as a wall, `CHECK=3`: the processor port and chip B's cells),
+`test-window.mjs`, `WINDOWS=0` (the window edges are plain portals: to bisect a glitch). Not built: the pixel-accurate mask at the two boundaries (the rows are cells: a pixel row of the far content can show in the sill), the floor and ceiling colour lines.
+
 ## The player's collision by hand (HALFRES): `asm/hrpush.asm`
 
 `push_out` keeps the player a disc of radius 2 map units (512 raw; 256 raw = one unit) outside every solid edge: a wall's face pushes along its normal, its end (a vertex, when the player is beside the wall's end) pushes radially, so the player slides along a wall he walks into at an angle and stops in a corner he cannot slide out of. The old version (the cc65 output of `src/vicdoom.c`) took each edge's length with a 24-bit square root, did its products through the C runtime and divided twice (24 / 16 bits) for each push, and walked all of it again after each push: 8,800 cycles a frame with nothing near, 20,000-32,000 near walls, 95,000 in a corner. The new one is written from the maths up:

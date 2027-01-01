@@ -128,6 +128,106 @@ dwTn:
 dwTd:
 	!fill 2, 0
 
+!segment BSS
+; WINDOWS (see the README): the face of a window edge is drawn like a wall and moved into its own columns (wnFH, wnFLO, wnFHI: height and texture pointer; wnMk: 1 for a column of the face), the window is queued with the
+; transparent objects (transO = $80 + its index) and drawn when the queue reaches it, back to front
+wnOff:
+	!fill 1, 0	; 1: a window is drawn as a plain wall (tools/winsweep.mjs CHECK=2 compares the columns outside the window with and without it)
+wnN:
+	!fill 1, 0	; the windows of the frame
+wnAny:
+	!fill 1, 0	; a frame has made marks (wnMk): the next one clears them all first (a pair at the edge of a window reads the mark of its other column)
+wnS:
+	!fill 1, 0	; the first column scanned: the one left of the span (or the span's first)
+wnXa:
+	!fill 4, 0	; a window's columns [wnXa, wnXb) (0..80)
+wnXb:
+	!fill 4, 0
+wnX0:
+	!fill 1, 0
+wnX1:
+	!fill 1, 0
+wnP:
+	!fill 1, 0	; the pair being drawn
+wnML:
+	!fill 1, 0	; its left and right column: a column of the face (1) or not (0)
+wnMR:
+	!fill 1, 0
+wnFL:
+	!fill 1, 0	; the heights and pointers the pair is drawn with: the face's for a column of the face, the ordinary wall's for another
+wnFR:
+	!fill 1, 0
+wnAL:
+	!fill 1, 0	; the same for the black band: 0 for a column of the face
+wnAR:
+	!fill 1, 0
+wnPL:
+	!fill 2, 0
+wnPR:
+	!fill 2, 0
+wnKn:
+	!fill 1, 0	; the rows of the black band (from the horizon), where the face begins
+wnRS:
+	!fill 1, 0
+wnRE:
+	!fill 1, 0
+wnB:
+	!fill 1, 0	; the sector beyond the windowsill
+wnF:
+	!fill 1, 0	; the windowsill's slot of the face
+wnFok:
+	!fill 1, 0	; 1: the far edge is usable (its vertices are in front, it meets the face's span)
+wnSl:
+	!fill 1, 0	; the far edge's screen columns (signed), and what of them is inside the face's span
+wnSr:
+	!fill 1, 0
+wnQl:
+	!fill 1, 0
+wnQr:
+	!fill 1, 0
+wnT0:
+	!fill 1, 0	; the columns (0..80) the sector beyond is seen through
+wnT1:
+	!fill 1, 0
+wnC:
+	!fill 1, 0
+wnMode:
+	!fill 1, 0	; 0: the far content's rows, 1: the black band, 2: the face
+wnKf:
+	!fill 1, 0	; the rows of the far opening: (height + 3) / 4
+wnTp:
+	!fill 2, 0
+wnSv:
+	!fill 4, 0
+hwSx:
+	!fill 1, 0
+hwSy:
+	!fill 1, 0
+hwTx:
+	!fill 2, 0
+hwTy:
+	!fill 2, 0
+hwT1:
+	!fill 2, 0
+hwT2:
+	!fill 2, 0
+hwT3:
+	!fill 2, 0
+dwFarOnly:
+	!fill 1, 0	; hsDrawWall only finds the height of each column (the far edge of a window): wnFarH
+wnFarH:
+	!fill 80, 0
+wnFH:
+	!fill 80, 0
+wnFLO:
+	!fill 80, 0
+wnFHI:
+	!fill 80, 0
+wnMk:
+	!fill 80, 0
+wnPre:
+	!fill 80, 0	; the columns already filled before the face was drawn
+
 !segment CODE
 
 ; ---------------------------------------------------------------
@@ -136,6 +236,17 @@ dwTd:
 ; and covers its columns
 ; ---------------------------------------------------------------
 _drawSpans:
+	lda #$00
+	sta wnN	; no window yet
+	ldx wnAny
+	beq ds_nm
+	ldx #$4f
+ds_cm:
+	sta wnMk,x
+	dex
+	bpl ds_cm
+	sta wnAny
+ds_nm:
 	lda #<cqDrawPair	; the pass draws every pair whole unless a window of the frame says otherwise (cqPT)
 	sta cqPT
 	lda #>cqDrawPair
@@ -329,7 +440,14 @@ hsPush:
 	lda hsCurX	; the sector behind, seen through [curX, nextX), if anything of the span is left
 	sec
 	sbc hsNxtX
-	bpl hsAdv
+	jpl hsAdv
+!ifopt WINDOWS=1
+	ldy hsG
+	lda edgeTex,y
+	and #$f8
+	cmp #$08
+	jeq hsWindow	; a window (WINDOWS=0: a plain portal, to bisect a glitch)
+!endif
 	ldy hsTop	; push while the top is below 10: the new top (top is -1 .. 10) is below 11
 	iny
 	cpy #11
@@ -349,6 +467,754 @@ hsOvf:
 	lda #$c8
 	jsr _print2DigitNumToScreen
 	jmp hsAdv
+; ---------------------------------------------------------------
+; the far edge of the window: the windowsill S is a rectangle, so the far edge's vertices are the face's plus the side vector s (S's, in the map): in the camera's space plus T = 2 (s_x cos - s_y sin, s_x sin + s_y cos), the same
+; sums modulo 2^16 as transforming them. They go in the slots 8 and 9 of the transformed vertices, with their depth class and screen column (hwProj). Carry set: the far edge is in front and meets the face's span; wnQl, wnQr are the
+; columns (signed) of both and wnB the sector beyond; the height of the far edge in every column of them (the first and the others by the wall's own setup, in a mode that only finds the heights) is in wnFarH.
+; ---------------------------------------------------------------
+hwFarSetup:
+	ldx hsThat
+	lda secNumVerts,x
+	cmp #$04
+	jne hwf_no
+	clc
+	lda secBaseLo,x
+	adc #<slotEdge
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotEdge
+	sta ptr1+1
+	ldy #$00
+hwf_f:
+	lda (ptr1),y
+	cmp hsG
+	beq hwf_fd
+	iny
+	cpy #$04
+	bne hwf_f
+	jmp hwf_no
+hwf_fd:
+	sty wnF
+	clc
+	lda secBaseLo,x
+	adc #<slotVert
+	sta ptr2
+	lda secBaseHi,x
+	adc #>slotVert
+	sta ptr2+1
+	clc
+	lda secBaseLo,x
+	adc #<slotOther
+	sta ptr3
+	lda secBaseHi,x
+	adc #>slotOther
+	sta ptr3+1
+	lda wnF
+	clc
+	adc #$02
+	and #$03
+	tay	; the far edge's slot
+	lda (ptr3),y
+	sta wnB
+	cmp #$ff
+	jeq hwf_no
+	lda (ptr2),y	; its first vertex
+	tax
+	lda wnF
+	clc
+	adc #$01
+	and #$03
+	tay
+	lda (ptr2),y	; the vertex the side starts at: the face's (A's) current one
+	tay
+	sec
+	lda vertX,x
+	sbc vertX,y
+	sta hwSx
+	sec
+	lda vertY,x
+	sbc vertY,y
+	sta hwSy
+	lda cosa
+	jsr _fastMultiplySetup8x8
+	lda hwSx
+	jsr _fastMultiply8x8
+	sta hwT1
+	stx hwT1+1	; sx cos
+	lda hwSy
+	jsr _fastMultiply8x8
+	sta hwT2
+	stx hwT2+1	; sy cos
+	lda sina
+	jsr _fastMultiplySetup8x8
+	lda hwSx
+	jsr _fastMultiply8x8
+	sta hwT3
+	stx hwT3+1	; sx sin
+	lda hwSy
+	jsr _fastMultiply8x8	; sy sin
+	sta hwTx
+	stx hwTx+1
+	sec	; tx = 2 (sx cos - sy sin)
+	lda hwT1
+	sbc hwTx
+	sta hwTx
+	lda hwT1+1
+	sbc hwTx+1
+	asl hwTx
+	rol
+	sta hwTx+1
+	clc	; ty = 2 (sx sin + sy cos)
+	lda hwT3
+	adc hwT2
+	sta hwTy
+	lda hwT3+1
+	adc hwT2+1
+	asl hwTy
+	rol
+	sta hwTy+1
+	ldx hsCurI
+	clc
+	lda xfvertXlo,x
+	adc hwTx
+	sta xfvertXlo+8
+	lda xfvertXhi,x
+	adc hwTx+1
+	sta xfvertXhi+8
+	clc
+	lda xfvertYlo,x
+	adc hwTy
+	sta xfvertYlo+8
+	lda xfvertYhi,x
+	adc hwTy+1
+	sta xfvertYhi+8
+	ldx hsNxtI
+	clc
+	lda xfvertXlo,x
+	adc hwTx
+	sta xfvertXlo+9
+	lda xfvertXhi,x
+	adc hwTx+1
+	sta xfvertXhi+9
+	clc
+	lda xfvertYlo,x
+	adc hwTy
+	sta xfvertYlo+9
+	lda xfvertYhi,x
+	adc hwTy+1
+	sta xfvertYhi+9
+	ldy #$08
+	jsr hwProj
+	ldy #$09
+	jsr hwProj
+	lda xfvertCls+8
+	ora xfvertCls+9
+	jeq hwf_no	; both behind the camera
+	lda xfvertScreenX+8
+	sta wnSl
+	lda xfvertScreenX+9
+	sta wnSr
+	lda wnSl	; Ql = max(sl, curX), Qr = min(sr, nextX): the differences are within +-104
+	sec
+	sbc hsCurX
+	bpl hwf_l1
+	lda hsCurX
+	jmp hwf_l2
+hwf_l1:
+	lda wnSl
+hwf_l2:
+	sta wnQl
+	lda wnSr
+	sec
+	sbc hsNxtX
+	bmi hwf_r1
+	lda hsNxtX
+	jmp hwf_r2
+hwf_r1:
+	lda wnSr
+hwf_r2:
+	sta wnQr
+	lda wnQl
+	sec
+	sbc wnQr
+	jpl hwf_no	; empty
+	lda wnQl	; the far heights: cleared, then found by the wall's own setup on the far edge (slots 8 -> 9) over [Ql, Qr)
+	clc
+	adc #BV_HW
+	tax
+	lda wnQr
+	clc
+	adc #BV_HW
+	sta wnC
+	lda #$00
+hwf_z:
+	sta wnFarH,x
+	inx
+	cpx wnC
+	bne hwf_z
+	lda hsCurI
+	sta wnSv
+	lda hsNxtI
+	sta wnSv+1
+	lda hsCurX
+	sta wnSv+2
+	lda hsNxtX
+	sta wnSv+3
+	lda #$08
+	sta hsCurI
+	lda #$09
+	sta hsNxtI
+	lda wnQl
+	sta hsCurX
+	lda wnQr
+	sta hsNxtX
+	lda #$01
+	sta dwFarOnly
+	jsr hsDrawWall
+	lda #$00
+	sta dwFarOnly
+	lda wnSv
+	sta hsCurI
+	lda wnSv+1
+	sta hsNxtI
+	lda wnSv+2
+	sta hsCurX
+	lda wnSv+3
+	sta hsNxtX
+	sec
+	rts
+hwf_no:
+	clc
+	rts
+
+; the depth class and the screen column of the transformed vertex in the slot Y (what _transformSectorToScreenSpace does for a vertex)
+hwProj:
+	lda xfvertYhi,y
+	bmi hwj_behind
+	bne hwj_front
+	lda xfvertYlo,y
+	bne hwj_front
+	lda #$01
+	bne hwj_cls
+hwj_behind:
+	lda #$00
+hwj_cls:
+	sta xfvertCls,y
+	lda xfvertXhi,y
+	bpl hwj_xpos
+	lda #$c0
+	bmi hwj_set
+hwj_xpos:
+	lda #$3f
+hwj_set:
+	sta xfvertScreenX,y
+	rts
+hwj_front:
+	lda #$02
+	sta xfvertCls,y
+	sty vertexCounter
+	lda xfvertXlo,y
+	ora xfvertXhi,y
+	beq hwj_zero
+	lda xfvertYlo,y
+	ldx xfvertYhi,y
+	jsr log2
+	sta tsLq
+	txa
+	clc
+	adc #(8-5)
+	sta tsEq
+	ldy vertexCounter
+	lda xfvertXhi,y
+	sta tsSg
+	lda xfvertXlo,y
+	ldx tsSg
+	bpl hwj_pos
+	eor #$ff
+	clc
+	adc #$01
+	tay
+	txa
+	eor #$ff
+	adc #$00
+	tax
+	tya
+hwj_pos:
+	jsr log2
+	sec
+	sbc tsLq
+	tay
+	txa
+	sbc tsEq
+	tax
+	clc
+	adc #$02
+	bpl hwj_clamp
+	tya
+	jsr exp2
+	ldy tsSg
+	bpl hwj_s2
+	eor #$ff
+	clc
+	adc #$01
+hwj_s2:
+	ldy vertexCounter
+	sta xfvertScreenX,y
+	rts
+hwj_clamp:
+	ldy tsSg
+	bmi hwj_cn
+	lda #$3f
+	bne hwj_s2
+hwj_cn:
+	lda #$c0
+	bne hwj_s2
+hwj_zero:
+	lda #$00
+	beq hwj_s2
+
+; the far edge's heights, in hsDrawWall's mode dwFarOnly: the height line is set at the column dwC (hwLinwInit), then one 24-bit step a column to dwCR, the height stored in wnFarH
+hwFarLoop:
+	ldx dwC
+hwfl_l:
+	cpx dwCR
+	bcs hwfl_r
+	lda hwW+2
+	sta wnFarH,x
+	lda hwDir
+	bne hwfl_s
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwfl_n
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwfl_n
+hwfl_s:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwfl_n
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwfl_n:
+	inx
+	jmp hwfl_l
+hwfl_r:
+	rts
+
+; ---------------------------------------------------------------
+; a window edge (a portal to the windowsill, edgeTex & $f8 = $08) over the columns [curX, nextX): the far edge first (hwFarSetup: the columns the sector beyond is seen through, and the height of the far edge in them), then the face,
+; drawn as a wall: the columns it took are moved out of the ordinary arrays into the face's (height 0 there: blank; filled, except the columns seen through, which the sector beyond fills). wnMk: 1 a column of the face alone, 2 one
+; seen through. The pairs of columns that are all of the window draw only the rows of the far opening in the pass. The sector beyond is pushed with the columns seen through; the window goes into the queue: after the objects
+; behind it, which are queued later. Too many windows or objects queued: a plain wall.
+; ---------------------------------------------------------------
+hsWindow:
+	lda hsG
+	jsr _automap_sawEdge
+	lda wnOff
+	jne hwn_plain
+	lda wnN
+	cmp #$04
+	jcs hwn_plain
+	lda _numTransparent
+	cmp #$0c
+	jcs hwn_plain
+	lda hsCurX
+	clc
+	adc #BV_HW
+	sta wnX0
+	lda hsNxtX
+	clc
+	adc #BV_HW
+	sta wnX1
+	ldx wnX0
+	beq hwn_s0
+	dex	; (from the column left of the span too: the wall's setup may claim it, hwClaim)
+hwn_s0:
+	stx wnS
+hwn_sv:
+	lda filled,x
+	sta wnPre,x
+	lda #$00
+	sta wnMk,x
+	inx
+	cpx wnX1
+	bne hwn_sv
+	lda #$01
+	sta wnAny
+	jsr hwFarSetup
+	lda #$00
+	rol
+	sta wnFok
+	jsr hsDrawWall
+	lda #$ff
+	sta wnT0
+	lda #$00
+	sta wnT1
+	ldx wnS
+hwn_pp:
+	lda wnPre,x
+	jne hwn_nx
+	lda filled,x
+	jeq hwn_nx
+	lda cqH,x
+	sta wnFH,x
+	lda cqPLO,x
+	sta wnFLO,x
+	lda cqPHI,x
+	sta wnFHI,x
+	lda #$01
+	sta wnMk,x
+	lda #$00
+	sta cqH,x
+	lda wnFok
+	beq hwn_nx
+	lda wnFarH,x
+	beq hwn_nx
+	txa	; seen through if the column is inside [Ql, Qr)
+	sec
+	sbc #BV_HW
+	sec
+	sbc wnQl
+	bmi hwn_nx
+	txa
+	sec
+	sbc #BV_HW
+	sec
+	sbc wnQr
+	bpl hwn_nx
+	lda #$02
+	sta wnMk,x
+	lda #$00
+	sta filled,x
+	cpx wnT0
+	bcs hwn_t1
+	stx wnT0
+hwn_t1:
+	inx
+	cpx wnT1
+	bcc hwn_t2
+	stx wnT1
+hwn_t2:
+	dex
+hwn_nx:
+	inx
+	cpx wnX1
+	jne hwn_pp
+	ldx wnS
+	lda wnMk,x
+	beq hwn_xs
+	stx wnX0	; the window begins at the claimed column
+hwn_xs:
+	ldx wnN
+	lda wnX0
+	sta wnXa,x
+	lda wnX1
+	sta wnXb,x
+	ldy _numTransparent
+	txa
+	ora #$80
+	sta _transO,y
+	inc _numTransparent
+	inc wnN
+	lda wnT0
+	cmp wnT1
+	jcs hwn_done
+	lda wnX0	; the pairs that are all of the window and have a column seen through: the far opening's rows only
+	lsr
+	sta wnP
+hwn_rp:
+	lda wnP
+	asl
+	sta wnC
+	tax
+	lda wnMk,x
+	beq hwn_rn
+	lda wnMk+1,x
+	beq hwn_rn
+	lda #$00
+	sta wnKf
+	lda #$14
+	sta wnKn
+	ldx wnC
+	jsr hwd_k
+	inx
+	jsr hwd_k
+	lda wnMk,x
+	dex
+	ora wnMk,x
+	and #$02
+	beq hwn_rn
+	lda wnKf
+	cmp wnKn
+	bcc hwn_rk
+	lda wnKn
+hwn_rk:
+	ldx wnP
+	sta cqREa,x
+	lda #<cqDrawPairX
+	sta cqPT
+	lda #>cqDrawPairX
+	sta cqPT+1
+hwn_rn:
+	inc wnP
+	lda wnP
+	asl
+	cmp wnX1
+	jcc hwn_rp
+	ldy hsTop	; the sector beyond the windowsill, seen through [T0, T1)
+	iny
+	cpy #$0b
+	jcs hwn_done
+	sty hsTop
+	lda wnB
+	sta _spanStackSec,y
+	lda wnT0
+	sec
+	sbc #BV_HW
+	sta _spanStackL,y
+	lda wnT1
+	sec
+	sbc #BV_HW
+	sta _spanStackR,y
+hwn_done:
+	jmp hsAdv
+hwn_plain:
+	jsr hsDrawWall
+	jmp hsAdv
+
+; X = a column of the window: the smaller of the face's opening rows (wnKn) and the larger of the far opening's (wnKf, for a column seen through)
+hwd_k:
+	lda wnMk,x
+	beq hwd_kr
+	lda wnFH,x
+	lsr
+	lsr
+	cmp wnKn
+	bcs hwd_k1
+	sta wnKn
+hwd_k1:
+	lda wnMk,x
+	cmp #$02
+	bne hwd_kr
+	lda wnFarH,x
+	clc
+	adc #$03
+	lsr
+	lsr
+	cmp wnKf
+	bcc hwd_kr
+	sta wnKf
+hwd_kr:
+	rts
+
+; ---------------------------------------------------------------
+; the window with the index A, when the queue reaches it (after the objects behind it): every pair of its columns, in up to three ranges of rows from the horizon out: the far content's rows where a column of the face alone
+; shares the pair with a column seen through (the reveal is blanked there, the other column drawn as it was), the black band of the opening (the face's columns blank) to where the face begins, and the face. A column of the
+; pair that is not the window's is drawn with its own wall each time (the same pixels again). The ranges go through cqoGo (bank 1: it puts an rts over the first byte of the row after the last).
+; ---------------------------------------------------------------
+hsWinDraw:
+	tax
+	lda wnXa,x
+	sta wnX0
+	lsr
+	sta wnP
+	lda wnXb,x
+	sta wnX1
+hwd_pair:
+	lda wnP
+	asl
+	sta wnC
+	tax
+	lda wnMk,x
+	sta wnML
+	lda wnMk+1,x
+	sta wnMR
+	ora wnML
+	jeq hwd_next
+	lda #$00
+	sta wnKf
+	lda #$14
+	sta wnKn
+	ldx wnC
+	jsr hwd_k
+	inx
+	jsr hwd_k
+	lda wnKf
+	cmp wnKn
+	bcc hwd_kk
+	lda wnKn
+	sta wnKf
+hwd_kk:
+	lda cqBack	; the pair's cell in the buffer being drawn, its colour the face's
+	clc
+	adc wnP
+	sta cqCOL
+	tay
+	ldx wnC
+	lda wnMk+1,x
+	beq hwd_c1
+	lda wnFHI+1,x
+	bne hwd_c2
+hwd_c1:
+	lda wnFHI,x
+hwd_c2:
+	lsr
+	lsr
+	tax
+	lda cqPgCol-16,x
+	cmp #$09
+	bcc hwd_c3
+	sta $d800,y
+hwd_c3:
+	lda wnMR	; a column of the face alone beside one seen through: the far rows first, the reveal blanked
+	cmp #$01
+	bne hwd_a1
+	lda wnML
+	cmp #$02
+	beq hwd_a0
+	jmp hwd_a2
+hwd_a1:
+	lda wnML
+	cmp #$01
+	bne hwd_a2
+	lda wnMR
+	cmp #$02
+	bne hwd_a2
+hwd_a0:
+	lda wnKf
+	beq hwd_a2
+	sta wnRE
+	lda #$00
+	sta wnRS
+	sta wnMode
+	jsr hwd_params
+	jsr hwd_call
+hwd_a2:
+	lda wnKn	; the black band: rows kf .. kn - 1 (the reveal alone: from the horizon)
+	cmp wnKf
+	beq hwd_b
+	sta wnRE
+	lda wnKf
+	sta wnRS
+	lda wnML
+	ora wnMR
+	cmp #$01
+	bne hwd_a3
+	lda #$00
+	sta wnRS
+hwd_a3:
+	lda #$01
+	sta wnMode
+	jsr hwd_params
+	jsr hwd_call
+hwd_b:
+	lda wnKn	; the face: rows kn .. 19
+	cmp #$14
+	bcs hwd_next
+	sta wnRS
+	lda #$14
+	sta wnRE
+	lda #$02
+	sta wnMode
+	jsr hwd_params
+	jsr hwd_call
+hwd_next:
+	inc wnP
+	lda wnP
+	asl
+	cmp wnX1
+	jcc hwd_pair
+	rts
+; cqH1, cqH2, cqTCA, cqTCB of the pair for the mode wnMode
+hwd_params:
+	ldx wnC
+	jsr hwd_pc
+	sta cqH1
+	lda wnTp
+	sta cqTCA
+	lda wnTp+1
+	sta cqTCA+1
+	ldx wnC
+	inx
+	jsr hwd_pc
+	sta cqH2
+	lda wnTp
+	sta cqTCB
+	lda wnTp+1
+	sta cqTCB+1
+	rts
+; X = a column: A = its height and wnTp its texture pointer in the mode wnMode (0: the far rows: a column seen through keeps its own (the far content), the face alone is blank; 1: the band: blank; 2: the face)
+hwd_pc:
+	lda wnMk,x
+	beq hwd_main
+	ldy wnMode
+	cpy #$02
+	beq hwd_face
+	cpy #$01
+	beq hwd_blank
+	cmp #$02
+	beq hwd_main
+hwd_blank:
+	lda wnFLO,x
+	sta wnTp
+	lda wnFHI,x
+	sta wnTp+1
+	lda #$00
+	rts
+hwd_face:
+	lda wnFLO,x
+	sta wnTp
+	lda wnFHI,x
+	sta wnTp+1
+	lda wnFH,x
+	rts
+hwd_main:
+	lda cqPLO,x
+	sta wnTp
+	lda cqPHI,x
+	sta wnTp+1
+	lda cqH,x
+	rts
+; the rows wnRS .. wnRE - 1 of the pair
+hwd_call:
+	ldy wnRS
+	lda cqRowAL,y
+	sta cqoEnt
+	lda cqRowAH,y
+	sta cqoEnt+1
+	ldy wnRE
+	cpy #$14
+	bne hwd_e1
+	lda #<cqoDummy
+	ldx #>cqoDummy
+	bne hwd_e2
+hwd_e1:
+	lda cqRowAL,y
+	ldx cqRowAH,y
+hwd_e2:
+	sta cqoEnd
+	stx cqoEnd+1
+	jmp cqoGo
 ; a wall (or a switch)
 hsWallEdge:
 	ldy hsG
@@ -736,6 +1602,8 @@ hwT8:
 	ora dwCurY
 	jeq hwNext	; depth 0: this column is skipped
 	jsr hwLinwInit
+	lda dwFarOnly
+	jne hwFarLoop	; (the far edge of a window: only the heights)
 	jsr hwTexInit
 ; draw the column, then the rest of the wall with the line stepping
 	jsr hwDrawSlow

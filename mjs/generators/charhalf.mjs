@@ -292,6 +292,8 @@ export const objHt = ty => T_HT[ty], objW = ty => T_W[ty];
 // The rows of the pair loop (cqDrawPair) do not depend on one another, so the pass can draw the rows a .. b-1 of a pair: the call goes in at the row a (a jmp through cqdr_j: the rts of the last row returns to it) and the row b's first byte
 // (ldx cqH1, $a6) is an rts for the call. The routines are bank 1's own RAM (the mirrored block that holds the pair loop is full): the free bytes of the first table page, $b050-$b0ff, loaded with PCQDATA; the pass (mirrored, CR = $7e)
 // calls them through cqPT. cqDrawPairX draws the pair's rows 0 .. cqREa[pair] - 1 (the walk sets it; R: all of them, the default, which the routine puts back), cqDrawPairR the rows cqRS .. cqRE - 1.
+// the addresses of the rows of the pair loop, a table of bank 0 (the window pass calls a range of rows through cqoGo)
+export const hrrowtab = () => ['cqRowAL:', ` !byte ${Array.from({ length: R + 1 }, (_, k) => `<cqdp${k}`).join(', ')}`, 'cqRowAH:', ` !byte ${Array.from({ length: R + 1 }, (_, k) => `>cqdp${k}`).join(', ')}`];
 export const PAIRX_ADDR = 0xb050, PAIRX_MAX = 0xb100 - 0xb050;
 const COMMON = { cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqCOL: 0xfb, cqBack: 0x03b3 + 51 };      // (asm/charhalf.asm: the equates; build.mjs checks them against the link)
 export const hrPairxImage = rows => {

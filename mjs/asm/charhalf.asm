@@ -1343,6 +1343,16 @@ _cq_enter:
 	sei
 	lda #$80
 	sta cqActive
+	ldx #39	; no pair has a range of its own (the bytes are the KERNAL's page 3 before: cqREa), and the pass draws whole pairs
+	lda #CQ_R
+cqe_rr:
+	sta cqREa,x
+	dex
+	bpl cqe_rr
+	lda #<cqDrawPair
+	sta cqPT
+	lda #>cqDrawPair
+	sta cqPT+1
 	lda $01
 	ora #$03	; the CPU and the VIC take colour RAM chip A
 	sta $01
@@ -1806,6 +1816,7 @@ cqObjEL:
 !gen hrobjel
 cqObjEH:
 !gen hrobjeh
+!gen hrrowtab
 cqpX:
 	!byte $ff	; the even column that waits: its screen column (a negative number: none), its column's address, height, piece rows, routine
 cqpL:

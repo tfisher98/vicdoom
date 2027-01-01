@@ -2535,6 +2535,11 @@ _drawTransparentObjects_L0356:
 ; drawObject(transO[i],transX[i],transY[i],transSXL[i],transSXR[i],1);
 	ldy _drawTransparentObjects_L0355
 	lda _transO,y
+	bpl dto_obj
+	and #$7f
+	jsr hsWinDraw	; a window of the queue (hrwalls.asm)
+	jmp dto_next
+dto_obj:
 	sta _drawObject_args+7
 	ldx #$00
 	lda _drawTransparentObjects_L0355
@@ -2603,6 +2608,7 @@ _drawTransparentObjects_L0372:
 	lda #$01
 	jsr _drawObject
 ; for (i = numTransparent-1; i != -1; --i) {
+dto_next:
 	dec _drawTransparentObjects_L0355
 	lda _drawTransparentObjects_L0355
 	jpl _drawTransparentObjects_L0356

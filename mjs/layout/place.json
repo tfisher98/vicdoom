@@ -1,87 +1,88 @@
 {
-  "comment": "Code placement (vendor/lest/tools/layout/place.mjs): which modules' CODE may be placed under the KERNAL ROM, and in which regions (segments of merged.cfg), in order of preference. The constraint is the MMU mode: the game mode (CR $3e: no ROM, $c000-$feff is RAM) is entered by _cq_enter and left by _cq_leave; in between nothing runs with the ROM mapped. Code that runs in the KERNAL mode (the menus, the summary screens, the loads) must stay below $c000. The headless machine (tools/machine.mjs) throws if the CPU runs at $c000-$feff with the ROM mapped, and so do the real-VICE tests by crashing: the list below is what those runs allow.",
-  "regions": [
-    "HCODEB",
-    "HCODEA"
+ "comment": "Code placement (vendor/lest/tools/layout/place.mjs): which modules' CODE may be placed under the KERNAL ROM, and in which regions (segments of merged.cfg), in order of preference. The constraint is the MMU mode: the game mode (CR $3e: no ROM, $c000-$feff is RAM) is entered by _cq_enter and left by _cq_leave; in between nothing runs with the ROM mapped. Code that runs in the KERNAL mode (the menus, the summary screens, the loads) must stay below $c000. The headless machine (tools/machine.mjs) throws if the CPU runs at $c000-$feff with the ROM mapped, and so do the real-VICE tests by crashing: the list below is what those runs allow.",
+ "regions": [
+  "HCODEB",
+  "HCODEA"
+ ],
+ "modules": [
+  "hrwalls",
+  "hrpush",
+  "hrmove",
+  "asrax2",
+  "axlong",
+  "bneg",
+  "decsp4",
+  "ladd",
+  "ldiv",
+  "lmul",
+  "lneg",
+  "lpush",
+  "lshelp",
+  "ludiv",
+  "shrax2",
+  "shrax4"
+ ],
+ "procs": {
+  "core_math": [
+   "log2",
+   "exp2",
+   "_div88",
+   "_div128over",
+   "_transformxy",
+   "_transformx",
+   "_leftShift4ThenDiv",
+   "_getObjectTexIndex"
   ],
-  "modules": [
-    "hrwalls",
-    "hrpush",
-    "hrmove",
-    "asrax2",
-    "axlong",
-    "bneg",
-    "decsp4",
-    "ladd",
-    "ldiv",
-    "lmul",
-    "lneg",
-    "lpush",
-    "lshelp",
-    "ludiv",
-    "shrax2",
-    "shrax4"
+  "display_geometry": [
+   "_displayRenderFrame",
+   "_recordObjectAtCenterOfView",
+   "_drawTransparentObjects"
   ],
-  "procs": {
-    "core_math": [
-      "log2",
-      "exp2",
-      "_div88",
-      "_div128over",
-      "_transformxy",
-      "_transformx",
-      "_leftShift4ThenDiv",
-      "_getObjectTexIndex"
-    ],
-    "display_geometry": [
-      "_displayRenderFrame",
-      "_recordObjectAtCenterOfView",
-      "_drawTransparentObjects"
-    ],
-    "vicdoom": [
-      "_updateAcid",
-      "_doEdgeSpecial",
-      "_updateBarrels",
-      "_handleCheatCodes",
-      "_updateWeapons"
-    ],
-    "p_enemy": [
-      "_p_enemy_resetMap",
-      "_p_enemy_startframe",
-      "_p_enemy_think",
-      "_allocMobj",
-      "_p_enemy_add_thinker",
-      "_p_enemy_wasseenthisframe",
-      "_p_enemy_damage",
-      "_p_enemy_get_texture",
-      "_A_Chase",
-      "_A_Melee",
-      "_A_Shoot",
-      "_A_Missile",
-      "_A_Fly",
-      "_printAction",
-      "_P_DamageMobj",
-      "_p_enemy_single_think",
-      "_P_CheckSight",
-      "_P_CheckMeleeRange",
-      "_P_CheckMissileRange",
-      "_P_TryMove",
-      "_P_Move",
-      "_P_TryWalk",
-      "_P_NewChaseDir"
-    ],
-    "drawColumnAsm_c128": [
-      "_clearFilled"
-    ],
-    "mapAsm": [
-      "_setObjectX",
-      "_setObjectY",
-      "_addObjectsToSectors",
-      "_addObjectToSector",
-      "_resetSectorsVisited",
-      "_resetDoorClosedAmounts",
-      "_preTransformSectors",
-      "_transformSectorToScreenSpace"
-    ]
-  }
+  "vicdoom": [
+   "_updateAcid",
+   "_doEdgeSpecial",
+   "_updateBarrels",
+   "_handleCheatCodes",
+   "_updateWeapons"
+  ],
+  "p_enemy": [
+   "_p_enemy_resetMap",
+   "_p_enemy_startframe",
+   "_p_enemy_think",
+   "_allocMobj",
+   "_p_enemy_add_thinker",
+   "_p_enemy_wasseenthisframe",
+   "_p_enemy_damage",
+   "_p_enemy_get_texture",
+   "_A_Chase",
+   "_A_Melee",
+   "_A_Shoot",
+   "_A_Missile",
+   "_A_Fly",
+   "_printAction",
+   "_P_DamageMobj",
+   "_p_enemy_single_think",
+   "_P_CheckSight",
+   "_P_CheckMeleeRange",
+   "_P_CheckMissileRange",
+   "_P_TryMove",
+   "_P_Move",
+   "_P_TryWalk",
+   "_P_NewChaseDir"
+  ],
+  "drawColumnAsm_c128": [
+   "_clearFilled"
+  ],
+  "mapAsm": [
+   "_setObjectX",
+   "_setObjectY",
+   "_addObjectsToSectors",
+   "_addObjectToSector",
+   "_resetSectorsVisited",
+   "_resetDoorClosedAmounts",
+   "_preTransformSectors",
+   "_transformSectorToScreenSpace"
+  ]
+ },
+ "slack": 200
 }

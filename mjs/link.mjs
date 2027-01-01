@@ -24,7 +24,7 @@ const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
 const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0', HALFRES: process.env.HALFRES ?? '0', TESTLEVEL: process.env.TESTLEVEL ?? '0' }      // TESTLEVEL=1: the game starts on level 0, the windows' test level (levels-src/e1m0.mjs);
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0', HALFRES: process.env.HALFRES ?? '0', TESTLEVEL: process.env.TESTLEVEL ?? '0', WINDOWS: process.env.WINDOWS ?? '1' }      // TESTLEVEL=1: the game starts on level 0, the windows' test level (levels-src/e1m0.mjs);
 // the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64);
 // CHARQUAD=1 is the whole screen as 80x48 quadrant pixels (asm/charquad.asm), with the BIGVIEW ray slope (1/32 a column) and the original height scale
 const BIG = BUILD_OPTS.BIGVIEW === '1', CQ = BUILD_OPTS.CHARQUAD === '1';

@@ -192,17 +192,17 @@ objYlo:
 
 ; r/w parts (48 bytes)
 xfvertXhi:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 xfvertXlo:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 xfvertYhi:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 xfvertYlo:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 xfvertScreenX:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 xfvertCls:
-	!fill 8, 0
+	!fill 10, 0	; (8 + the 2 of a window's far edge)
 
 NUMSEC = 64
 
