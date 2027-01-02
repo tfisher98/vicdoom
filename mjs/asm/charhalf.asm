@@ -9,6 +9,7 @@
 
 CQ_NTEX = 26
 CQ_NSET = 8
+CQ_WINTEX = CQ_NTEX + CQ_NSET	; the window face: the texture 1 with its middle half black (the boot expander makes it: page $0800 of bank 1)
 CQ_SWAP = $2e00
 CQ_R = BV_ROWS / 2	; the char rows above (and below) the horizon
 NB_PAGES = BV_ROWS
@@ -51,13 +52,14 @@ cqrC = $359d
 cqH = $0200	; height of each column's wall, 0 = none (ceiling and floor only): 80 bytes
 cqPLO = $0250	; its texture column: 80
 cqPHI = $02be	; (80, to $030d)
-; A PAIR WITH A RANGE OF ROWS (windows): the rows of the pair loop do not depend on one another, so the pass can draw the rows a..b-1 of a pair: cqDrawPairX (bank 1's own RAM, built by generators/charhalf.mjs hrPairxImage: there is no room for it
-; in the mirrored block) takes the pair's end row from cqREa (and leaves it) and goes in at the row 0 and out by an rts patched over the row cqREa; cqDrawPairR (a, b in cqRS, cqRE) is the same for any range. The pass calls through cqPT, which the walk sets each frame
-; (cqDrawPair: the whole of every pair, as before; cqDrawPairX: the pairs have ranges).
-cqRS = $02a0	; the first row to draw and the row after the last one (1..R)
-cqRE = $02a1
-cqPT = $030e	; the pass's call of a pair (an address, low byte first): cqDrawPair or cqDrawPairX
-cqREa = $0336	; per pair (40): the row after the last one the pass draws, R when all of them; kept for the frame (the window's face pass reads the rows again): _drawSpans puts R in all of them after a frame that had a window (to $035d: bytes the KERNAL does not touch)
+; THE ROWS OF A PAIR (windows, and the rows that hold nothing): the pair loop runs from the outermost row (floor and ceiling) in to the horizon and its rows do not depend on one another, so the pass draws only the rows 0 .. m-1 of a pair
+; (a late entry: the pair routines are bank 1's own RAM, built by generators/charhalf.mjs hrPairxImage: there is no room in the mirrored block): cqDrawPairW, called with Y = the pair's cell, takes m from cqREa (the window's pairs: the walk
+; sets it, and the face pass writes the others) or from the walls (the taller column's (h + 1) / 2) and what the buffer holds (cqFnb). A window's face pass calls a range through cqoGo.
+cqWin = $030e	; 1 in a frame with a window (hsWindow sets it, _drawSpans clears it): the pair routine tests cqREa
+cqRn = $0310	; cqDrawPairW's scratch
+cqRows = $0d00	; per height (256, bank 1's own RAM, made by the boot expander from generators/charhalf.mjs hrrows): 4 * the rows of a pair a column of that height fills (the stride rows' outermost nonblank one + 1): the offset of the entry in cqDrawPairW's jump table
+cqFnb = $0c00	; per cell (80, bank 1's own RAM): 4 * the rows of the pair, from the horizon, that the buffer may hold something in: set by the pair's draw, by the objects and the face pass (all rows); cleared with the pages
+cqREa = $0336	; per pair (40): the rows of a window's pair the first sweep draws, $ff for any other pair; kept for the frame (the face pass reads it): _drawSpans puts $ff in all of them after a frame that had a window (to $0361)
 !gen hrpairxeq
 CQV = $03b3	; below it, $0377-$03b2: the code of CQCOMMON
 cqOUT = CQV	; the expander's column, 51 bytes (it is stored into bank 1 from here)
@@ -140,10 +142,6 @@ _cq_present:
 	clc
 	adc #40
 	sta cqEnd
-	lda cqPT	; the call of a pair: the walk's choice (the whole pair or one with a range), set into the instruction here, so a frame without ranges pays nothing
-	sta cqp_jsr+1
-	lda cqPT+1
-	sta cqp_jsr+2
 	ldy cqBack
 cqp_l:
 	sty cqCOL
@@ -169,7 +167,7 @@ cqp_l:
 	lsr
 	lsr	; the texture's page / 1K
 	tax
-	lda cqPgCol-16,x
+	lda cqPgCol,x
 	cmp #$09
 	bcs cqp_s
 cqp_a:
@@ -179,7 +177,7 @@ cqp_a:
 	lsr
 	lsr
 	tax
-	lda cqPgCol-16,x
+	lda cqPgCol,x
 	cmp #$09
 	bcs cqp_s
 cqp_e:
@@ -187,7 +185,11 @@ cqp_e:
 cqp_s:
 	sta $d800,y
 cqp_jsr:
-	jsr cqDrawPair
+!ifopt FNB=1
+	jsr cqDrawPairW
+!else
+	jsr cqDrawPair	; FNB=0 (timing comparisons only: no window may be in view): every pair draws all its rows, as before cqFnb
+!endif
 	ldy cqCOL
 	iny
 	cpy cqEnd
@@ -444,7 +446,7 @@ cqac_c:
 	!gen hramclear
 	dex
 	cpx cqEnd
-	bne cqac_c
+	jne cqac_c
 	pla
 	sta $ff00
 	rts
@@ -955,7 +957,7 @@ cqLit:
 
 !segment CQMIR
 
-; the colour RAM cell of the pair per texture page, by page / 1K ($10-$3f): 8 + the colour of the pattern 11 of the texture in it (red, the demons' purple): generators/charhalf.mjs hrpgcol. Read by the pass
+; the colour RAM cell of the pair per texture page, by page / 1K ($00-$3f): 8 + the colour of the pattern 11 of the texture in it (red, the demons' purple): generators/charhalf.mjs hrpgcol. Read by the pass
 cqPgCol:
 	!gen hrpgcol
 
@@ -1342,16 +1344,14 @@ _cq_enter:
 	sei
 	lda #$80
 	sta cqActive
-	ldx #39	; no pair has a range of its own (the bytes are the KERNAL's page 3 before: cqREa), and the pass draws whole pairs
-	lda #CQ_R
+	ldx #39	; no pair belongs to a window (the bytes are the KERNAL's page 3 before: cqREa)
+	lda #$ff
 cqe_rr:
 	sta cqREa,x
 	dex
 	bpl cqe_rr
-	lda #<cqDrawPair
-	sta cqPT
-	lda #>cqDrawPair
-	sta cqPT+1
+	lda #$00
+	sta cqWin
 	lda $01
 	ora #$03	; the CPU and the VIC take colour RAM chip A
 	sta $01
@@ -1818,6 +1818,9 @@ cqoGo:
 cqoPat:
 	sta cqoDummy
 	jsr cqoJmp
+	ldx cqCOL	; the pair may hold something in every row now
+	lda #4*CQ_R
+	sta cqFnb,x
 	lda #$a6
 cqoRes:
 	sta cqoDummy

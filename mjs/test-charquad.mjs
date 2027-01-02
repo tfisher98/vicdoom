@@ -14,7 +14,7 @@ if (mode === 'frames' && HR) {
   // HALFRES: the bands' pages in bank 1 (the CPU's view with CR = $7e) against the model (tools/hrcheck.mjs); the transparent objects are not drawn yet
   const { verifyHR } = await import('./tools/hrcheck.mjs');
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
-  const { hrtypecol, hrpgcol, TEXPAGES } = await import('./generators/charhalf.mjs'); const TYPECOL = hrtypecol(), PGCOL = hrpgcol(), pgCol = hi => PGCOL[(hi >> 2) - 0x10];
+  const { hrtypecol, hrpgcol, TEXPAGES } = await import('./generators/charhalf.mjs'); const TYPECOL = hrtypecol(), PGCOL = hrpgcol(), pgCol = hi => PGCOL[hi >> 2];
   const cps = (process.env.CPS ?? '520,550,600,640,700,720,750').split(',').map(Number);
   const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: Math.max(...cps) + 2, checkpoints: cps, extraMem: [[0, 0x10000], [0x4000, 0xc000, 0x7e]] });
   let verified = 0, colourPairs = 0;
@@ -139,7 +139,7 @@ if (mode === 'frames' && HR) {
         m0[S._numTransparent] = 0; m0[S.cqSplitB] = 0xff; m0[S.cqClN] = 0;      // (no object of the dump's frame is drawn over the cells)
         call(S._cq_present);
         for (let i = 0; i < 40; i++) {
-          const pc = t => PGCOL[(TEXPAGES[t] >> 10) - 0x10]; wn++;
+          const pc = t => PGCOL[TEXPAGES[t] >> 10]; wn++;
           const w = hs[2 * i + 1] > 0 && pc(tx[2 * i + 1]) > 8 ? pc(tx[2 * i + 1]) : hs[2 * i] > 0 && pc(tx[2 * i]) > 8 ? pc(tx[2 * i]) : 0x08, want = tx[2 * i + 1], got = m0[0xd800 + b + i]; if (got !== w) { wbad++; if (wbad < 4) console.log(`  buffer ${b}, pair ${i}: cell ${got}, wanted ${w} (texture ${want})`); }
         }
       }

@@ -46,7 +46,7 @@ if (CQ) {
   step('CHARQUAD: the level change path (summary screens, loads of levels 2-9) runs through', () => node('test-charquad.mjs', ['levels', NEW, IMG]).trim().split('\n').at(-1));
 } else step('render check: every drawColumn draws the rows its h asks for', () => node('test-colcheck.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('pickups: every type, near and far, armor, ammunition, health, weapons, keys, the object, the message (4000 cases against the C rules)', () => node('test-pickups.mjs', [NEW, IMG]).trim().split('\n').at(-1));
-if (process.env.HEADLESS === '1' && process.env.HALFRES === '1') step('pairs with a range of rows (cqDrawPairX, cqDrawPairR): the rows of the range are the same pixels as the whole pair, the others untouched', () => node('test-pairrange.mjs', [NEW, IMG]).trim().split('\n').at(-1));
+if (process.env.HEADLESS === '1' && process.env.HALFRES === '1') step('the rows of a pair (a pair of a window, a range by cqoGo, the rows of the walls and of the buffer: cqFnb): the rows drawn are the same pixels as the whole pair, the others untouched', () => node('test-pairrange.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('the sector lists of the objects: moves and removals against a model', () => node('test-objlists.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('a door that shuts on a monster kills it (and only it)', () => node('test-doors.mjs', [NEW, IMG]).trim().split('\n').at(-1));
 if (process.env.HEADLESS === '1') step('the end of a level: the melt and the summary screen run in the KERNAL mode, nothing under the ROM is run or read there', () => node('test-summary.mjs', [NEW, IMG]).trim().split('\n').at(-1));

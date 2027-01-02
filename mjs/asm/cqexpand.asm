@@ -29,41 +29,7 @@ cqx_tex:
 	lda #0
 	sta cqCOLN
 cqx_col:
-; the column's 32 pixels: byte (col>>2)*32 + r, pixel col&3 counted from the high bits
-	lda cqCOLN
-	and #$0c
-	asl
-	asl
-	asl
-	sta cqBASE
-	lda cqCOLN
-	and #3
-	eor #3
-	sta cqSH	; number of 2-bit right shifts
-	lda cqBASE	; the texture is stored bottom row first (the original's drawColumn draws bottom up): read it from the last row
-	clc
-	adc #31
-	tay
-	lda #0
-	sta cqR
-cqx_unp:
-	lda (cqSRC),y
-	ldx cqSH
-	beq cqx_u1
-cqx_u0:
-	lsr
-	lsr
-	dex
-	bne cqx_u0
-cqx_u1:
-	and #3
-	ldx cqR
-	sta cqPIX,x
-	dey
-	inc cqR
-	lda cqR
-	cmp #32
-	bne cqx_unp
+	jsr cqx_unpk
 	jsr cqx_tail
 	inc cqCOLN
 	lda cqCOLN
@@ -169,6 +135,91 @@ cqxs_nh:
 	lda cqTEXN
 	cmp #CQ_NTEX + CQ_NSET
 	jne cqxs_set
+; the window face (texture CQ_WINTEX): the texture 1's columns with the rows 8 .. 23 black (pattern 00): the face of a window shows its top and bottom quarters, the middle half is the sill's (and where the far view ends, the face blacks the rest out)
+	lda #<(CQ_TEXSRC + 128)
+	sta cqSRC
+	lda #>(CQ_TEXSRC + 128)
+	sta cqSRC+1
+	lda #CQ_WINTEX
+	sta cqTEXN
+	lda #0
+	sta cqCOLN
+cqxw_col:
+	jsr cqx_unpk
+	ldx #8
+	lda #0
+cqxw_z:
+	sta cqPIX,x
+	inx
+	cpx #24
+	bne cqxw_z
+	jsr cqx_tail
+	inc cqCOLN
+	lda cqCOLN
+	cmp #16
+	bne cqxw_col
+	jmp cqx_rows
+; the table cqRows (256 bytes, bank 1 $0d00) from the boot data cqRowsSrc, in six pieces of the 51 bytes cqx_put copies (the last overlaps the one before)
+cqx_rows:
+	ldx #$05
+cqxr_p:
+	lda cqxrOff,x
+	sta cqDST
+	clc
+	adc #<cqRowsSrc
+	sta cqSRC
+	lda #>cqRowsSrc
+	adc #$00
+	sta cqSRC+1
+	lda #>cqRows
+	sta cqDST+1
+	ldy #$32
+cqxr_c:
+	lda (cqSRC),y
+	sta cqOUT,y
+	dey
+	bpl cqxr_c
+	jsr cqx_put
+	dex
+	bpl cqxr_p
+	rts
+; the 32 pixels of the column cqCOLN of the texture at (cqSRC), into cqPIX (top row first)
+cqx_unpk:
+; the column's 32 pixels: byte (col>>2)*32 + r, pixel col&3 counted from the high bits
+	lda cqCOLN
+	and #$0c
+	asl
+	asl
+	asl
+	sta cqBASE
+	lda cqCOLN
+	and #3
+	eor #3
+	sta cqSH	; number of 2-bit right shifts
+	lda cqBASE	; the texture is stored bottom row first (the original's drawColumn draws bottom up): read it from the last row
+	clc
+	adc #31
+	tay
+	lda #0
+	sta cqR
+cqx_unp:
+	lda (cqSRC),y
+	ldx cqSH
+	beq cqx_u1
+cqx_u0:
+	lsr
+	lsr
+	dex
+	bne cqx_u0
+cqx_u1:
+	and #3
+	ldx cqR
+	sta cqPIX,x
+	dey
+	inc cqR
+	lda cqR
+	cmp #32
+	bne cqx_unp
 	rts
 
 ; the four views of the column in cqPIX, the 51 bytes, into bank 1 (burst) at the page of texture cqTEXN and the column offset of cqCOLN
@@ -215,6 +266,10 @@ cqx_cp:
 	rts
 !segment CODE
 
+cqxrOff:
+	!byte 0, 51, 102, 153, 204, 205
+cqRowsSrc:
+!gen hrrows
 cqSkip:
 !gen hrskip
 cqPSL:

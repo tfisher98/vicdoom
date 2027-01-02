@@ -129,24 +129,20 @@ dwTd:
 	!fill 2, 0
 
 !segment BSS
-; WINDOWS (see the README): the face of a window edge is drawn like a wall and moved into its own columns (wnFH, wnFLO, wnFHI: height and texture pointer; wnMk: 1 for a column of the face), the window is queued with the
+; WINDOWS (see the README): the face of a window edge is a wall of the window texture beside the columns seen through, and drawn again by the pass over them (the wall setup, each column into its pair); the window is queued with the
 ; transparent objects (transO = $80 + its index) and drawn when the queue reaches it, back to front
 wnOff:
 	!fill 1, 0	; 1: a window is drawn as a plain wall (tools/winsweep.mjs CHECK=2 compares the columns outside the window with and without it)
 wnN:
 	!fill 1, 0	; the windows of the frame
 wnAny:
-	!fill 1, 0	; a frame has made marks (wnMk): the next one clears them all first (a pair at the edge of a window reads the mark of its other column)
+	!fill 1, 0	; a frame had a window: the next one puts back cqREa (20) in all the pairs
 wnS:
 	!fill 1, 0	; the first column scanned: the one left of the span (or the span's first)
 wnXa:
 	!fill 4, 0	; a window's columns [wnXa, wnXb) (0..80)
 wnXb:
 	!fill 4, 0
-wnX0:
-	!fill 1, 0
-wnX1:
-	!fill 1, 0
 wnP:
 	!fill 1, 0	; the pair being drawn
 wnML:
@@ -177,8 +173,8 @@ wnC:
 	!fill 1, 0
 wnKf:
 	!fill 1, 0	; the rows of the far opening: (height + 3) / 4
-wnTp:
-	!fill 2, 0
+wnL0:
+	!fill 2, 0	; the edge's span (hsCurX, hsNxtX) while the window's parts are walked
 wnSv:
 	!fill 4, 0
 hwSx:
@@ -196,19 +192,43 @@ hwT2:
 hwT3:
 	!fill 2, 0
 dwFarOnly:
-	!fill 1, 0	; hsDrawWall only finds the height of each column (the far edge of a window): T0, T1 and the rows of the far opening, wnKfP
+	!fill 1, 0	; hsDrawWall only finds the height of each column (the far edge of a window): T0, T1 and the rows of the far opening, cqREa
+wnFc:
+	!fill 1, 0	; the colour cell of the window's pairs: the face's (the edge's texture's)
 wnClip:
 	!fill 1, 0	; the transparent objects drawn now are behind a window (until its entry of the queue): their rows end at the pair's cqREa
+dwWin:
+	!fill 1, 0	; the edge is a window's face: hsDrawWall draws it with the window texture (CQ_WINTEX)
 dwLayer:
-	!fill 1, 0	; hsDrawWall stores the columns in the face's arrays (wnFH, wnFLO, wnFHI) and takes none (the steady path only)
-wnKfP:
-	!fill 40, 0	; per pair of columns: the rows of the far opening (the larger of its columns': (height + 3) / 4), 0: none seen through
-wnFH:
-	!fill 80, 0	; the face of the window's columns: height, texture pointer (0: the face has no column here)
-wnFLO:
-	!fill 80, 0
-wnFHI:
-	!fill 80, 0
+	!fill 1, 0	; the face seen through: 1 the walk (heights only: the pair's rows are found), 2 the pass (the whole setup, each column into its pair and the pair drawn; the steady path only)
+wnKp:
+	!fill 1, 0	; hwFarLoop: the pair whose rows (cqREa) were set last
+wnG:
+	!fill 4, 0	; a window of the frame: its edge (hsG), the edge's transformed vertices as the setup took them (wnV0 ..: dwX1, dwY1, dwY2, dwDx, dwDy; the sectors after it transform over the slots); the columns seen through it are wnXa .. wnXb: what the pass needs to run the wall's own setup again
+wnV0:
+	!fill 4, 0
+wnV1:
+	!fill 4, 0
+wnV2:
+	!fill 4, 0
+wnV3:
+	!fill 4, 0
+wnV4:
+	!fill 4, 0
+wnV5:
+	!fill 4, 0
+wnV6:
+	!fill 4, 0
+wnV7:
+	!fill 4, 0
+wnV8:
+	!fill 4, 0
+wnV9:
+	!fill 4, 0
+wnHt:
+	!fill 1, 0	; the pass: the height and the texture column of the face column being stored
+wnYt:
+	!fill 1, 0
 
 !segment CODE
 
@@ -222,26 +242,17 @@ _drawSpans:
 	sta wnN	; no window yet
 	ldx wnAny
 	beq ds_nm
-	ldx #$4f
-ds_cm:
-	sta wnFH,x
-	dex
-	bpl ds_cm
 	sta wnAny
 	ldx #$27
 ds_cn:
-	lda #$00
-	sta wnKfP,x
-	lda #$14
+	lda #$ff
 	sta cqREa,x
 	dex
 	bpl ds_cn
 	lda #$00
 ds_nm:
-	lda #<cqDrawPair	; the pass draws every pair whole unless a window of the frame says otherwise (cqPT)
-	sta cqPT
-	lda #>cqDrawPair
-	sta cqPT+1
+	lda #$00	; no window in this frame yet (the pair routine of the pass skips its test)
+	sta cqWin
 	lda #$00
 	sta hsTop
 	lda _playerSector
@@ -779,9 +790,13 @@ hwfl_b:
 	lsr
 	tay
 	lda wnKf
-	cmp wnKfP,y
+	cpy wnKp
+	bne hwfl_set
+	cmp cqREa,y
 	bcc hwfl_t
-	sta wnKfP,y
+hwfl_set:
+	sta cqREa,y
+	sty wnKp
 hwfl_t:
 	lda hwDir
 	bne hwfl_s
@@ -824,11 +839,9 @@ hwfl_r:
 	rts
 
 ; ---------------------------------------------------------------
-; a window edge (a portal to the windowsill, edgeTex & $f8 = $08) over the columns [curX, nextX). The far edge first (hwFarSetup: the columns the sector beyond is seen through, T0 .. T1, and per pair of columns the rows of the far opening, wnKfP).
-; The face is the wall's own setup in a mode that stores each column's height and texture pointer in the face's arrays (dwLayer: wnFH, wnFLO, wnFHI) and takes none of them: the ordinary arrays are the far content's (the sector
-; beyond takes the columns seen through) and the other walls'. The pairs that are all of the window and have a column seen through draw only the rows of the far opening in the pass (cqREa: the smaller of the far opening's rows and
-; the face's, kept for the frame). The sector beyond is pushed with the columns seen through; the window goes into the queue of the transparent objects: after the objects behind it, which are queued later. Too many windows or
-; objects queued: a plain wall.
+; a window edge (a portal to the windowsill, edgeTex & $f8 = $08) over the columns [curX, nextX). The far edge first (hwFarSetup: the columns the sector beyond is seen through, T0 .. T1, and per pair of columns the rows of the far opening, in cqREa).
+; The face outside T0 .. T1 is a wall of the window texture (dwWin), taking its columns. T0 .. T1 stay empty for the sector beyond, which is pushed with them; the window goes into the queue of the transparent objects (after the objects behind it, which are
+; queued later) with its edge and columns, and hsWinDraw draws the face over them: the wall setup again (dwLayer 2), each column into its pair. Too many windows or objects queued: a plain wall.
 ; ---------------------------------------------------------------
 hsWindow:
 	lda hsG
@@ -841,111 +854,105 @@ hsWindow:
 	lda _numTransparent
 	cmp #$0c
 	jcs hwn_plain
-	lda hsCurX
-	clc
-	adc #BV_HW
-	sta wnX0
-	lda hsNxtX
-	clc
-	adc #BV_HW
-	sta wnX1
 	lda #$01
 	sta wnAny
 	lda #$ff
 	sta wnT0
+	sta wnKp
 	lda #$00
 	sta wnT1
+	lda #$01	; the first sweep tests for the window's pairs (cqREa)
+	sta cqWin
 	jsr hwFarSetup
+	lda hsCurX	; the face is a wall of the window texture over the columns nothing is seen through ([curX, T0) and [T1, nextX): the whole span if none)
+	sta wnL0
+	lda hsNxtX
+	sta wnL0+1
 	lda #$01
-	sta dwLayer
+	sta dwWin
+	lda wnT0
+	cmp wnT1
+	jcs hwn_all
+	sec
+	sbc #BV_HW
+	sta hsNxtX
+	jsr hsDrawWall
+	lda wnT1
+	sec
+	sbc #BV_HW
+	sta hsCurX
+	lda wnL0+1
+	sta hsNxtX
 	jsr hsDrawWall
 	lda #$00
-	sta dwLayer
+	sta dwWin
+	lda wnT0	; the columns seen through are the sector beyond's (it takes them); the face over them is drawn by the pass, when the queue reaches the window: its edge's vertices and the columns are kept
+	sec
+	sbc #BV_HW
+	sta hsCurX
+	lda wnT1
+	sec
+	sbc #BV_HW
+	sta hsNxtX
 	ldx wnN
-	lda wnX0
+	lda wnT0
 	sta wnXa,x
-	lda wnX1
+	lda wnT1
 	sta wnXb,x
+	ldy hsG
+	tya
+	sta wnG,x
+	ldy hsCurI
+	lda xfvertXlo,y
+	sta wnV0,x
+	lda xfvertXhi,y
+	sta wnV1,x
+	lda xfvertYlo,y
+	sta wnV2,x
+	lda xfvertYhi,y
+	sta wnV3,x
+	ldy hsNxtI
+	lda xfvertYlo,y
+	sta wnV4,x
+	lda xfvertYhi,y
+	sta wnV5,x
+	sec
+	lda xfvertXlo,y
+	ldy hsCurI
+	sbc xfvertXlo,y
+	sta wnV6,x
+	ldy hsNxtI
+	lda xfvertXhi,y
+	ldy hsCurI
+	sbc xfvertXhi,y
+	sta wnV7,x
+	sec
+	ldy hsNxtI
+	lda xfvertYlo,y
+	ldy hsCurI
+	sbc xfvertYlo,y
+	sta wnV8,x
+	ldy hsNxtI
+	lda xfvertYhi,y
+	ldy hsCurI
+	sbc xfvertYhi,y
+	sta wnV9,x
 	ldy _numTransparent
 	txa
 	ora #$80
 	sta _transO,y
 	inc _numTransparent
 	inc wnN
-	lda cqTexPage+7	; a blank texture column: the texture 7's column 4 is all zeros (so are 5 .. 15)
-	ora cqColHi+4
-	sta wnTp+1
-	lda cqColLo+4
-	sta wnTp
-	ldx wnX0
-hwn_cl:	; every column of a window is taken: by something nearer, by the face (its height, and a blank pointer: the pass draws blank for it, the face pass its face), or by what is seen through it (the sector beyond takes T0 .. T1)
-	lda cqH,x
-	bne hwn_cn
-	lda wnFH,x
-	beq hwn_cn
-	cpx wnT0
-	bcc hwn_cf
-	cpx wnT1
-	bcc hwn_cn
-hwn_cf:
-	sta cqH,x
-	lda wnTp
-	sta cqPLO,x
-	lda wnTp+1
-	sta cqPHI,x
-hwn_cn:
-	inx
-	cpx wnX1
-	bne hwn_cl
-	lda wnX0	; the pairs that are all of the window (2 p + 2 <= X1) with the face in both columns: the rows 0 .. min(far opening, face) - 1 in the pass (the face pass writes the others: blank from there to the face, then the face)
-	clc
-	adc #$01
-	lsr
-	sta wnP
-hwn_rp:
-	lda wnP
-	asl
-	clc
-	adc #$02
-	cmp wnX1
-	beq hwn_r1
-	bcs hwn_rd
-hwn_r1:
-	ldy wnP
-	lda wnKfP,y
-	sta wnKf
-	lda wnP
-	asl
-	tax
-	lda wnFH,x
-	beq hwn_rn
-	lsr
-	lsr
-	sta wnKn
-	lda wnFH+1,x
-	beq hwn_rn
-	lsr
-	lsr
-	cmp wnKn
-	bcs hwn_r2
-	sta wnKn
-hwn_r2:
-	lda wnKf	; the rows the pass draws: the far opening's or, if that is none or larger, the face's opening's (a pair of the face alone: blank rows 0 .. kn - 1, which overwrite what the buffer held; the face pass draws the rest)
-	beq hwn_r3
-	cmp wnKn
-	bcc hwn_rk
-hwn_r3:
-	lda wnKn
-hwn_rk:
-	ldy wnP
-	sta cqREa,y
-	lda #<cqDrawPairX
-	sta cqPT
-	lda #>cqDrawPairX
-	sta cqPT+1
-hwn_rn:
-	inc wnP
-	jmp hwn_rp
+	jmp hwn_rs
+hwn_all:
+	jsr hsDrawWall
+	lda #$00
+	sta dwWin
+hwn_rs:
+	lda wnL0
+	sta hsCurX
+	lda wnL0+1
+	sta hsNxtX
 hwn_rd:
 	lda wnT0
 	cmp wnT1
@@ -972,69 +979,80 @@ hwn_plain:
 	jmp hsAdv
 
 ; ---------------------------------------------------------------
-; the window with the index A, when the queue reaches it (after the objects behind it). Each pair of its columns is loaded once: a column takes the face (its height and pointer from wnFH, wnFLO, wnFHI) where the face is at least as tall as
-; what cqH holds (the far content is lower; a nearer wall or object is taller and keeps its column), the pair's rows go through cqoGo (bank 1: an rts over the first byte of the row after the last): first the face's, rows kn .. 19, kn the
-; smaller of the face columns' opening rows (h >> 2); then, where the far opening ends before the face begins (kf < kn), the rows kf .. kn - 1 with the face columns' heights 0: blank (the far objects were cut at cqREa, the first
-; sweep drew only up to it, and the buffer holds old cells there). A column that is not the face's is drawn with its own wall again (the same pixels).
+; the window with the index A, when the queue reaches it (after the objects behind it): the wall's own setup on the face's edge again (dwLayer 2: the same columns, the same line, the texture of the face, a window texture with a black
+; middle half), which gives each column's height and texture pointer as it does for a wall; the column goes into its pair (hwStoreD) and a pair is drawn when the next one starts (hwdFlush). A column takes the face where the face is at
+; least as tall as what cqH holds (the far content is lower; a nearer wall or object is taller and keeps its column); the other column of the pair is loaded from the ordinary arrays (hwdLoad). The rows are one call of the pair from the
+; row where the first sweep stopped (cqREa) to 19 (cqoGo: bank 1, an rts over the first byte of the row after the last): the face texture is black across its middle half, so the rows between the far view's end and the face's own pixels
+; come out black, and a pair of the face alone (cqREa 0) is written whole. A boundary pair (one column the window's, one not: cqREa 20, the first sweep drew it whole) starts at the smaller of the face's opening rows (kn: the face
+; columns' h >> 2) and the far opening's (kf). cqH is not changed.
 ; ---------------------------------------------------------------
 hsWinDraw:
 	tax
+	lda wnG,x
+	sta hsG
+	lda wnV0,x
+	sta dwX1
+	lda wnV1,x
+	sta dwX1+1
+	lda wnV2,x
+	sta dwY1
+	lda wnV3,x
+	sta dwY1+1
+	lda wnV4,x
+	sta dwY2
+	lda wnV5,x
+	sta dwY2+1
+	lda wnV6,x
+	sta dwDx
+	lda wnV7,x
+	sta dwDx+1
+	lda wnV8,x
+	sta dwDy
+	lda wnV9,x
+	sta dwDy+1
 	lda wnXa,x
-	lsr
-	sta wnP
+	sec
+	sbc #BV_HW
+	sta hsCurX
 	lda wnXb,x
-	sta wnX1
-hwd_pair:
-	lda wnP
-	asl
-	sta wnC
+	sec
+	sbc #BV_HW
+	sta hsNxtX
+	ldy hsG	; the colour of the face: the page of the edge's texture
+	lda edgeTex,y
+	and #$07
 	tax
-	lda wnFH,x	; the left column: the face or cqH's (cqH1, cqTCA; wnML 1: the face)
-	beq hwd_l0
-	cmp cqH,x
-	bcc hwd_l0
-	sta cqH1
-	lda wnFLO,x
-	sta cqTCA
-	lda wnFHI,x
-	sta cqTCA+1
-	lda #$01
-	bne hwd_l1
-hwd_l0:
-	lda cqH,x
-	sta cqH1
-	lda cqPLO,x
-	sta cqTCA
-	lda cqPHI,x
-	sta cqTCA+1
+	lda cqTexPage,x
+	lsr
+	lsr
+	tax
+	lda cqPgCol,x
+	sta wnFc
+	lda #$ff
+	sta wnP
+	lda #$02
+	sta dwLayer
+	sta dwWin
+	jsr hsDrawWall
 	lda #$00
-hwd_l1:
-	sta wnML
-	inx	; the right column
-	lda wnFH,x
-	beq hwd_r0
-	cmp cqH,x
-	bcc hwd_r0
-	sta cqH2
-	lda wnFLO,x
-	sta cqTCB
-	lda wnFHI,x
-	sta cqTCB+1
-	lda #$01
-	bne hwd_r1
-hwd_r0:
-	lda cqH,x
-	sta cqH2
-	lda cqPLO,x
-	sta cqTCB
-	lda cqPHI,x
-	sta cqTCB+1
-	lda #$00
-hwd_r1:
-	sta wnMR
-	ora wnML
-	jeq hwd_next	; nothing of the face in this pair
-	lda #$14	; kn
+	sta dwLayer
+	sta dwWin
+; the pair under way (the last) is drawn: its face columns are in cqH1, cqTCA, cqH2, cqTCB (wnML, wnMR 1), the other from the arrays
+hwdFlush:
+	lda wnP
+	bmi hwdf_r
+	lda cqBack	; the pair's cell in the buffer being drawn, its colour the face's
+	clc
+	adc wnP
+	sta cqCOL
+	tay
+	lda wnFc
+	cmp #$09
+	bcc hwd_c3
+	sta $d800,y
+hwd_c3:
+	ldy wnP	; the first row: the smaller of where the first sweep stopped (the far opening's rows) and the face's opening rows (kn: the face columns' h >> 2)
+	lda cqREa,y
 	sta wnKn
 	lda wnML
 	beq hwd_n1
@@ -1054,71 +1072,27 @@ hwd_n1:
 	bcs hwd_n2
 	sta wnKn
 hwd_n2:
-	lda cqBack	; the pair's cell in the buffer being drawn, its colour the face's
-	clc
-	adc wnP
-	sta cqCOL
+	lda wnKn
+	cmp #$14
+	bcs hwdf_r
 	tay
-	lda wnMR
-	beq hwd_c1
-	lda cqTCB+1
-	bne hwd_c2
-hwd_c1:
-	lda cqTCA+1
-hwd_c2:
-	lsr
-	lsr
-	tax
-	lda cqPgCol-16,x
-	cmp #$09
-	bcc hwd_c3
-	sta $d800,y
-hwd_c3:
-	ldy wnKn	; the face: rows kn .. 19 (the end is the dummy row: cqoEnd)
-	lda #<cqoDummy
-	sta cqoEnd
-	lda #>cqoDummy
-	sta cqoEnd+1
-	cpy #$14
-	bcs hwd_k1
+	lda #<cqoDummy	; the rows run from the outermost in: in at the first (cqDrawPair), out at the start of the row S - 1 (the rts over its first byte); S = 0: out at the loop's own rts (nothing to patch)
+	ldx #>cqoDummy
+	cpy #$00
+	beq hwd_e
 	lda cqRowAL,y
+	ldx cqRowAH,y
+hwd_e:
+	sta cqoEnd
+	stx cqoEnd+1
+	lda #<cqDrawPair
 	sta cqoEnt
-	lda cqRowAH,y
+	lda #>cqDrawPair
 	sta cqoEnt+1
 	jsr cqoGo
-	lda cqoEnt	; the band ends where the face began
-	sta cqoEnd
-	lda cqoEnt+1
-	sta cqoEnd+1
-hwd_k1:
-	ldy wnP	; the band: rows kf .. kn - 1 (kf from the far edge: none seen through: 0: the first sweep drew them blank)
-	lda wnKfP,y
-	beq hwd_next
-	cmp wnKn
-	bcs hwd_next
-	tay
-	lda cqRowAL,y
-	sta cqoEnt
-	lda cqRowAH,y
-	sta cqoEnt+1
-	lda wnML
-	beq hwd_z1
-	lda #$00
-	sta cqH1
-hwd_z1:
-	lda wnMR
-	beq hwd_z2
-	lda #$00
-	sta cqH2
-hwd_z2:
-	jsr cqoGo
-hwd_next:
-	inc wnP
-	lda wnP
-	asl
-	cmp wnX1
-	jcc hwd_pair
+hwdf_r:
 	rts
+
 ; a wall (or a switch)
 hsWallEdge:
 	ldy hsG
@@ -1233,6 +1207,9 @@ hsDrawWall:
 	sta dwTex
 	lda edgeLen,y
 	sta dwLen
+	lda dwLayer	; (the pass of a window has the edge's vertices saved)
+	cmp #$02
+	jeq hwVskip
 	ldx hsCurI
 	ldy hsNxtI
 	lda xfvertXlo,x
@@ -1259,6 +1236,7 @@ hsDrawWall:
 	sta dwY2+1
 	sbc dwY1+1
 	sta dwDy+1
+hwVskip:
 ; the texture: a jamb's is fixed, the others' column comes from the wall's length (fit 0) or t (fit 1: techwall 2, switch 5, door 6)
 	lda dwTex
 	and #$c0
@@ -1295,6 +1273,10 @@ hwFit:
 	jsr _fastMultiplySetup8x8
 hwFiM:
 	ldy dwTexIdx
+	lda dwWin
+	beq hwFiP
+	ldy #CQ_WINTEX	; the face of a window: its texture, the wall's with the middle half black
+hwFiP:
 	lda cqTexPage,y
 	sta dwPage
 ; the columns, +40: not the ones an object or a nearer wall already holds, at either end
@@ -1306,6 +1288,9 @@ hwFiM:
 	clc
 	adc #BV_HW
 	sta dwCR
+	lda dwLayer	; (the pass of a window: the columns the walk found)
+	cmp #$02
+	beq hwTrimDone
 hwTrimL:
 	lda dwCL
 	cmp dwCR
@@ -1361,9 +1346,13 @@ hwLpn:
 	adc dwNst+1
 	sta dwNum+1
 hwLpx:
-	ldx dwC	; no line yet: an empty column starts it
+	ldx dwC	; no line yet: an empty column starts it (the pass of a window: any column: the far content holds them)
+	lda dwLayer
+	cmp #$02
+	beq hwLpi
 	lda cqH,x
 	bne hwNext
+hwLpi:
 	jmp hwInit
 hwNext:
 	inc dwC
@@ -1577,6 +1566,8 @@ hwLg:
 	jeq hwL0
 	cmp #$01
 	jeq hwLsync
+	lda dwLayer	; (the pass of a window has its own block: the columns go into their pairs)
+	jne hwLblkD
 ; dwFast = 4: a block. Its columns' rays are inside the wall (the anchor four columns on is, and the line's numbers are linear), so no ray numbers and no tests. The first three are drawn right here, unrolled, the column in X
 ; (the block has an anchor, so the wall is not a jamb, the texture coordinate steps, and dwCnt and dwEx are what hwTexNext left: the count is set at the fourth); the fourth gets the anchor's numbers and goes the usual way
 	ldx dwC
@@ -1782,6 +1773,72 @@ hwFn3:
 hwFx:
 	stx dwC	; the wall ends inside the block
 	rts
+; dwFast = 4 in the pass of a window: the block's first three columns as above (the height and the texture coordinate step, no ray numbers), each into its pair (hwStoreD); the fourth is the anchor's, hwLsync's
+hwLblkD:
+	lda #$03
+	sta wnC
+hwLbD_c:
+	ldx dwC
+	cpx dwCR
+	jeq hwFx
+	lda hwDir
+	bne hwLbD_s
+	clc
+	lda hwW
+	adc hwD
+	sta hwW
+	lda hwW+1
+	adc hwD+1
+	sta hwW+1
+	lda hwW+2
+	adc hwD+2
+	sta hwW+2
+	bcc hwLbD_h
+	lda #$ff
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+	bne hwLbD_h
+hwLbD_s:
+	sec
+	lda hwW
+	sbc hwD
+	sta hwW
+	lda hwW+1
+	sbc hwD+1
+	sta hwW+1
+	lda hwW+2
+	sbc hwD+2
+	sta hwW+2
+	bcs hwLbD_h
+	lda #$00
+	sta hwW
+	sta hwW+1
+	sta hwW+2
+hwLbD_h:
+	clc
+	lda dwU
+	adc dwdU
+	sta dwU
+	lda dwU+1
+	adc dwdU+1
+	sta dwU+1
+	lsr	; texI = (U >> 5) & 15
+	lda dwU
+	ror
+	lsr
+	lsr
+	lsr
+	lsr
+	and #$0f
+	tay
+	jsr hwStoreL
+	inc dwC
+	dec wnC
+	jne hwLbD_c
+	lda #$01
+	sta dwFast
+	jmp hwLine
 hwLsync:
 ; the fourth column of the block, the anchor's: its numbers are dwTn, dwTd (still: nothing in the block touches them), its texture coordinate is the anchor's exact U (the old path did the step of U and threw it away,
 ; tested the flags, and went through hwTexCol, which sets U to dwUb and makes the next anchor); the height steps as in the others
@@ -1832,7 +1889,12 @@ hwSs_sub:
 hwSs_h:
 	ldx dwC
 	lda cqH,x
-	bne hwSs_skip	; an object or a nearer wall holds it: not drawn, and the anchor is not made now (the next column that is drawn makes it: dwCnt 4)
+	beq hwSs_c
+	lda dwLayer	; (the pass of a window: the store decides)
+	cmp #$02
+	bne hwSs_skip
+hwSs_c:
+	; an object or a nearer wall holds it: not drawn, and the anchor is not made now (the next column that is drawn makes it: dwCnt 4)
 	lda dwUb
 	sta dwU
 	lda dwUb+1
@@ -1953,7 +2015,11 @@ hwBy_we:
 ; the end (the end height, the exact last texture column).
 	ldx dwC
 	lda cqH,x
+	beq hwBy_c
+	lda dwLayer	; (the pass of a window draws it over what holds it, where the face is taller)
+	cmp #$02
 	bne hwBy_next	; an object or a nearer wall holds it
+hwBy_c:
 	lda dwFit
 	cmp #$02
 	beq hwBy_jamb
@@ -1982,7 +2048,11 @@ hwBy_next:
 hwFilled:
 	ldx dwC	; an object or a nearer wall holds it: stepped, not drawn
 	lda cqH,x
+	beq hwFd_c
+	lda dwLayer	; (the pass of a window: the store decides)
+	cmp #$02
 	bne hwLineNext
+hwFd_c:
 	lda dwFit
 	cmp #$02
 	beq hwLJamb
@@ -2050,15 +2120,66 @@ hwDs2:
 	lda cqColLo,y
 	sta cqPLO,x
 	rts
-; the column X = dwC, its texture column Y, into the face's arrays (a window: dwLayer)
+; the column X = dwC (its texture column Y, its height hwW+2) of the face of a window seen through (dwLayer 2)
 hwStoreL:
+; the pass: the column X = dwC, its texture column Y, into its pair (cqH1, cqTCA or cqH2, cqTCB: wnML, wnMR say which are the face's) if the face is at least as tall as what holds the column. The pair under way is drawn when another starts.
 	lda hwW+2
-	sta wnFH,x
+	beq hwSd_r
+	cmp cqH,x
+	bcc hwSd_r
+	sta wnHt
+	sty wnYt
+	txa
+	lsr
+	cmp wnP
+	beq hwSd_in
+	pha
+	jsr hwdFlush
+	pla
+	sta wnP
+	asl	; both columns from the arrays, none of the face's yet
+	tax
+	lda cqH,x
+	sta cqH1
+	lda cqPLO,x
+	sta cqTCA
+	lda cqPHI,x
+	sta cqTCA+1
+	lda cqH+1,x
+	sta cqH2
+	lda cqPLO+1,x
+	sta cqTCB
+	lda cqPHI+1,x
+	sta cqTCB+1
+	lda #$00
+	sta wnML
+	sta wnMR
+hwSd_in:
+	ldy wnYt
+	lda dwC
+	lsr
+	bcs hwSd_o
+	lda wnHt
+	sta cqH1
+	lda cqColLo,y
+	sta cqTCA
 	lda cqColHi,y
 	ora dwPage
-	sta wnFHI,x
+	sta cqTCA+1
+	lda #$01
+	sta wnML
+	rts
+hwSd_o:
+	lda wnHt
+	sta cqH2
 	lda cqColLo,y
-	sta wnFLO,x
+	sta cqTCB
+	lda cqColHi,y
+	ora dwPage
+	sta cqTCB+1
+	lda #$01
+	sta wnMR
+hwSd_r:
 	rts
 
 ; ---------------------------------------------------------------
@@ -2381,8 +2502,6 @@ hwTn_c:
 	eor #$80
 hwFa1:
 	bpl hwFa_no	; the base column is beyond: the exact stepping
-	lda dwLayer	; (the face of a window is made by the steady path: its stores are the face's arrays')
-	bne hwFa_no
 	lda #$04
 	sta dwFast
 hwFa_no:

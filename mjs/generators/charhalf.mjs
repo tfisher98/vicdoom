@@ -47,15 +47,17 @@ export const hrDataImage = (xlate) => {
 };
 export const DATA_ADDR = 0xb000;
 
-// the pair loop: R unrolled rows (k = 0 next to the horizon: the top band at R-1-k, the bottom one at R+k), the stores indexed by cqCOL (the column + 0 or 40, the buffer)
+// the pair loop: R unrolled rows (k = 0 next to the horizon: the top band at R-1-k, the bottom one at R+k), the stores indexed by cqCOL (the column + 0 or 40, the buffer). The code runs from the outermost row (the floor and the
+// ceiling, k = R-1) in to the horizon (k = 0), so drawing the rows 0 .. m-1 is a late entry (cqdp<m> is the start of the row m-1; cqdp0 is the rts after the row 0), with nothing to patch: only a range that does not end at the horizon
+// needs an early exit (an rts over the first byte of the row after the last one to run, cqdp<a> for the rows a .. )
 export const hrdrawpair = () => {
   const L = [];
-  for (let k = 0; k < R; k++) L.push(
-    `cqdp${k}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqxb${k}+1`, `\tasl`, `\tsax cqxt${k}+1`,
+  for (let k = R - 1; k >= 0; k--) L.push(
+    `cqdp${k + 1}:`, `\tldx cqH1`, `\tldy ${STRIDE[k]},x`, `\tlda (cqTCA),y`, `\tldx #$aa`, `\tsax cqxb${k}+1`, `\tasl`, `\tsax cqxt${k}+1`,
     `\tldx cqH2`, `\tldy ${STRIDE[k]},x`, `\tlax (cqTCB),y`, `\tldy cqCOL`, `\tand #$55`,
     `cqxt${k}:`, `\tora #0`, `\tsta ${pages[R - 1 - k]},y`,
     `\tlda ${XLATE},x`, `cqxb${k}:`, `\tora #0`, `\tsta ${pages[R + k]},y`);
-  L.push(`cqdp${R}:`);      // the row after the last: the routine's rts
+  L.push('cqdp0:');      // after the row 0: the routine's rts
   return L;
 };
 export const hrtexpage = () => OBJPAGES.map(a => a >> 8);
@@ -109,7 +111,13 @@ export const hrtab = () => {
 export const hrnib = () => [...Array.from({ length: 16 }, (_, n) => { const L = (((n >> 3) & 1) << 1) | ((n >> 1) & 1), Rr = (((n >> 2) & 1) << 1) | (n & 1); return (L << 6) | (L << 4) | (Rr << 2) | Rr; }),
   ...Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].reduce((b, p) => b | (((n >> (3 - p)) & 1) ? 3 << (6 - 2 * p) : 0), 0))];
 // the automap's pixel (x, y), x 0..159, y 0..79: bit cqAmBit[(y & 1) * 4 + (x & 3)] of the code in column x >> 2, band y >> 1
-export const hramclear = () => pages.map(a => `	sta ${a},x`);                      // the automap's clear: one store to each page, X = the column
+export const CQ_ROWS = 0x0d00;      // per height (256): 4 * the rows of a pair that hold anything (the outermost nonblank row + 1), from the stride rows: bank 1's own RAM, made at boot (asm/cqexpand.asm cqx_rows)
+const hrRowCount = () => { const rows = hrStrideRows(); return Array.from({ length: HMAX }, (_, h) => { let n = 0; for (let k = 0; k < R; k++) if (rows[k][h]) n = k + 1; return n; }); };
+export const hrrows = () => hrRowCount().map(n => 4 * n);      // the entry's offset in cqDrawPairW's jump table (4 bytes an entry): 4 * the rows
+export const TALL = hrRowCount().findIndex(n => n === R);        // the first height that fills all the rows (every taller one does too)
+if (!hrRowCount().slice(TALL).every(n => n === R)) throw new Error('the rows of the stride tables are not monotone in the height');
+export const CQ_FNB = 0x0c00;      // per cell (the pair's column + 0 or 40, the buffer): the rows of the pair (from the horizon) that hold something, in bank 1's own RAM (asm/charhalf.asm cqFnb)
+export const hramclear = () => [`	sta ${CQ_FNB},x`, ...pages.map(a => `	sta ${a},x`)];                      // the automap's clear: one store to each page, X = the column
 export const hrambit = () => [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
 
 // ---- the colour of a column pair --------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -139,8 +147,8 @@ export const hrtextures = () => {
 // the colour RAM cell of the pair per wall-format texture (the set textures 26..33 never come through drawColumn, padded) and per object type: the demons' textures purple, the others red; the armors and the health kit have their own
 export const TEX_COL = Object.fromEntries([14, 15, 16].map(t => [t, PURPLE]));
 export const TYPE_COL = { 5: GREEN, 6: CYAN, 8: WHITE, 10: WHITE, 11: CYAN, 22: PURPLE };	// the armors, the health kit, the key cards of the yellow-bodied (10) and blue-bodied (11) sprites, and the demon corpse (purple like the living demon)
-// per page / 1K ($10-$3f for $4000-$ffff): the cell of the texture whose page it is (walls and enemies, the textures 0-25; red where there is none; $08, colour 0, for a texture without a pixel of the pattern 11: the cell has no colour yet)
-export const hrpgcol = () => { const raw = recoded(), v = new Array(0x30).fill(8 + RED); TEXPAGES.forEach((a, t) => { v[(a >> 10) - 0x10] = hasCol(raw, t, 0, 31, 0, 15) ? 8 + (TEX_COL[t] ?? RED) : 0x08; }); return v; };
+// per page / 1K ($00-$3f; the window texture's page $0800 has the colour of the texture 1's): the cell of the texture whose page it is (walls and enemies, the textures 0-25; red where there is none; $08, colour 0, for a texture without a pixel of the pattern 11: the cell has no colour yet)
+export const hrpgcol = () => { const raw = recoded(), v = new Array(0x40).fill(8 + RED); TEXPAGES.forEach((a, t) => { v[a >> 10] = hasCol(raw, t, 0, 31, 0, 15) ? 8 + (TEX_COL[t] ?? RED) : 0x08; }); v[WINPAGE >> 10] = v[TEXPAGES[1] >> 10]; return v; };
 // A texture (or object piece) with no pixel of the pattern 11 has no colour of its own: its cell is $ff (negative), and the pass and the object draw leave the cell as it is
 const NOCOL = 0xff;
 export const T_SX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // enemy.asm texFrameStartX: the half width types draw the left or the right 8 columns
@@ -182,7 +190,8 @@ for (const ty of OBJ_TYPES) {
 if (PIECES.length > 2 * NSET) throw new Error(`${PIECES.length} pieces, ${2 * NSET} halves`);
 export const SETPAGES = [pages[19], pages[20], pages[22], pages[23], pages[32], pages[34], pages[35], pages[36]];
 export const NOWALL = [19, 20, 22, 23, 24];                                                                                       // the sheets whose pages are the first sets': not expanded as walls
-export const OBJPAGES = [...TEXPAGES, ...SETPAGES];                                                                                // page of texture t, t = 26 + set for the sets
+export const WINPAGE = 0x0800;                                                                                                        // the window face texture (number 34): bank 1's own RAM below $4000 (the common RAM is 1K: $0400-$23ff and $3000-$3fff are empty)
+export const OBJPAGES = [...TEXPAGES, ...SETPAGES, WINPAGE];                                                                                // page of texture t, t = 26 + set for the sets
 export const BLANK = pages[37] + 80;                                                                                                // 51 zero bytes: the missing partner of a lone column
 // per type: the texture (the set texture 26 + s, or 25), the half code (0 bottom-stored, 16 top-stored, as the sy of a sheet piece) and the height; the original values for the other types
 export const objTex = ty => OBJ_FULL === ty ? 25 : PIECE_OF[ty] !== undefined ? 26 + (PIECE_OF[ty] >> 1) : T_TEX[ty];
@@ -288,31 +297,37 @@ export const hrobjeh = () => [...hrobjebh(), ...hrobjeth(), ...hrobjefh()];
 export const objHt = ty => T_HT[ty], objW = ty => T_W[ty];
 
 
-// ---- the pairs with a range of rows (windows) ----------------------------------------------------------------------------------------------------------------------------------------------------------------
-// The rows of the pair loop (cqDrawPair) do not depend on one another, so the pass can draw the rows a .. b-1 of a pair: the call goes in at the row a (a jmp through cqdr_j: the rts of the last row returns to it) and the row b's first byte
-// (ldx cqH1, $a6) is an rts for the call. The routines are bank 1's own RAM (the mirrored block that holds the pair loop is full): the free bytes of the first table page, $b050-$b0ff, loaded with PCQDATA; the pass (mirrored, CR = $7e)
-// calls them through cqPT. cqDrawPairX draws the pair's rows 0 .. cqREa[pair] - 1 (the walk sets it; R: all of them, the default, which the routine puts back), cqDrawPairR the rows cqRS .. cqRE - 1.
+// ---- the pairs with a range of rows (windows) ------------------------------------------------------------------------------------------------------------------------------------------------------------
+// The pair loop (cqDrawPair) runs from the outermost row (the floor and the ceiling) in to the horizon, and its rows do not depend on one another, so the rows 0 .. m-1 are a late entry (cqdp<m>) and the rows a .. b-1 go in at cqdp<b> and
+// out at an rts over the first byte of cqdp<a> (cqoGo does that, with the window's pass). The first sweep calls cqDrawPairW, which in a frame with no window (cqWin 0) goes on to cqDrawPairF (a column of the pair that fills all the rows: straight into the pair loop; else the rows of the walls and of the buffer), and else tests for a window's pair first: in bank 1's own RAM (the mirrored block that holds the pair loop is full), the free bytes of the first table
+// page, $b050-$b0ff, loaded with PCQDATA. It picks the rows of the pair: a pair of a window (cqREa < 21) draws the rows 0 .. cqREa - 1 (the face pass writes the others), any other pair the rows its walls fill (cqRows[h] of the taller
+// column: the stride rows' own last nonblank row), and the ones the buffer held from its last frame (cqFnb: what the pair loop wrote there last time, and what the objects and the face pass wrote over it): the rows beyond both are empty already. cqFnb[cell] is then what this frame
+// leaves in the pair (a window's pair and every pair an object draws in: all rows). The cells are empty (0) after a clear (cqClearPages, with the same loop).
 // the addresses of the rows of the pair loop, a table of bank 0 (the window pass calls a range of rows through cqoGo)
 export const hrrowtab = () => ['cqRowAL:', ` !byte ${Array.from({ length: R + 1 }, (_, k) => `<cqdp${k}`).join(', ')}`, 'cqRowAH:', ` !byte ${Array.from({ length: R + 1 }, (_, k) => `>cqdp${k}`).join(', ')}`];
 export const PAIRX_ADDR = 0xb050, PAIRX_MAX = 0xb100 - 0xb050;
-const COMMON = { cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqCOL: 0xfb, cqBack: 0x03b3 + 51 };      // (asm/charhalf.asm: the equates; build.mjs checks them against the link)
+const COMMON = { cqREa: 0x0336, cqRn: 0x0310, cqWin: 0x030e, cqCOL: 0xfb, cqH1: 0xf9, cqH2: 0xfa, cqBack: 0x03b3 + 51, cqFnb: CQ_FNB, cqRows: CQ_ROWS };      // (asm/charhalf.asm: the equates; build.mjs checks them against the link)
 export const hrPairxImage = rows => {
   const L = [...Object.entries(COMMON).map(([k, v]) => `${k} = $${v.toString(16)}`), '* = $' + PAIRX_ADDR.toString(16),
-    'cqDrawPairX:', ' lda cqCOL', ' sec', ' sbc cqBack', ' tax', ' lda cqREa,x', ' cmp #' + R, ' beq cqdx_all', ' sta cqRE', ' lda #0', ' sta cqRS',
-    'cqDrawPairR:', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_n', ' lda cqPrLo,x', ' sta cqdr_p+1', ' sta cqdr_q+1', ' lda cqPrHi,x', ' sta cqdr_p+2', ' sta cqdr_q+2', ' lda #$60',
-    'cqdr_p:', ' sta $1000',
-    'cqdr_n:', ' ldy cqRS', ' lda cqPrLo,y', ' sta cqdr_j+1', ' lda cqPrHi,y', ' sta cqdr_j+2', ' jsr cqdr_j', ' ldx cqRE', ' cpx #' + R, ' beq cqdr_r', ' lda #$a6',
-    'cqdr_q:', ' sta $1000',
-    'cqdr_r:', ' rts',
-    'cqdr_j:', ' jmp $0000',
-    'cqdx_all:', ' jmp $' + (rows[0] ?? 0x2800).toString(16),
-    'cqPrLo:', ' !byte ' + rows.map(a => a & 255).join(', '),
-    'cqPrHi:', ' !byte ' + rows.map(a => a >> 8).join(', ')];
+    // A pair whose taller column fills every row (h >= TALL) goes straight into the pair loop. Else A = the larger of the columns' rows (cqRows: 4 * the rows: an offset into the jump table), a window's pair taking cqREa instead, and
+    // the buffer's old rows (cqFnb: the same units) if more: the offset goes into the relative branch (always taken: the offsets are < 128), which lands on the entry's jmp. Every path leaves cqFnb as it should be.
+    'cqDrawPairW:', ' ldx cqH1', ' cpx #' + TALL, ' bcs cqdw_a', ' lda cqRows,x', ' ldx cqH2', ' cpx #' + TALL, ' bcc cqdw_b',
+    'cqdw_a:', ' lda #' + 4 * R, ' sta cqFnb,y', ' jmp $' + (rows[R] ?? 0x2800).toString(16),
+    'cqdw_b:', ' cmp cqRows,x', ' bcs cqdw_k', ' lda cqRows,x',
+    'cqdw_k:', ' ldx cqWin', ' beq cqdw_m', ' sta cqRn', ' tya', ' sec', ' sbc cqBack', ' tax', ' lda cqREa,x', ' cmp #' + (R + 1), ' bcs cqdw_n', ' asl', ' asl', ' tax', ' lda #' + 4 * R, ' sta cqFnb,y', ' txa', ' bpl cqdw_d',
+    'cqdw_n:', ' lda cqRn',
+    'cqdw_m:', ' cmp cqFnb,y', ' bcc cqdw_s', ' sta cqFnb,y',
+    'cqdw_d:', ' sta cqdw_br+1',
+    'cqdw_br:', ' bpl cqdw_t',
+    'cqdw_t:', ' rts', ' nop', ' nop', ' nop', ...Array.from({ length: R }, (_, k) => [` jmp $${rows[k + 1].toString(16)}`, ' nop']).flat(),
+    'cqdw_s:', ' ldx cqFnb,y', ' sta cqFnb,y', ' txa', ' bpl cqdw_d',
+  ];
   const r = assemble(L);
+  { const v = n => { const x = r.labels.get(n); return typeof x === 'object' ? x.v : x; }; if ((v('cqdw_br') + 2) >> 8 !== (v('cqdw_t') + 4 * R + 3) >> 8) throw new Error('the jump table of cqDrawPairW crosses a page (the branch would take a cycle more)'); }
   const size = r.hi - PAIRX_ADDR; if (size > PAIRX_MAX) throw new Error(`the pair routines are ${size} bytes: ${PAIRX_MAX} fit`);
   const bytes = new Uint8Array(size); for (let i = 0; i < size; i++) bytes[i] = r.mem[PAIRX_ADDR + i];
   return { bytes, labels: r.labels, size };
 };
 // the equates the main program needs (the routines' sizes do not depend on the row addresses: a placeholder gives the labels)
 export const hrpairxeq = () => { const { labels } = hrPairxImage(Array(R + 1).fill(0x2800)); const a = n => { const v = labels.get(n); return typeof v === 'object' ? v.v : v; };
-  return ['cqDrawPairX = $' + a('cqDrawPairX').toString(16), 'cqDrawPairR = $' + a('cqDrawPairR').toString(16)]; };
+  return ['cqDrawPairW = $' + a('cqDrawPairW').toString(16)]; };

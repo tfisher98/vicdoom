@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 await import('./vendor/lest/src/d64lib.js');
 import { PRODUCTS, blobFile } from './blobs.mjs';
 import { cqstride, cqxlate } from './generators/charquad.mjs';
-import { hrDataImage, DATA_ADDR, hrObjImage, OBJ_ADDR, hrPairxImage, PAIRX_ADDR } from './generators/charhalf.mjs';
+import { hrDataImage, DATA_ADDR, hrObjImage, OBJ_ADDR, hrPairxImage, PAIRX_ADDR, CQ_FNB, CQ_ROWS } from './generators/charhalf.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
 const MERGE = process.env.MERGE !== '0';
@@ -37,9 +37,9 @@ const blob = name => blobFile(PRODUCTS.find(p => p.file === name));      // leve
 // HALFRES: the data file of bank 1's table pages, with the routines of the pairs that have a range of rows in the free bytes of its first page (generators/charhalf.mjs hrPairxImage): they call into the pair loop's rows, whose addresses are the link's
 const hrData = () => {
   const d = hrDataImage(cqxlate()), S = JSON.parse(img('syms.json').toString());
-  for (const [k, v] of Object.entries({ cqRS: 0x02a0, cqRE: 0x02a1, cqREa: 0x0336, cqBack: 0x03b3 + 51 })) if (S[k] !== v) throw new Error(`pair routines: ${k} is $${S[k]?.toString(16)} in the link, $${v.toString(16)} in generators/charhalf.mjs`);
+  for (const [k, v] of Object.entries({ cqREa: 0x0336, cqRn: 0x0310, cqFnb: CQ_FNB, cqRows: CQ_ROWS, cqBack: 0x03b3 + 51 })) if (S[k] !== v) throw new Error(`pair routines: ${k} is $${S[k]?.toString(16)} in the link, $${v.toString(16)} in generators/charhalf.mjs`);
   const p = hrPairxImage(Array.from({ length: 21 }, (_, k) => { if (S['cqdp' + k] === undefined) throw new Error('no label cqdp' + k); return S['cqdp' + k]; })), at = PAIRX_ADDR - DATA_ADDR;
-  if (S.cqDrawPairX !== PAIRX_ADDR) throw new Error(`cqDrawPairX is $${S.cqDrawPairX?.toString(16)} in the link`);
+  if (S.cqDrawPairW !== PAIRX_ADDR) throw new Error(`cqDrawPairW is $${S.cqDrawPairW?.toString(16)} in the link`);
   if (d.slice(at, at + p.size).some(b => b)) throw new Error('the page $b000 is not free where the pair routines go');
   d.set(p.bytes, at); return d;
 };
