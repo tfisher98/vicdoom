@@ -45,6 +45,10 @@ e1m9__secNumVerts:
 	!byte 4
 	!fill 63, 0
 
+; the colour scheme of each sector (0-2: the global colours of the view, asm/charhalf.asm cqSchemes)
+e1m9__secColor:
+	!fill 64, 0
+
 ; object data
 e1m9__objXhi:
 	!byte -1
@@ -65,27 +69,27 @@ e1m9__objSec:
 ; vertex data
 e1m9__vertX:
 	!byte -20, -20, 20, 20
-	!fill 136, 0
+	!fill 156, 0
 
 e1m9__vertY:
 	!byte -20, 20, 20, -20
-	!fill 136, 0
+	!fill 156, 0
 
-; edge data
+; edge data (edgeTex = type * 16 + appearance)
 e1m9__edgeTex:
 	!byte 0, 0, 0, 0
-	!fill 196, 0
+	!fill 236, 0
 
 e1m9__edgeSec1:
 	!byte -1, -1, -1, -1
-	!fill 196, 0
+	!fill 236, 0
 
 e1m9__edgeSec2:
 	!byte -1, -1, -1, -1
-	!fill 196, 0
+	!fill 236, 0
 
 e1m9__edgeLen:
 	!byte 40, 40, 40, 40
-	!fill 196, 0
+	!fill 236, 0
 
 

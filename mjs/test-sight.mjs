@@ -1,6 +1,6 @@
 // test-sight.mjs <d64> <imgDir> -- P_CheckSight (p_enemy.asm, with charhalf.asm's cqCheckNear) on the headless machine, level 1, against a model made from the level's own data:
 //   true when the actor is in the player's sector, or was drawn this frame (MF_WASSEENTHISFRAME); else, when it is close (timeout < 10 and distance < 10, or distance < 3), only if an edge of its sector leads to the
-//   player's sector and is not a closed door (edgeTex type bits $40, doorStatus low nibble not 0); false otherwise. Every pair of sectors, the doors shut and open, the combinations of timeout, distance and flag.
+//   player's sector and is not a closed door (edgeTex type 8 or more (bit 7), doorStatus low nibble not 0); false otherwise. Every pair of sectors, the doors shut and open, the combinations of timeout, distance and flag.
 import { runScenarioFast } from './tools/scenfast.mjs';
 import { SCENARIOS } from './tests/scenarios.mjs';
 const [d64, img] = process.argv.slice(2);
@@ -10,14 +10,14 @@ const call = (pc, a = 0) => { const c = m.cpu; c.push(0xff); c.push(0xf9); c.a =
 const b = a => M[a];
 const sectors = []; for (let s = 0; s < 64; s++) if (b(A('secNumVerts') + s) > 0) sectors.push(s);
 const slots = s => { const n = b(A('secNumVerts') + s), base = b(A('secBaseLo') + s) | b(A('secBaseHi') + s) << 8; return Array.from({ length: n }, (_, i) => [b(A('slotOther') + base + i), b(A('slotEdge') + base + i)]); };
-const doors = new Set(); for (const s of sectors) for (const [, e] of slots(s)) if ((b(A('edgeTex') + e) & 0xc0) === 0x40) doors.add(e);
+const doors = new Set(); for (const s of sectors) for (const [, e] of slots(s)) if (b(A('edgeTex') + e) & 0x80) doors.add(e);
 const obj = 0, mob = 3;      // any object slot and mobj slot: the routine reads objSec[_objIndex], mobjFlags[mobjIndex], mobjTimeout[mobjIndex], _distanceFromPlayer, _playerSector
 let cases = 0, bad = 0, yes = 0, claws = 0;
 const fail = s => { bad++; if (bad < 8) console.log('  FAIL:', s); };
 const model = (a, p, flags, timeout, dist, closed) => {
   if (a === p) return 1; if (flags & 4) return 1;
   if (!((timeout < 10 && dist < 10) || dist < 3)) return 0;
-  return slots(a).some(([o, e]) => o === p && !(((b(A('edgeTex') + e) & 0xc0) === 0x40) && closed)) ? 1 : 0;
+  return slots(a).some(([o, e]) => o === p && !((b(A('edgeTex') + e) & 0x80) && closed)) ? 1 : 0;
 };
 for (const closed of [1, 0]) {
   for (const e of doors) M[A('doorStatus') + e] = closed ? 1 : 0;

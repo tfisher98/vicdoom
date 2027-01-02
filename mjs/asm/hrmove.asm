@@ -238,8 +238,8 @@ mvS3:
 	and #$0f
 	bne mvWall
 	lda edgeTex,x
-	and #$f8
-	cmp #$08
+	and #$f0
+	cmp #$20	; the type 2: a window
 	bne mvPt
 	lda mvFly
 	jeq mvWall	; a window blocks a step, but not a fireball's

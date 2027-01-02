@@ -41,16 +41,18 @@ _numSorted:
 	!fill 1, $00
 _numTransparent:
 	!fill 1, $00
+TRANSQ = 24	; the entries of the queue of transparent objects and windows (was 12: a level with windows queues an object once for each span its sector is seen in, and the 13th entry was written over the next array: the armor behind a window drawn up close)
+; the queue of the transparent objects and the windows (an entry a visit of a sector, so a sector seen in several spans queues its objects several times, and a window takes one): TRANSQ entries; dos_queue and hsWindow stop at it
 _transO:
-	!fill 12, $00
+	!fill TRANSQ, $00
 _transX:
-	!fill 24, $00
+	!fill 2 * TRANSQ, $00
 _transY:
-	!fill 24, $00
+	!fill 2 * TRANSQ, $00
 _transSXL:
-	!fill 12, $00
+	!fill TRANSQ, $00
 _transSXR:
-	!fill 12, $00
+	!fill TRANSQ, $00
 
 ; ---------------------------------------------------------------
 ; void __near__ __fastcall__ displayRenderFrame (void)
@@ -77,6 +79,9 @@ _displayRenderFrame:	; .proc _displayRenderFrame
 	jsr _cq_clear
 ; drawSpans(): the walls and the full-height objects (drawColumn, not drawColumnTransparent) are recorded column by column; the transparent ones are queued and not drawn yet
 	jsr _drawSpans
+!ifopt HALFRES=1
+	jsr cqApplyScheme	; the colour scheme of the player's sector: the global colours, the skybox
+!endif
 ; all the columns in one pass, the queued transparent objects over them (_cq_present calls _drawTransparentObjects), then the screen flips
 	jmp _cq_present
 !else
@@ -198,6 +203,12 @@ _getWidthFromHeight_L0011:
 ; ---------------------------------------------------------------
 
 !segment CODE
+
+; edgeTex & $0f: the texture and the fit (see the notes in mapAsm.asm)
+dgAppTex:
+	!byte 0, 1, 2, 3, 4, 5, 6, 5, 7, 7, 7, 7, 0, 0, 0, 0
+dgAppFit:
+	!byte 0, 0, 1, 0, 0, 1, 1, 1, 2, 2, 2, 2, 0, 0, 0, 0
 
 _drawWall:	; .proc _drawWall
 
@@ -326,45 +337,17 @@ lwTd:
 	txa
 	sbc _drawWall_L0036+1
 	sta _drawWall_L003C+1
-; if ((textureIndex & EDGE_TYPE_MASK) == EDGE_TYPE_JAMB) {
+; the appearance (edgeTex & $0f) gives the texture and the fit (0-6 the textures, 7 the lit switch (no colour of its own here: the texture 5), 8-11 the jamb columns 0-3: the texture 7, fit 2, texI the column)
 	lda _drawWall_L002D
-	and #$C0
-	cmp #$80
-	bne _drawWall_L0049
-; texI = (textureIndex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
-	lda _drawWall_L002D
+	and #$0f
+	tay
+	and #$03
 	ldx #$00
-	and #$38
-	lsr a
-	lsr a
-	lsr a
 	sta _drawWall_L0045
 	stx _drawWall_L0045+1
-; textureIndex = 7;
-	lda #$07
+	lda dgAppTex,y
 	sta _drawWall_L002D
-; fit = 2;
-	lda #$02
-; } else {
-	jmp _drawWall_L005B
-; textureIndex &= EDGE_TEX_MASK;
-_drawWall_L0049:
-	lda _drawWall_L002D
-	and #$07
-	sta _drawWall_L002D
-; fit = (textureIndex == 2 || textureIndex == 5 || textureIndex == 6); // techwall, switch, door
-	cmp #$02
-	beq _drawWall_L005A
-	lda _drawWall_L002D
-	cmp #$05
-	beq _drawWall_L005A
-	lda _drawWall_L002D
-	cmp #$06
-	beq _drawWall_L005A
-	lda #$00
-	jmp _drawWall_L005B
-_drawWall_L005A:
-	lda #$01
+	lda dgAppFit,y
 _drawWall_L005B:
 	sta _drawWall_L0048
 ;; exclude filled columns at edges
@@ -1923,6 +1906,9 @@ dos_collect:
 	cmp #$01
 	bcc dos_next	; 256
 dos_keep:
+	lda _numSorted
+	cmp #$08
+	bcs dos_next	; (the sector has room for 8 in the lists of one visit)
 	jsr _transformx
 	pha
 	lda _numSorted
@@ -2035,7 +2021,10 @@ dos_nothink:
 	jsr _drawObject
 	jmp dos_more
 dos_queue:
-	ldx _numTransparent	; transO[n], transSXL[n], transSXR[n]: bytes; transX[n], transY[n]: ints
+	ldx _numTransparent
+	cpx #TRANSQ
+	bcs dos_more	; (the queue is full: this one is left out of the frame, not written over the next array)
+	; transO[n], transSXL[n], transSXR[n]: bytes; transX[n], transY[n]: ints
 	lda dosO
 	sta _transO,x
 	lda _drawObjectsInSector_args+1

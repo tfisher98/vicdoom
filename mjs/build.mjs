@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 await import('./vendor/lest/src/d64lib.js');
 import { PRODUCTS, blobFile } from './blobs.mjs';
 import { cqstride, cqxlate } from './generators/charquad.mjs';
+import { hrSkyImage, SKY_ADDR, SKY_ENTRY } from './generators/sky.mjs';
 import { hrDataImage, DATA_ADDR, hrObjImage, OBJ_ADDR, hrPairxImage, PAIRX_ADDR, CQ_FNB, CQ_ROWS } from './generators/charhalf.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXO = process.env.EXOMIZER || 'D:/retro/exomizer/win32/exomizer.exe';
@@ -47,12 +48,13 @@ const files = [
   ['doom128.prg', readFileSync(packed)], ['ptextures', withAddr(0xa000, img('textures'))],
   ...(process.env.TESTLEVEL === '1' ? [['pe1m0', blob('pe1m0')], ['pe1m0mus', blob('pe1m0mus')]] : []),      // the windows' test level
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}`, n === 1 ? withAddr(0xae00, img('e1m1')) : blob(`pe1m${n}`)]),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb750, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`pe1m${n}mus`, n === 1 ? withAddr(0xb854, img('e1m1mus')) : blob(`pe1m${n}mus`)]),
   ...(CQ ? [['pcqdata', process.env.HALFRES === '1' ? withAddr(DATA_ADDR, Buffer.from(hrData())) : withAddr(0xa800, Buffer.from([...cqstride(), ...cqxlate()]))]] : []),   // CHARQUAD: stride tables + xlate, loaded into bank 1 at $a800
+  ...(CQ && process.env.HALFRES === '1' ? [['pcqsky', withAddr(SKY_ADDR, Buffer.from(hrSkyImage().bytes))]] : []),   // HALFRES: the skybox routine and tables (the colour scheme 3), into bank 1
   ...(CQ && process.env.HALFRES === '1' ? [['pcqobj', withAddr(OBJ_ADDR, Buffer.from(hrObjImage().img))]] : []),   // HALFRES: the transparent objects' drawing routines, into bank 1
   ...(CQ && process.env.HALFRES === '1' ? [['phigha', withAddr(0xc000, imgOr('phigha'))], ['phighb', withAddr(0xe000, imgOr('phighb'))]] : []),   // HALFRES: the code under the KERNAL ROM (layout/place.json); a byte of padding when none is placed
   ['pintermus', blob('pintermus')], ['pvictormus', blob('pvictormus')],
-  ...(MERGE ? [] : [['psluts', withAddr(0x0f00, img('sluts'))]]), ['psounds', withAddr(0xba70, img('sounds'))], ...(MERGE ? [] : [['plowcode', withAddr(0x1140, img('lowcode'))]]),
+  ...(MERGE ? [] : [['psluts', withAddr(0x0f00, img('sluts'))]]), ['psounds', withAddr(0xbb74, img('sounds'))], ...(MERGE ? [] : [['plowcode', withAddr(0x1140, img('lowcode'))]]),
   ...(MERGE ? [] : [['phicode', withAddr(0xad00, img('hicode'))], ['pstackcode', withAddr(0x0100, img('stackcode'))]]),
   ['phelp.txt', text('help.txt')], ['pvictory1.txt', text('victory1.txt')], ['pvictory2.txt', text('victory2.txt')],
   ['pcredits.txt', text('credits.txt')], ['porder.txt', text('order.txt')],

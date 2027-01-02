@@ -18,7 +18,7 @@ const ROOT = process.env.VD_ROOT || fileURLToPath(new URL('../..', import.meta.u
 // load address exomizer reads ($1c01) and sit at $1bff-$1c00 (crt0's header), so file offset i is address $1bff + i.
 const FILES = [
   ['stackcode', 0x0100], ['sluts', 0x0f00], ['lowcode', 0x1140], ['textures', 0xa000], ['hicode', 0xad00],
-  ['e1m1', 0xae00], ['e1m1mus', 0xb750], ['sounds', 0xba70],
+  ['e1m1', 0xae00], ['e1m1mus', 0xb854], ['sounds', 0xbb74],
 ];
 const MAIN = ['doom_u128.prg', 0x1bff];
 export const BSS_SEGS = new Set(['BSS', 'ZPSAVE', 'ZEROPAGE', 'NULL', 'EXTZP']);

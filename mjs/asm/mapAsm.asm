@@ -1,6 +1,11 @@
 ; mapAsm  (translated from mapAsm.s by ca65tr.mjs)
-; exports: _preTransformSectors _transformSectorToScreenSpace _getTransformedX _getTransformedY _getScreenX _getNumVerts _getVertexX _getVertexY _getNumSectors _getVertexIndex _getEdgeIndex _getEdgeLen _getOtherSector getOtherSector _getNextEdge _getEdgeTexture _setEdgeTexture _resetDoorClosedAmounts _isEdgeDoor _isEdgeSwitch _isDoorClosed _basicOpenDoor _basicCloseDoor getEdgeIndex getSectorVertexXY _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType vertX edgeTex secVerts numVerts _setObjectX _setObjectY _setObjectSector _setObjectType _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _addObjectToSector _removeObjectFromSector _getFirstObjectInSector _getNextObjectInSector _getNumEnemies _getNumItems _getNumSecrets _getParTime _resetSectorsVisited _setSectorVisited _getNumVisitedSecrets _playerOverlapsEdge clampIntToChar
+; exports: _preTransformSectors _transformSectorToScreenSpace _getTransformedX _getTransformedY _getScreenX _getNumVerts _getVertexX _getVertexY _getNumSectors _getVertexIndex _getEdgeIndex _getEdgeLen _getOtherSector getOtherSector _getNextEdge _getEdgeTexture _setEdgeTexture _resetDoorClosedAmounts _isEdgeDoor _isEdgeSwitch _switchLit _switchesDark _isDoorClosed _basicOpenDoor _basicCloseDoor getEdgeIndex getSectorVertexXY _getNumObjects _getObjectSector _getObjectX _getObjectY _getObjectType vertX edgeTex secVerts numVerts _setObjectX _setObjectY _setObjectSector _setObjectType _getPlayerSpawnX _getPlayerSpawnY _getPlayerSpawnAngle _getPlayerSpawnSector _addObjectsToSectors _addObjectToSector _removeObjectFromSector _getFirstObjectInSector _getNextObjectInSector _getNumEnemies _getNumItems _getNumSecrets _getParTime _resetSectorsVisited _setSectorVisited _getNumVisitedSecrets _playerOverlapsEdge clampIntToChar
 ; imports: sp _getCurSector _getPlayerX _getPlayerY vertexCount vertexCounter vertexCounterPP x_L x_R outsideSector xToTransform yToTransform cosa sina cameraX cameraY PRODUCT edgeIndex sectorIndex numberOfVerts
+
+; edgeTex of an edge = type * 16 + appearance. Types: 0 wall, 1 portal, 2 window (half wall), 4-7 switch (0 end the level, 1 opens the next edge's door, 2 removes it, 3 opens the door of the edge before), 8-15 door (the type - 8: 0 use, 1-3 red/green/blue key, 4 shot, 5 a switch opens it, 6 one way).
+; Appearances: 0-6 the textures, 7 the lit switch, 8-11 the jamb columns 0-3, 12-15 not used yet
+EDGE_APP_SWITCH = 5
+EDGE_APP_LIT = 7
 
 ; sector/vertex functions
 
@@ -85,6 +90,10 @@ secNumVerts:
 	!byte 6, 4, 4, 8, 8, 4, 4, 4, 4, 6, 4, 5, 6, 7, 7
 	!fill 33, 0
 
+; the colour scheme of each sector (0-2: the global colours of the view, asm/charhalf.asm cqSchemes)
+secColor:
+	!fill 64, 0
+
 ; object data
 objXhi:
 	!byte -19, -19, -11, -11, -46, -46, -14, -60, -50, 51, 40, -56, 6, 16, 23, 28
@@ -118,7 +127,7 @@ vertX:
 	!byte 36, 45, 36, 34, 28, 28, 53, 53, 47, 37, 42, 44, 44, 35, 35, 38
 	!byte 38, 20, 15, 20, -3, -3, 23, 30, 30, 48, 51, 52, 56, 61, 49, 45
 	!byte 45, 49, 56, 56, 61, 56, 15, 34, 36, 45, 47
-	!fill 49, 0
+	!fill 69, 0
 
 vertY:
 	!byte -10, -10, -13, -13, -6, -6, -1, 8, 13, 13, 13, 1, 6, -3, -3, 0
@@ -127,19 +136,19 @@ vertY:
 	!byte -25, -38, -38, -38, -25, -44, -44, -25, -38, -44, -44, -48, -53, -53, -48, -12
 	!byte -17, -12, -7, -7, -7, 13, 13, 6, -7, 7, 2, -5, 13, 11, -14, -14
 	!byte -20, -20, -17, -11, -15, 6, -17, -36, -36, -36, -36
-	!fill 49, 0
+	!fill 69, 0
 
-; edge data
+; edge data (edgeTex = type * 16 + appearance)
 edgeTex:
-	!byte 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-	!byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70, 3, 3, 0, 2, 0
-	!byte 2, 2, 0, 2, 0, 2, 3, 3, 0, 2, 2, 3, 0, 1, 0, 1
-	!byte 0, 1, 1, 0, 1, 70, 0, 0, 0, 4, 0, 4, 2, 0, 4, 70
-	!byte 4, 0, 0, 0, 197, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0
-	!byte 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1
-	!byte 1, 64, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0
-	!byte 4, 4, 0, 0, 0, 0, 0, 200, 105, 200, 105, 0, 0
-	!fill 75, 0
+	!byte 16, 0, 6, 0, 0, 16, 0, 0, 16, 0, 0, 16, 0, 16, 0, 0
+	!byte 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 134, 3, 3, 16, 2, 16
+	!byte 2, 2, 0, 2, 16, 2, 3, 3, 16, 2, 2, 3, 16, 1, 16, 1
+	!byte 16, 1, 1, 16, 1, 134, 0, 0, 16, 4, 16, 4, 18, 0, 4, 134
+	!byte 4, 0, 0, 0, 69, 0, 1, 1, 1, 16, 1, 0, 0, 0, 0, 0
+	!byte 16, 0, 1, 16, 1, 1, 1, 0, 0, 0, 16, 0, 1, 1, 1, 1
+	!byte 1, 128, 1, 1, 16, 0, 0, 0, 0, 0, 0, 0, 0, 4, 20, 16
+	!byte 20, 4, 16, 0, 0, 0, 0, 80, 209, 80, 209, 0, 0
+	!fill 115, 0
 
 edgeSec1:
 	!byte 0, -1, -1, -1, -1, 1, -1, -1, 2, -1, -1, 5, -1, 2, -1, -1
@@ -150,7 +159,7 @@ edgeSec1:
 	!byte 13, -1, -1, 14, -1, -1, -1, -1, -1, -1, 14, -1, -1, -1, -1, -1
 	!byte -1, 16, -1, -1, 17, -1, -1, -1, -1, -1, -1, -1, -1, -1, 19, 21
 	!byte 19, -1, 23, -1, -1, -1, -1, 9, 14, 26, 26, -1, -1
-	!fill 75, 0
+	!fill 115, 0
 
 edgeSec2:
 	!byte 1, -1, -1, -1, -1, 29, -1, -1, 29, -1, -1, 29, -1, 3, -1, -1
@@ -161,7 +170,7 @@ edgeSec2:
 	!byte 27, -1, -1, 27, -1, -1, -1, -1, -1, -1, 15, -1, -1, -1, -1, -1
 	!byte -1, 17, -1, -1, 18, -1, -1, -1, -1, -1, -1, -1, -1, -1, 22, 22
 	!byte 24, -1, 24, -1, -1, -1, -1, 11, 28, 28, 27, -1, -1
-	!fill 75, 0
+	!fill 115, 0
 
 edgeLen:
 	!byte 6, 3, 6, 3, 9, 22, 9, 5, 9, 5, 16, 6, 10, 5, 10, 5
@@ -172,7 +181,7 @@ edgeLen:
 	!byte 17, 6, 8, 4, 10, 7, 8, 4, 6, 4, 6, 8, 7, 26, 6, 17
 	!byte 6, 5, 10, 23, 8, 2, 2, 2, 15, 14, 15, 12, 8, 8, 11, 13
 	!byte 11, 8, 13, 2, 2, 2, 2, 6, 6, 7, 6, 20, 19
-	!fill 75, 0
+	!fill 115, 0
 
 ; ---- end include
 
@@ -180,7 +189,7 @@ edgeLen:
 
 ;; TWF TODO : no need to waste this much space on door status
 doorStatus:
-	!fill 200, 0
+	!fill 240, 0
 
 objXlo:
 	!fill 48, 0
@@ -780,17 +789,29 @@ mapAsm_u3:
 _resetDoorClosedAmounts:	; .proc _resetDoorClosedAmounts
 	ldy #0
 _resetDoorClosedAmounts_resetDoorsLoop:
-	ldx #1
 	lda edgeTex,y
-	and #$C0	; EDGE_TYPE_MASK
-	cmp #$40	; EDGE_TYPE_DOOR
-	beq mapAsm_u4
-	dex
-mapAsm_u4:
+	bmi mapAsm_rdd	; a door (the types 8 and up): shut
+	tax
+	and #$c0
+	cmp #$40	; a switch (the types 4-7): dark, if it was lit (the appearance 7 -> 5)
+	bne mapAsm_rdn
 	txa
+	and #$0f
+	cmp #EDGE_APP_LIT
+	bne mapAsm_rdn
+	txa
+	sec
+	sbc #EDGE_APP_LIT - EDGE_APP_SWITCH
+	sta edgeTex,y
+mapAsm_rdn:
+	lda #0
+	beq mapAsm_u4	; (always)
+mapAsm_rdd:
+	lda #1
+mapAsm_u4:
 	sta doorStatus,y
 	iny
-	cpy #200
+	cpy #240
 	bne _resetDoorClosedAmounts_resetDoorsLoop
 	rts
 			; .endproc
@@ -806,21 +827,65 @@ _isEdgeDoor:	; .proc _isEdgeDoor
 	tay
 	ldx #0
 	lda edgeTex,y
-	and #$C0	; EDGE_TYPE_MASK
-	cmp #$40	; EDGE_TYPE_DOOR
-	bne mapAsm_u5
+	bpl mapAsm_u5	; the types 8 and up are doors
 	inx
 mapAsm_u5:
 	txa
 	rts
 			; .endproc
 
+; A = a switch edge (type 4-7): lit (its appearance the switch, 5, becomes the lit one, 7: the renderer draws it as the texture 5 with white cells). Any other appearance stays. Clobbers A X
+_switchLit:
+	tax
+	lda edgeTex,x
+	and #$0f
+	cmp #EDGE_APP_SWITCH
+	bne mapAsm_sl
+	inc edgeTex,x
+	inc edgeTex,x
+mapAsm_sl:
+	rts
+
+; Y = a door that has just shut: the switch that opened it goes dark (lit 7 -> 5): the edge before it if that is a switch of type 5 (opens the next edge), the one after it if type 7 (opens the edge before it). Keeps Y. Clobbers A X
+_switchesDark:
+	tya
+	tax
+	beq mapAsm_sd1	; (edge 0: none before it)
+	dex
+	lda edgeTex,x
+	and #$f0
+	cmp #$50
+	bne mapAsm_sd1
+	jsr mapAsm_dark
+mapAsm_sd1:
+	tya
+	tax
+	inx
+	cpx #240
+	bcs mapAsm_sd2
+	lda edgeTex,x
+	and #$f0
+	cmp #$70
+	bne mapAsm_sd2
+	jsr mapAsm_dark
+mapAsm_sd2:
+	rts
+mapAsm_dark:
+	lda edgeTex,x
+	and #$0f
+	cmp #EDGE_APP_LIT
+	bne mapAsm_sd3
+	dec edgeTex,x
+	dec edgeTex,x
+mapAsm_sd3:
+	rts
+
 _isEdgeSwitch:	; .proc _isEdgeSwitch
 	tay
 	ldx #0
 	lda edgeTex,y
-	and #$C0	; EDGE_TYPE_MASK
-	cmp #$C0	; EDGE_TYPE_SWITCH
+	and #$C0
+	cmp #$40	; the types 4-7 are switches
 	bne mapAsm_u6
 	inx
 mapAsm_u6:

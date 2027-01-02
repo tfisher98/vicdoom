@@ -564,10 +564,6 @@ _doEdgeSpecial:	; .proc _doEdgeSpecial
 
 !segment BSS
 
-_doEdgeSpecial_L00AB:
-	!fill 1, $00
-_doEdgeSpecial_L00AE:
-	!fill 1, $00
 _doEdgeSpecial_L00B3:
 	!fill 1, $00
 
@@ -575,23 +571,21 @@ _doEdgeSpecial_L00B3:
 
 ; {
 	sta _doEdgeSpecial_args
-; char textureIndex = getEdgeTexture(edgeGlobalIndex);
+; a switch (the types 4-7 of edgeTex) is lit (its appearance 5 -> 7) and does what its type says: prop = type - 4
 	tay
 	lda edgeTex,y
-	sta _doEdgeSpecial_L00AB
-; char type = textureIndex & EDGE_TYPE_MASK;
-	and #$C0
-	sta _doEdgeSpecial_L00AE
-; if (type == EDGE_TYPE_SWITCH)
-	cmp #$C0
-	jne _doEdgeSpecial_ret
-; char prop = (textureIndex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
-	lda _doEdgeSpecial_L00AB
-	and #$38
+	and #$f0
+	sec
+	sbc #$40
+	cmp #$40
+	bcs _doEdgeSpecial_ret
+	lsr a
 	lsr a
 	lsr a
 	lsr a
 	sta _doEdgeSpecial_L00B3
+	lda _doEdgeSpecial_args
+	jsr _switchLit
 ; if (prop == SWITCH_TYPE_ENDLEVEL)
 	lda _doEdgeSpecial_L00B3
 	bne _doEdgeSpecial_L00B6
@@ -1514,8 +1508,9 @@ _updateWeapons_L04C5:
 	ldy _itemAtCenterOfView
 	lda edgeTex,y
 	sta _updateWeapons_L04D6
-; char prop = (tex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
-	and #$38
+; char prop = the door's type - 8
+	and #$70
+	lsr a
 	lsr a
 	lsr a
 	lsr a
@@ -2326,6 +2321,7 @@ _main_L065D:
 	tay
 	lda #1
 	sta doorStatus,y
+	jsr _switchesDark	; (the switch that opened it is dark again)
 !ifopt HALFRES=1
 	tya
 	jsr _doorKill	; (a monster in the doorway: killed, it would be inside the wall; the player is pushed out)
@@ -2355,8 +2351,9 @@ _main_L065E:
 	ldy _itemAtCenterOfView
 	lda edgeTex,y
 	sta _main_L067F
-; char prop = (tex & EDGE_PROP_MASK) >> EDGE_PROP_SHIFT;
-	and #$38
+; char prop = the door's type - 8
+	and #$70
+	lsr a
 	lsr a
 	lsr a
 	lsr a

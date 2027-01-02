@@ -39,11 +39,17 @@ hsG:
 	!fill 1, 0	; the current edge's global index
 hsThat:
 	!fill 1, 0	; the sector across it, $ff for a wall
+hsFoM:
+	!fill 1, 0	; hsFfO: the mirrored column of the vertex behind the camera
+hmY:
+	!fill 1, 0	; hsMirror's
+hmSg:
+	!fill 1, 0
+hmLq:
+	!fill 1, 0
+hmEq:
+	!fill 1, 0
 
-cqSwAny:
-	!fill 1, 0	; a lit switch was drawn: cqSwM has marks
-cqSwM:
-	!fill 40, 0	; per char column pair: the colour cell of a lit switch's column
 ; the wall
 dwFast:
 	!fill 1, 0	; the columns of the block that need no ray numbers: 4 after an anchor whose next four columns are all inside the wall (hwTexNext), counting down; 0: the exact stepping
@@ -203,6 +209,16 @@ dwLayer:
 	!fill 1, 0	; the face seen through: 1 the walk (heights only: the pair's rows are found), 2 the pass (the whole setup, each column into its pair and the pair drawn; the steady path only)
 wnKp:
 	!fill 1, 0	; hwFarLoop: the pair whose rows (cqREa) were set last
+hsSkyF:
+	!fill 1, 0	; the sector being drawn (hsSec) has the skybox (its colour scheme is 2 or 3): hsDrawWall marks the pairs of its walls
+wnSk:
+	!fill 4, 0	; per window: bit 0 the near room has the skybox (over the face), bit 1 the room beyond has (through the opening)
+wnSkC:
+	!fill 1, 0	; the window the pass is drawing: its wnSk
+hwSkyE:
+	!fill 1, 0
+hwHoleC:
+	!fill 1, 0	; the first column of the wall last set up (hsDrawWall): the hole of hsWallEdge
 wnG:
 	!fill 4, 0	; a window of the frame: its edge (hsG), the edge's transformed vertices as the setup took them (wnV0 ..: dwX1, dwY1, dwY2, dwDx, dwDy; the sectors after it transform over the slots); the columns seen through it are wnXa .. wnXb: what the pass needs to run the wall's own setup again
 wnV0:
@@ -274,6 +290,9 @@ hsGo:
 	lda _spanStackR,y
 	sta hsXR
 	dec hsTop
+	ldx hsSec
+	jsr hsSkyOf
+	sta hsSkyF
 	lda hsSec
 	sta _drawObjectsInSector_args+2
 	lda hsXL
@@ -323,14 +342,14 @@ hsFfP1:
 	lda xfvertScreenX,y	; sx1 <= xL, or ty1 <= 0 and ty2 > 0: this edge
 	sec
 	sbc hsXL
-	beq hsFound
-	bmi hsFound
+	jeq hsFound
+	jmi hsFound
 	lda xfvertCls,y
 	cmp #2
 	bcs hsFfPn
 	lda xfvertCls,x
 	cmp #2
-	beq hsFound
+	jeq hsFound
 	bne hsFfPn
 hsFfP2:
 	lda xfvertScreenX,y	; sx2 <= xL: sx1 <= xL and ty1 > 0 and ty2 <= 0
@@ -344,7 +363,7 @@ hsFfP3:
 	bne hsFfPn
 	lda xfvertCls,x
 	cmp #2
-	bcc hsFound
+	jcc hsFound
 hsFfPn:
 	iny
 	bne hsFfP
@@ -370,10 +389,49 @@ hsFfO2:
 	sbc hsXL
 	beq hsFfOn
 	bmi hsFfOn
+; (the screen column of a vertex behind the camera is the far end on its own side of the view, which is where an edge to it goes only if it faces the eye: one that crosses the camera plane on the
+; other side is facing away, and taken for a front edge it sends the walk back the way it came, round a vertex where three sectors meet, for ever. hsMirror: where the vertex would be in front)
 	lda xfvertCls,y
-	bne hsFound
+	beq hsFoSB	; the start is behind the camera
 	lda xfvertCls,x
-	bne hsFound
+	bne hsFound	; neither is
+	lda xfvertCls,y	; the end is behind: the start in front: a front edge if the end, mirrored, is left of the start; the start on the camera plane: nothing of the edge is in front of the camera
+	cmp #$02
+	bne hsFfOn
+	tya
+	pha
+	txa
+	tay
+	jsr hsMirror
+	sta hsFoM
+	pla
+	tay
+	lda hsFoM
+	sec
+	sbc xfvertScreenX,y
+	bmi hsFound
+	bpl hsFfOn	; (always)
+hsFoSB:
+	lda xfvertCls,x
+	beq hsFfOn	; both behind
+	cmp #$02
+	bne hsFfOn	; (the end on the plane: nothing of the edge is in front)
+	txa	; the start is behind, the end in front: a front edge if the start, mirrored, is right of the end
+	pha
+	tya
+	pha
+	jsr hsMirror
+	sta hsFoM
+	pla
+	tay
+	pla
+	tax
+	lda hsFoM
+	sec
+	sbc xfvertScreenX,x
+	beq hsFfOn
+	bmi hsFfOn
+	bpl hsFound	; (always)
 hsFfOn:
 	iny
 	bne hsFfO
@@ -419,9 +477,7 @@ hsOtherLd:
 ; a portal
 	ldy hsG
 	lda edgeTex,y
-	and #$c0
-	cmp #$40
-	bne hsPush
+	bpl hsPush	; (the type is 8 or more: a door)
 	tya	; a door
 	jsr _automap_sawEdge
 	ldy hsG
@@ -446,8 +502,8 @@ hsPush:
 !ifopt WINDOWS=1
 	ldy hsG
 	lda edgeTex,y
-	and #$f8
-	cmp #$08
+	and #$f0
+	cmp #$20
 	jeq hsWindow	; a window (WINDOWS=0: a plain portal, to bisect a glitch)
 !endif
 	ldy hsTop	; push while the top is below 10: the new top (top is -1 .. 10) is below 11
@@ -839,7 +895,7 @@ hwfl_r:
 	rts
 
 ; ---------------------------------------------------------------
-; a window edge (a portal to the windowsill, edgeTex & $f8 = $08) over the columns [curX, nextX). The far edge first (hwFarSetup: the columns the sector beyond is seen through, T0 .. T1, and per pair of columns the rows of the far opening, in cqREa).
+; a window edge (a portal to the windowsill, edgeTex type 2: edgeTex & $f0 = $20) over the columns [curX, nextX). The far edge first (hwFarSetup: the columns the sector beyond is seen through, T0 .. T1, and per pair of columns the rows of the far opening, in cqREa).
 ; The face outside T0 .. T1 is a wall of the window texture (dwWin), taking its columns. T0 .. T1 stay empty for the sector beyond, which is pushed with them; the window goes into the queue of the transparent objects (after the objects behind it, which are
 ; queued later) with its edge and columns, and hsWinDraw draws the face over them: the wall setup again (dwLayer 2), each column into its pair. Too many windows or objects queued: a plain wall.
 ; ---------------------------------------------------------------
@@ -852,7 +908,7 @@ hsWindow:
 	cmp #$04
 	jcs hwn_plain
 	lda _numTransparent
-	cmp #$0c
+	cmp #TRANSQ
 	jcs hwn_plain
 	lda #$01
 	sta wnAny
@@ -899,6 +955,21 @@ hsWindow:
 	sta wnXa,x
 	lda wnT1
 	sta wnXb,x
+	txa
+	pha
+	ldx wnB
+	jsr hsSkyOf
+	asl
+	ora hsSkyF
+	sta hwSkyE
+	pla
+	tax
+	lda hwSkyE
+	sta wnSk,x
+	beq hwSk0
+	lda #$01
+	sta cqSkyOn
+hwSk0:
 	ldy hsG
 	tya
 	sta wnG,x
@@ -988,6 +1059,8 @@ hwn_plain:
 ; ---------------------------------------------------------------
 hsWinDraw:
 	tax
+	lda wnSk,x
+	sta wnSkC
 	lda wnG,x
 	sta hsG
 	lda wnV0,x
@@ -1020,7 +1093,9 @@ hsWinDraw:
 	sta hsNxtX
 	ldy hsG	; the colour of the face: the page of the edge's texture
 	lda edgeTex,y
-	and #$07
+	and #$0f
+	tax
+	lda hwAppTex,x
 	tax
 	lda cqTexPage,x
 	lsr
@@ -1090,15 +1165,99 @@ hwd_e:
 	lda #>cqDrawPair
 	sta cqoEnt+1
 	jsr cqoGo
+	lda wnSkC
+	bne hwdSky
 hwdf_r:
 	rts
 
-; a wall (or a switch)
+; the skybox over what the face pass wrote: the rows of a window pair above the face were written blank, the opening is black. wnSkC: bit 0 the near room (the sector the face is a wall of) has the skybox: the sky above the face, by the
+; pair's own heights (cqH1, cqH2); bit 1 the room beyond has: the sky in the opening, from the far walls' tops (the heights of the arrays) up to the top of the opening, half the face's height (the face texture is black across its middle half).
+; The sky routine of bank 1 (cqSkyPairGo) takes the heights in cqH1 cqH2, the limits in $fe $ff (0: none).
+hwdSky:
+	lda wnSkC
+	lsr
+	bcc hwdSkB
+	lda #$00
+	sta $fe
+	sta $ff
+	jsr hwdSkyGo
+hwdSkB:
+	lda wnSkC
+	and #$02
+	beq hwdSkE
+	lda cqH1
+	lsr
+	bne hwdSk1
+	lda #$01
+hwdSk1:
+	sta $fe
+	lda cqH2
+	lsr
+	bne hwdSk2
+	lda #$01
+hwdSk2:
+	sta $ff
+	lda cqCOL
+	sec
+	sbc cqBack
+	asl
+	tax
+	lda cqH,x
+	sta cqH1
+	lda cqH+1,x
+	sta cqH2
+hwdSkyGo:
+	lda #<cqSkyPairGo
+	sta cqoEnt
+	lda #>cqSkyPairGo
+	sta cqoEnt+1
+	lda #<cqoDummy
+	ldx #>cqoDummy
+	sta cqoEnd
+	stx cqoEnd+1
+	jmp cqoGo
+hwdSkE:
+	rts
+
+; X = a column: the sky mark of hsDrawWall is taken back (the bit of the column in its pair's cqREa set again)
+hsUnmark:
+	txa
+	lsr
+	tay
+	lda cqREa,y
+	bcs hsUmR
+	cmp #$fc
+	bcc hsUmX
+	ora #$02
+	sta cqREa,y
+hsUmX:
+	rts
+hsUmR:
+	cmp #$fc
+	bcc hsUmX
+	ora #$01
+	sta cqREa,y
+	rts
+
+; X = a sector: A = 1 if its colour scheme has the skybox (2 or 3), else 0
+hsSkyOf:
+	lda secColor,x
+	sec
+	sbc #$02
+	cmp #$02
+	bcs hsSk0
+	lda #$01
+	rts
+hsSk0:
+	lda #$00
+	rts
+
+; a wall (or a switch: a lit one is drawn as the texture 5, and hsDrawWall notes its columns for the pass over the cells)
 hsWallEdge:
 	ldy hsG
 	lda edgeTex,y
 	and #$c0
-	cmp #$c0
+	cmp #$40
 	bne hsWall1
 	jsr hsAtCenter
 	bcc hsWall1
@@ -1110,14 +1269,14 @@ hsWall1:
 	lda hsG
 	jsr _automap_sawEdge
 	jsr hsDrawWall
-	lda dwTexIdx
-	cmp #$05
-	bne hsNoSw
-	jsr hsSwitch	; (the switch texture: lit when its door is open)
-hsNoSw:
 ; a wall whose first column's ray misses it (denom <= 0) drew nothing: that column is the next edge's (a column of a corridor's far wall stayed empty between two walls). At most 8 in a row.
 	lda _dwHole
 	beq hsNoHole
+	lda hsSkyF
+	beq hsHole1
+	ldx hwHoleC
+	jsr hsUnmark	; (the column was marked for this wall, and is not drawn by it: the next edge's)
+hsHole1:
 	inc _dwHoleCnt
 	lda _dwHoleCnt
 	cmp #$08
@@ -1133,52 +1292,82 @@ hsAdv2:
 	sta hsCurI
 	jmp hsWalk
 
-; A switch is lit (white) while the door it works is open (the end-of-level switch: once it is pressed, _endLevel). The door is the edge after the switch (props 1: open, 2: remove) or the one before (3). The pairs of the columns the switch
-; has drawn (the texture's page, a height) are marked in cqSwM: the colour cells are set by the pass, later, so cqSwApply (after it, _cq_present) gives the marked pairs the lit colour.
-hsSwitch:
-	ldy hsG
-	lda edgeTex,y
-	and #$c0
-	cmp #$c0
-	bne hsSw_r
-	lda edgeTex,y
-	and #$38
-	bne hsSw_k
-	lda _endLevel	; prop 0: the end of the level: lit once it is pressed (the frame that is drawn after the key is the last one)
-	bne hsSw_m
-	rts
-hsSw_k:
-	cmp #$18
-	beq hsSw_p	; prop 3: the door is the edge before
-	iny
-	bne hsSw_d	; (always)
-hsSw_p:
-	dey
-hsSw_d:
-	lda doorStatus,y
-	and #$0f
-	bne hsSw_r	; shut
-hsSw_m:
-	ldx dwCL
-hsSw_l:
-	cpx dwCR
-	bcs hsSw_r
-	lda cqPHI,x
-	and #$fc
-	cmp dwPage
-	bne hsSw_n
-	lda cqH,x
-	beq hsSw_n
+; The appearance (the low nibble of edgeTex) of a wall: the texture, and how its column is found (the fit: 0 from the wall's length, 1 from t only, 2 fixed: the jamb texture 7, its column = the appearance & 3).
+; 0-6 the textures 0-6 (2 the techwall, 5 the switch, 6 the door: fit 1), 7 the switch when it is lit (the texture 5 again; its cells are made white: cqLitL / cqLitR, _cq_present), 8-11 the jamb columns 0-3, 12-15 not used yet (the texture 0)
+hwAppTex:
+	!byte 0, 1, 2, 3, 4, 5, 6, 5, 7, 7, 7, 7, 0, 0, 0, 0
+hwAppFit:
+	!byte 0, 0, 1, 0, 0, 1, 1, 1, 2, 2, 2, 2, 0, 0, 0, 0
+
+; ---------------------------------------------------------------
+; the screen column of the vertex in the slot Y, which is BEHIND the camera (y' < 0), as if it were as far in front: -K x' / |y'| (its projection through the eye), clamped the way tsFront does (mapAsm.asm: the log
+; difference, exp2 of it, $c0 / $3f for the far ends): A = the column. For an edge from a vertex in front to one behind the camera the edge crosses the camera plane at the side of x' / y' of the two, which is not the
+; side of the vertex's own x': the edge faces the eye (runs to the right) if the behind vertex, mirrored, is left of the front one (and the other way for an edge from behind to the front). Clobbers X, Y.
+; ---------------------------------------------------------------
+hsMirror:
+	sty hmY
+	lda xfvertXlo,y
+	ora xfvertXhi,y
+	bne hm_nz
+	rts	; x' = 0: the column 0 (A = 0)
+hm_nz:
+	sec
+	lda #$00
+	sbc xfvertYlo,y
+	pha
+	lda #$00
+	sbc xfvertYhi,y
+	tax
+	pla
+	jsr log2	; log2 |y'|
+	sec
+	sbc #$52	; K = 40 = 32 * 1.25
+	sta hmLq
 	txa
-	lsr
+	sbc #$00
+	clc
+	adc #(8-5)
+	sta hmEq
+	ldy hmY
+	lda xfvertXhi,y
+	sta hmSg
+	lda xfvertXlo,y
+	ldx hmSg
+	bpl hm_pos
+	eor #$ff	; |x'|
+	clc
+	adc #$01
 	tay
-	lda #$01
-	sta cqSwM,y
-	sta cqSwAny
-hsSw_n:
-	inx
-	bne hsSw_l	; (always: the columns are 0..80)
-hsSw_r:
+	txa
+	eor #$ff
+	adc #$00
+	tax
+	tya
+hm_pos:
+	jsr log2
+	sec
+	sbc hmLq
+	tay
+	txa
+	sbc hmEq
+	tax
+	clc
+	adc #$02
+	bpl hm_clamp
+	tya
+	jsr exp2
+	ldy hmSg
+	bmi hm_set	; x' < 0: the mirror image is to the right: +m
+	eor #$ff	; x' > 0: to the left: -m - 1 (the floor, as tsFront's)
+hm_set:
+	rts
+hm_clamp:
+	ldy hmSg
+	bmi hm_cn
+	lda #$c0
+	rts
+hm_cn:
+	lda #$3f
 	rts
 
 ; ---------------------------------------------------------------
@@ -1237,35 +1426,15 @@ hsDrawWall:
 	sbc dwY1+1
 	sta dwDy+1
 hwVskip:
-; the texture: a jamb's is fixed, the others' column comes from the wall's length (fit 0) or t (fit 1: techwall 2, switch 5, door 6)
+; the texture: the appearance gives the texture and the fit (a jamb's column is fixed: the appearance & 3, the others' comes from the wall's length (fit 0) or t (fit 1))
 	lda dwTex
-	and #$c0
-	cmp #$80
-	bne hwNotJamb
-	lda dwTex
-	and #$38
-	lsr
-	lsr
-	lsr
+	and #$0f
+	tay
+	and #$03
 	sta dwJamb
-	lda #$07
+	lda hwAppTex,y
 	sta dwTexIdx
-	lda #$02
-	bne hwFit
-hwNotJamb:
-	lda dwTex
-	and #$07
-	sta dwTexIdx
-	cmp #$02
-	beq hwFit1
-	cmp #$05
-	beq hwFit1
-	cmp #$06
-	beq hwFit1
-	lda #$00
-	beq hwFit
-hwFit1:
-	lda #$01
+	lda hwAppFit,y
 hwFit:
 	sta dwFit
 	bne hwFiM
@@ -1311,6 +1480,57 @@ hwTrimR:
 	stx dwCR
 	bne hwTrimR
 hwTrimDone:
+	lda dwTex	; a lit switch (appearance 7): its columns [dwCL, dwCR) are noted for _cq_present, which makes the cells of their pairs white
+	and #$0f
+	cmp #$07
+	bne hwNoLit
+	lda dwCL
+	cmp dwCR
+	beq hwNoLit
+	cmp cqLitL
+	bcs hwLitR
+	sta cqLitL
+hwLitR:
+	lda dwCR
+	cmp cqLitR
+	bcc hwNoLit
+	sta cqLitR
+hwNoLit:
+	lda dwLayer	; a wall of a sector with the skybox (not a window's face pass, not the heights of a far opening): the pairs of its columns are marked, cqREa $fe, for the sky routine of bank 1 (generators/sky.mjs) that
+	ora dwFarOnly	; draws the sky above the walls of the marked pairs; the pairs of a window (cqREa under 21) are left as they are: the face pass does the sky there (hwdSky)
+	bne hwNoSky
+	lda hsSkyF
+	beq hwNoSky
+	lda #$01
+	sta wnAny	; (the next frame's _drawSpans puts $ff back in cqREa)
+	sta cqSkyOn
+	ldx dwCL
+	stx hwHoleC	; (the first column: if the wall draws nothing there, a hole, hsWallEdge takes the mark back)
+hwSkyL:
+	cpx dwCR
+	bcs hwNoSky
+	lda cqH,x	; only the columns this wall is going to draw: nothing has them yet (a nearer wall's, an object's are not)
+	bne hwSkyN
+	txa
+	lsr	; the pair; carry: the right column
+	tay
+	bcs hwSkyR
+	lda cqREa,y	; a bit of the byte a column, cleared: the left $fd, the right $fe (under $fc: a window's pair)
+	cmp #$fc
+	bcc hwSkyN
+	and #$fd
+	sta cqREa,y
+	jmp hwSkyN
+hwSkyR:
+	lda cqREa,y
+	cmp #$fc
+	bcc hwSkyN
+	and #$fe
+	sta cqREa,y
+hwSkyN:
+	inx
+	bne hwSkyL
+hwNoSky:
 	lda #$00
 	sta _dwHole
 	sta hwOk

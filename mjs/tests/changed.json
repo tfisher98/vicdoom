@@ -181,5 +181,9 @@
  "_updateAcid_L0066": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
  "_updateBarrels_L02DD": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
  "_updateBarrels_L02DE": "the differences of positions go straight into the zero page argument registers of P_ApproxDistance (tmp1-tmp4): the C locals dx, dy (and the acid distance) are gone",
- "_printCentered_L0004": "printCentered, cputsxy and gotoxy take their column and row in the zero page (tmp3, tmp4) and the string in A:X, not on the software stack: the C local len is gone"
+ "_printCentered_L0004": "printCentered, cputsxy and gotoxy take their column and row in the zero page (tmp3, tmp4) and the string in A:X, not on the software stack: the C local len is gone",
+ "_doEdgeSpecial_L00AB": "doEdgeSpecial reads edgeTex once (type * 16 + appearance: a switch is the types 4-7, lit by a change of its appearance): the C locals textureIndex and type are gone",
+ "_doEdgeSpecial_L00AE": "doEdgeSpecial reads edgeTex once (type * 16 + appearance: a switch is the types 4-7, lit by a change of its appearance): the C locals textureIndex and type are gone",
+ "soundPointer": "the sounds file loads 264 bytes higher ($bb74, was $ba70: the level image grew to 2644 bytes, see The level's size), so the sound pointer into it is higher",
+ "soundPointer_hi": "the sounds file loads 264 bytes higher ($bb74, was $ba70: the level image grew to 2644 bytes, see The level's size), so the sound pointer into it is higher"
 }

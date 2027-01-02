@@ -4,7 +4,7 @@
 // The analysis itself is the library's (mjs/vendor/lest/tools/layout/classify.mjs: refs, zero-page save sites, pointers, page assumptions -> FIXED / PAGE / ALIGN / MOVE).
 // This file reads this program's modules, runs it and prints the tables.
 // SEGMENTS: what the cfg pins. A segment that goes to a file loaded at a fixed address (sluts $0f00, lowcode $1140, stackcode $0100, textures $a000, hicode $ad00,
-// map $ae00, music $b750, sounds $ba70) is FIXED by the disk; the main image's regions are fixed by the cc65 memory map, but only by the cfg text, so they are
+// map $ae00, music $b854, sounds $bb74) is FIXED by the disk; the main image's regions are fixed by the cc65 memory map, but only by the cfg text, so they are
 // the layout engine's to re-declare. (MERGE=1 makes the first four load/run segments of the main image.)
 import { readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';

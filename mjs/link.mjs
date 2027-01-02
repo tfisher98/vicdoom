@@ -10,7 +10,8 @@
 //
 // A module is mjs/asm/<name>.asm (project) or mjs/asm/rt/<name>.asm (runtime library), split into chunks at `!segment NAME` lines; `modules.json` is the link order.
 import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync } from 'fs';
-import { join, dirname } from 'path';
+import { join, dirname, resolve } from 'path';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { assemble } from './tools/asm.mjs';
 import { parseCfg, promoteZeroPage, loadcopyModule, planPlacement, applyPlacement, procBlocks } from './vendor/lest/tools/layout/index.mjs';
@@ -24,7 +25,7 @@ const BASE = process.env.LINK_BASE === '1';
 const LAYOUT = !BASE && process.env.LAYOUT !== '0';
 const OVERLAY = !BASE && process.env.OVERLAY !== '0';       // overlay the static frames of functions that are never active together (tools/overlay.mjs)
 // build options read by `!ifopt` in the asm
-const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0', HALFRES: process.env.HALFRES ?? '0', TESTLEVEL: process.env.TESTLEVEL ?? '0', WINDOWS: process.env.WINDOWS ?? '1', FNB: process.env.FNB ?? '1' }      // TESTLEVEL=1: the game starts on level 0, the windows' test level (levels-src/e1m0.mjs);
+const BUILD_OPTS = { MULTAB: process.env.MULTAB ?? 'runtime', MERGE: process.env.MERGE ?? '1', BIGVIEW: process.env.BIGVIEW ?? '0', LINWALL: process.env.LINWALL ?? '0', CHARQUAD: process.env.CHARQUAD ?? '0', HALFRES: process.env.HALFRES ?? '0', TESTLEVEL: process.env.TESTLEVEL ?? '0', WINDOWS: process.env.WINDOWS ?? '1', FNB: process.env.FNB ?? '1', PACE: process.env.PACE ?? '1' }      // TESTLEVEL=1: the game starts on level 0, the windows' test level (levels-src/e1m0.mjs);
 // the 3D view window, in the engine's units: BV_W columns (multicolour pixels) by BV_H rows; BIGVIEW=1 is 16x10 characters (64x80), the original 8x8 characters (32x64);
 // CHARQUAD=1 is the whole screen as 80x48 quadrant pixels (asm/charquad.asm), with the BIGVIEW ray slope (1/32 a column) and the original height scale
 const BIG = BUILD_OPTS.BIGVIEW === '1', CQ = BUILD_OPTS.CHARQUAD === '1';
@@ -44,6 +45,21 @@ const IMG = join(HERE, BASE ? 'build/img-base' : process.env.BUILD_VARIANT ? `bu
 const CFG = BUILD_OPTS.MERGE === '1' ? join(HERE, 'layout/merged.cfg') : join(ROOT, 'doom_c128_cc65.cfg');
 const hx = n => '$' + n.toString(16).padStart(4, '0');
 
+// LEVEL1=<file>: level 1 is the block of mapAsm.asm between "; ---- begin include e1m1.s" and "; ---- end include"; the block is taken from <file> instead (what tools/leveled.html writes: the same tables). The file is read
+// with the editor's library first and refused if it is not a level or has an error (a warning is printed): a level tried out that way does not touch asm/mapAsm.asm.
+const moduleText = (name, p) => {
+  const text = readFileSync(p, 'latin1');
+  if (name !== 'mapAsm' || !process.env.LEVEL1) return text;
+  const file = resolve(process.env.LEVEL1), LL = createRequire(import.meta.url)(join(HERE, 'tools/leveled/level.cjs')), lvl = readFileSync(file, 'utf8'), L = LL.parse(lvl);
+  if (L.problems.length) throw new Error(`LEVEL1=${file} is not a level: ${L.problems.slice(0, 3).join('; ')}`);
+  const found = LL.check(L).filter(f => f.sev !== 'info'), errs = found.filter(f => f.sev === 'error');
+  for (const f of found) console.log(`LEVEL1 ${f.sev}: ${f.msg}`);
+  if (errs.length) throw new Error(`LEVEL1=${file} has ${errs.length} error(s): ${errs[0].msg}`);
+  const i = text.indexOf('!segment MAPDATA'), j = text.indexOf('; ---- end include'); if (i < 0 || j < i) throw new Error('level 1 block not found in mapAsm.asm');
+  console.log(`LEVEL1: level 1 is ${file}: ${L.numSectors} sectors, ${L.numEdges} edges, ${L.numVerts} vertices, ${L.numObj} objects`);
+  if (L.converted) console.log(`LEVEL1: the file has the older edgeTex (type in bits 7-6, property 5-3, texture 2-0): converted to type * 16 + appearance` + (L.notes.length ? ` (${L.notes.join('; ')})` : ''));
+  return text.slice(0, i) + (L.converted ? LL.emit(L) : lvl).split('\r').join('') + text.slice(j);
+};
 // ---- modules ----
 export function readModule(name) {
   const p = [join(HERE, 'asm', name + '.asm'), join(HERE, 'asm/rt', name + '.asm')].find(existsSync);
@@ -54,7 +70,7 @@ export function readModule(name) {
   //   !ifopt NAME=value / !else / !endif   build options (BUILD_OPTS above)
   //   !gen <name>                          replaced by generators/index.mjs's lines for <name> (the math tables)
   const keep = []; const stack = [];
-  readFileSync(p, 'latin1').split(/\r?\n/).forEach((text, i) => {
+  moduleText(name, p).split(/\r?\n/).forEach((text, i) => {
     const t = text.trim(), src = `${name}:${i + 1}`;
     let om;
     if ((om = /^!ifopt\s+(\w+)=(\S+)/.exec(t))) { stack.push({ on: (BUILD_OPTS[om[1]] ?? '') === om[2] }); return; }

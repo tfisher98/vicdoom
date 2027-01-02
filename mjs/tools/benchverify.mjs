@@ -10,7 +10,7 @@ export async function verifyDump(img, pre, post = pre) {
   const rm = Uint8Array.from(pre.m), cpu = new CPU(rm), calls = [];
   const rb1 = new Uint8Array(65536); rb1.set(pre.m1, 0x4000); let rcr = 0x0e;
   cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? rcr : q >= 0x4000 && (rcr & 0x40) ? rb1[q] : rm[q]; };
-  cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) rcr = w; else if (q >= 0x4000 && (rcr & 0x40)) rb1[q] = w; else rm[q] = w; };
+  cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) rcr = w; else if (q === 0xff01) rcr = 0x3e; else if (q === 0xff02) rcr = 0x7e; else if (q >= 0x4000 && (rcr & 0x40)) rb1[q] = w; else rm[q] = w; };
   cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
   cpu.run([0x0300], 5e7, c => { if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 }); });
   const v = await verifyHR(m, m1, S, img, calls);      // the buffer VICE really drew and the heights and pointers it drew it from (the dump's, not the replay's: it has swapped the buffers), against the model with the columns the replay called

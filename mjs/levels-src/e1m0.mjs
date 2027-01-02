@@ -12,8 +12,8 @@
 //        y=-12  +----------------------------+   +--------------------------------+
 //               x=-20                        x=0 x=2                            x=22
 //
-// The sectors are clockwise (the game's convention), an edge starts at its slot's vertex; the window's edge is a NORMAL-type edge with the property bits (EDGE_PROP_MASK, $38) = 1.
-export const WINDOW = 0x08, WALL = 1;
+// The sectors are clockwise (the game's convention), an edge starts at its slot's vertex; the window's edge has the type 2 (edgeTex = type * 16 + appearance).
+export const WINDOW = 0x20, WALL = 1;
 const v = (x, y) => [x, y];
 export default {
   name: 'e1m0',

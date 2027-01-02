@@ -33,6 +33,14 @@ cqFE = $3592
 cqFxBest = $359f	; hsFfX: the smallest start found, and its edge
 cqFxIdx = $35a0
 cqnN = $35a1	; cqCheckNear: the number of edges of the actor's sector
+cqLitL = $35a2	; the columns [cqLitL, cqLitR) a lit switch was drawn over (hsDrawWall; _cq_clear empties it): _cq_present makes the cells of the pairs in them whose colour is the switch texture's white
+cqLitR = $35a3
+cqLitP = $35a4	; the switch texture's page / 1K
+cqSkyB = $02a0	; the skybox: 5 * the player's angle mod 160 (the common RAM: the routine of bank 1 reads it, cqApplyScheme sets it)
+cqSkyOn = $02a1	; 1 when a wall of a sector with the skybox was marked this frame (_cq_clear empties it)
+cqSkyGo = $1040	; the sky routine (bank 1's own RAM: the disk file PCQSKY, generators/sky.mjs: it returns at once when cqSkyOn is 0)
+cqSkyPairGo = $1043	; the same for one pair (cqH1 cqH2 cqCOL): the window's face pass calls it (through cqoGo) after it drew a pair
+cqSchemeNow = $35a5	; the colour scheme the global colours are set to ($ff: none yet: the next pass sets them)
 cqObjC7 = $3593	; the colour of the object being drawn (0-7)
 cqoR = $3594	; the first lit row of the object column recorded (from the top of its piece; $ff: a blank column), the waiting column's, and of the two columns of the pair being drawn
 cqpR = $3595
@@ -56,6 +64,9 @@ cqPHI = $02be	; (80, to $030d)
 ; (a late entry: the pair routines are bank 1's own RAM, built by generators/charhalf.mjs hrPairxImage: there is no room in the mirrored block): cqDrawPairW, called with Y = the pair's cell, takes m from cqREa (the window's pairs: the walk
 ; sets it, and the face pass writes the others) or from the walls (the taller column's (h + 1) / 2) and what the buffer holds (cqFnb). A window's face pass calls a range through cqoGo.
 cqWin = $030e	; 1 in a frame with a window (hsWindow sets it, _drawSpans clears it): the pair routine tests cqREa
+cqFrames = $030f	; the display frames since the chain started (cqFrame counts them at the IRQ 227), and the count at the last buffer swap, and the fewest frames a picture is shown (4 PAL, 5 NTSC: 12.5 and 12 pictures a second at most): _cq_present waits for them before it swaps
+cqT0 = $0311
+cqMinF = $0312
 cqRn = $0310	; cqDrawPairW's scratch
 cqRows = $0d00	; per height (256, bank 1's own RAM, made by the boot expander from generators/charhalf.mjs hrrows): 4 * the rows of a pair a column of that height fills (the stride rows' outermost nonblank one + 1): the offset of the entry in cqDrawPairW's jump table
 cqFnb = $0c00	; per cell (80, bank 1's own RAM): 4 * the rows of the pair, from the horizon, that the buffer may hold something in: set by the pair's draw, by the objects and the face pass (all rows); cleared with the pages
@@ -109,6 +120,8 @@ cqRP = $f9	; the overlay pass
 !segment CODE
 cqActive:
 	!fill 1, 0
+cqSvPcr:
+	!fill 2, 0	; PCRA and PCRB as the KERNAL had them
 cqTexPage:
 	!gen hrtexpage
 cqColLo:
@@ -134,10 +147,7 @@ cqDrawPair:
 !segment CQCODE2
 ; the pass: 40 pairs into the buffer's columns, then the objects over them, then the other buffer is the one to draw next
 _cq_present:
-	lda $ff00
-	pha
-	lda #CQ_CFG_B1
-	sta $ff00
+	sta $ff02	; the bank 1 configuration (PCRB, set by _cq_enter: $7e): one store, whatever the register holds
 	lda cqBack
 	clc
 	adc #40
@@ -194,9 +204,9 @@ cqp_jsr:
 	iny
 	cpy cqEnd
 	bne cqp_l
-	pla
-	sta $ff00
-	jsr cqSwApply	; the lit switches' cells
+	jsr cqSkyGo	; the skybox over the ceiling (scheme 3)
+	sta $ff01	; the game mode again (PCRA $3e)
+	jsr cqLitCells
 	jsr _drawTransparentObjects	; over the walls just drawn
 	lda cqSplitB	; a clash: chip B gets this buffer's cells (A's, the clashes' colours over them)
 	cmp #40
@@ -212,13 +222,117 @@ cqp_s0:
 	lda cqSplitB
 	sta cqSplS0
 cqp_sd:
-	lda cqBack
+!ifopt PACE=1
+cqp_w:	lda cqFrames	; the picture before this one has been shown long enough? (the next one was drawn meanwhile, into the buffer that is not shown)
+	sec
+	sbc cqT0
+	cmp cqMinF
+	bcc cqp_w
+	lda cqFrames
+	sta cqT0
+!endif
+cqp_fl:	lda cqBack	; (the swap: tests/test-pace.mjs hooks it)
 	sta cqShow	; the buffer just drawn is the one to show from the next frame
 	eor #40
 	sta cqBack
 	rts
 
 !segment CODE
+; The colour schemes: the global colours of the view ($d021 the background, the pattern 00; $d022 the pattern 01; $d023 the pattern 10; the pattern 11 is the cell's own), set by the scheme of the sector the player is in (the level's
+; secColor[sector], 0-2; a number over 2 is the scheme 0). 0: black, yellow, blue (the game's own) 1: black, light gray, blue 2: dark gray, light green, green. The colours are the VIC's: 0 black, 5 green, 6 blue, 7 yellow, 11 dark gray, 13 light green, 15 light gray.
+cqSchemes:
+	!byte 0, 7, 6
+	!byte 0, 15, 6
+	!byte 11, 13, 5	; 2: dark gray, light green, green, with the skybox (the sky is the pattern 10: green)
+	!byte 0, 7, 6	; 3: the scheme 0's colours, with the skybox (the sky is drawn over the ceiling: generators/sky.mjs)
+; called before the pass (_displayRenderFrame, the game mode): the scheme of the player's sector (a number over 3 is the scheme 0) sets the global colours when it is not the last one's; and cqSkyB, the skybox's base:
+; 5 * the player's angle mod 160 (a turn is 64 angles: 5 * (angle & 31) is the same, and under 160). Which walls have a sky over them is not the player's sector's business but the sector of each wall's:
+; hsDrawWall marks the pairs (cqREa $fe), the face pass of a window the opening (see hrwalls.asm), and cqSkyOn, which _cq_clear empties, says any sky was marked. Clobbers A X
+cqApplyScheme:
+	lda _playera
+	and #$1f
+	sta cqLitP
+	asl
+	asl
+	adc cqLitP	; (no carry: under 128 after the two shifts, and the sum under 160)
+	sta cqSkyB
+	ldx _playerSector
+	lda secColor,x
+	cmp #4
+	bcc cqas_c
+	lda #0
+cqas_c:
+	cmp cqSchemeNow
+	beq cqas_x
+	sta cqSchemeNow
+	sta cqLitP
+	asl
+	adc cqLitP
+	tax
+	lda cqSchemes,x
+	sta $d021
+	lda cqSchemes+1,x
+	sta $d022
+	lda cqSchemes+2,x
+	sta $d023
+cqas_x:
+	rts
+
+; a lit switch was drawn (the appearance 7 is the texture 5 with its cell white): the cells of the pairs in its columns [cqLitL, cqLitR) whose colour is the texture 5's (its page: not an object or another wall in front) are white.
+; Called after the pass in the game mode; clobbers A, X, Y, cqCOL, cqEnd
+cqLitCells:
+	lda cqLitL
+	cmp cqLitR
+	bcs cql_x
+	lsr
+	sta cqCOL
+	lda cqLitR	; the pairs [L / 2, (R + 1) / 2)
+	clc
+	adc #1
+	lsr
+	sta cqEnd
+	lda cqTexPage+5
+	lsr
+	lsr
+	sta cqLitP
+cql_l:
+	lda cqCOL
+	asl
+	tax
+	lda cqH+1,x	; the cell takes the colour of the right column if it has one, else the left's (as the pair loop does)
+	beq cql_lf
+	lda cqPHI+1,x
+	lsr
+	lsr
+	cmp cqLitP
+	beq cql_w
+	tay
+	lda cqPgCol,y
+	cmp #$09
+	bcs cql_n
+cql_lf:
+	lda cqH,x
+	beq cql_n
+	lda cqPHI,x
+	lsr
+	lsr
+	cmp cqLitP
+	bne cql_n
+cql_w:
+	lda cqBack
+	clc
+	adc cqCOL
+	tay
+	lda #$09
+	sta $d800,y
+cql_n:
+	inc cqCOL
+	lda cqCOL
+	cmp cqEnd
+	bcc cql_l
+cql_x:
+	rts
+
 ; the automap's buffers: the one drawn is cqBack (the mirrored cqAmClear empties it, cqAmPlot sets pixels in it), shown from the next frame
 ; The display takes the buffer at the frame IRQ (IRQ 227: cqFrame sets cqD52 from cqShow, the VIC shows it from line 52 of the next frame): until then the old one is still on the screen, and clearing it
 ; (the next update) showed. So this waits for the latch: cqD52 is $7c when buffer 0 is shown, $78 when buffer 1 is (it differs from the old value, the buffers alternate)
@@ -240,8 +354,11 @@ cqamp_w:
 _cq_clear:	; cqH[0..79] = 0: x = 9..0 and the 8 strides of 10 (BV_W = 80)
 	lda #$ff	; no split, no clash yet
 	sta cqSplitB
+	sta cqLitL
 	lda #0
 	sta cqClN
+	sta cqLitR
+	sta cqSkyOn	; no sky marked yet (hsDrawWall sets it)
 	ldx #BV_W/8-1
 cqk_l:
 	sta cqH,x
@@ -416,13 +533,11 @@ cqAmPlot:	; X = x, Y = y: sets the pixel in the buffer cqBack. Clobbers A X Y an
 cqap_u:
 	tax
 	lda cqAmBit,x
-	ldx #CQ_CFG_B1
-	stx $ff00
+	stx $ff02
 	ldy #0
 	ora (cqRP),y
 	sta (cqRP),y
-	ldx #CQ_CFG_GAME
-	stx $ff00
+	stx $ff01
 	rts
 cqAmBit:
 	!gen hrambit
@@ -659,30 +774,6 @@ cqASpl:
 cqCtr:	; the column printCentered centres on: 20, in the HUD's right half 30
 	!byte 20
 
-; the lit switches (hrwalls.asm hsSwitch): the pairs marked in cqSwM get the colour white (8 + 1) in the cells of the buffer just drawn, the marks are cleared. After the pass, before the objects. Clobbers A X Y
-cqSwApply:
-	lda cqSwAny
-	beq cqsa_r
-	lda #0
-	sta cqSwAny
-	ldx #39
-cqsa_l:
-	lda cqSwM,x
-	beq cqsa_n
-	lda #0
-	sta cqSwM,x
-	txa
-	clc
-	adc cqBack
-	tay
-	lda #$09
-	sta $d800,y
-cqsa_n:
-	dex
-	bpl cqsa_l
-cqsa_r:
-	rts
-
 !segment CQCODEG	; (code that runs only in the game mode: CR $3e, no ROM; layout/place.json: the planner takes it for a caller that may call code under the ROM)
 ; The colour of the object clashes with the pair's (the cell X, in chip A): the cell and the colour go to the list of the clashes, and the split is the band of the object's top if that is higher. Carry set on return: the list is full (the caller
 ; stores the colour in chip A, over the other's). Keeps X. Clobbers A Y
@@ -821,7 +912,7 @@ cqfb_b:
 
 ; P_CheckSight's proximity rules (p_enemy.asm: its tail call): an enemy that was not drawn this frame and is not in the player's sector "sees" the player when it is close: its timeout under 10 and the distance under 10, or
 ; the distance under 3. That went through walls: an imp behind a door, within the melee range of 4, clawed the player standing in front of it, every other frame. It counts now only when the actor's sector is NEXT
-; to the player's: an edge of it leads there, and is not a closed door (the type bits $40 of the edge's texture byte, doorStatus's low nibble not 0: as hrwalls' portal walk). Returns A = 1 or 0, X = 0 (as
+; to the player's: an edge of it leads there, and is not a closed door (the type of the edge's texture byte is 8 or more (bit 7), doorStatus's low nibble not 0: as hrwalls' portal walk). Returns A = 1 or 0, X = 0 (as
 ; P_CheckSight). Clobbers Y, ptr1, ptr2
 cqCheckNear:
 	ldx mobjIndex
@@ -864,9 +955,7 @@ cqn_l:
 	lda (ptr2),y
 	tax
 	lda edgeTex,x
-	and #$c0
-	cmp #$40
-	bne cqn_yes	; not a door
+	bpl cqn_yes	; not a door (the types 8 and up)
 	lda doorStatus,x
 	and #$0f
 	beq cqn_yes	; open
@@ -1163,6 +1252,9 @@ cqsy_t:
 ; the start of the frame: the tick takes a good part of a frame, which made the IRQs of the first bands late (the first rows of the view were wrong). The tick is bank 0's code and data (the music), so
 ; this handler's copy goes to bank 0 for it and back (the CR it interrupted: the game's, or the pass's $7e)
 cqFrame:
+!ifopt PACE=1
+	inc cqFrames
+!endif
 	lda #$7c	; buffer 0: a badline at 52 keeps VCBASE at 0, and the rows after the view keep YSCROLL 4 (the IRQ 225 stores it again)
 	ldy cqShow
 	beq cqf_0
@@ -1215,6 +1307,9 @@ _cq_boot:
 	lda #<cq_name2
 	ldx #>cq_name2
 	jsr _load_data_file
+	lda #<cq_namesky
+	ldx #>cq_namesky
+	jsr _load_data_file
 	lda #0
 	jsr _load_bank
 	jsr cqInit
@@ -1242,6 +1337,8 @@ cqv_c:
 	rts
 cq_name2:
 	!byte $50, $43, $51, $4f, $42, $4a, 0	; PCQOBJ
+cq_namesky:
+	!byte $50, $43, $51, $53, $4b, $59, 0	; PCQSKY
 cq_name:
 	!byte $50, $43, $51, $44, $41, $54, $41, 0	; PCQDATA
 
@@ -1344,6 +1441,24 @@ _cq_enter:
 	sei
 	lda #$80
 	sta cqActive
+	lda $d501	; the preconfiguration registers: a store to $ff01 / $ff02 is a switch to the game mode / bank 1 (the KERNAL's are put back by _cq_leave)
+	sta cqSvPcr
+	lda $d502
+	sta cqSvPcr+1
+	lda #CQ_CFG_GAME
+	sta $d501
+	lda #CQ_CFG_B1
+	sta $d502
+!ifopt PACE=1
+	lda #4	; the fewest display frames of a picture: 4 on PAL (50 Hz: 12.5 pictures a second), 5 on NTSC (60 Hz: 12)
+	ldx $0a03	; the KERNAL's PAL flag: $ff PAL, 0 NTSC
+	bmi cqe_pa
+	lda #5
+cqe_pa:
+	sta cqMinF
+	lda cqFrames
+	sta cqT0
+!endif
 	ldx #39	; no pair belongs to a window (the bytes are the KERNAL's page 3 before: cqREa)
 	lda #$ff
 cqe_rr:
@@ -1417,6 +1532,8 @@ cqe_h2:
 	sta $d022
 	lda #$06
 	sta $d023
+	lda #$ff
+	sta cqSchemeNow	; the pass sets the colours of the player's sector's scheme
 	lda #$18	; multicolour, 40 columns
 	sta $d016
 	lda $d506
@@ -1476,6 +1593,10 @@ _cq_leave:
 	sta cqActive
 	lda #20
 	sta cqCtr
+	lda cqSvPcr
+	sta $d501
+	lda cqSvPcr+1
+	sta $d502
 	lda cqSave+5
 	sta $ff00	; the KERNAL mode: its ROM is back, and the IRQ goes by the ROM entry to $0314 (playSoundIrqV)
 	lda #<cqIrqStub
@@ -1495,6 +1616,8 @@ _cq_leave:
 	sta $d016
 	lda cqSave+3
 	sta $d018
+	lda #$00	; (the background, whatever the scheme of the last sector was)
+	sta $d021
 	lda #$07
 	sta $d022
 	lda #$08
@@ -1800,10 +1923,7 @@ cqod_p:
 !segment CQCODE2
 ; the routine runs in bank 1 (this code is mirrored there): its entry and the byte that gets an rts are put into the instructions of the copy that runs, after the switch
 cqoGo:
-	lda $ff00
-	pha
-	lda #CQ_CFG_B1
-	sta $ff00
+	sta $ff02
 	lda cqoEnd
 	sta cqoPat+1
 	sta cqoRes+1
@@ -1824,8 +1944,7 @@ cqoPat:
 	lda #$a6
 cqoRes:
 	sta cqoDummy
-	pla
-	sta $ff00
+	sta $ff01
 	rts
 cqoJmp:
 	jmp cqoDummy

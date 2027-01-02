@@ -23,7 +23,7 @@ const put = (o, x, y, sec) => { const f = (v, lo, hi) => { const q = Math.round(
 const reset = () => { M[A('mobjHealth') + MO] = 20; M[A('mobjStateIndex') + MO] = M[A('mobjChaseState') + 1]; };
 const alive = () => s8(M[A('mobjHealth') + MO]) > 0;
 let cases = 0, bad = 0; const fail = s => { bad++; if (bad < 8) console.log('  FAIL:', s); };
-const doors = []; for (let e = 0; e < NE; e++) if ((M[A('edgeTex') + e] & 0xc0) === 0x40 && M[A('edgeSec1') + e] !== 0xff) doors.push(e);
+const doors = []; for (let e = 0; e < NE; e++) if ((M[A('edgeTex') + e] & 0x80) !== 0 && M[A('edgeSec1') + e] !== 0xff) doors.push(e);
 for (const e of doors) for (const s of [M[A('edgeSec1') + e], M[A('edgeSec2') + e]]) {
   const sl = slots(s), g = sl.find(q => q.e === e); if (!g) continue;
   const mx = (g.x1 + g.x2) / 2, my = (g.y1 + g.y2) / 2, len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1), nx = -(g.y2 - g.y1) / len, ny = (g.x2 - g.x1) / len;

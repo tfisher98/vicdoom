@@ -16,16 +16,16 @@ if (mode === 'frames' && HR) {
   const S = JSON.parse(readFileSync(`${img}/syms.json`, 'utf8'));
   const { hrtypecol, hrpgcol, TEXPAGES } = await import('./generators/charhalf.mjs'); const TYPECOL = hrtypecol(), PGCOL = hrpgcol(), pgCol = hi => PGCOL[hi >> 2];
   const cps = (process.env.CPS ?? '520,550,600,640,700,720,750').split(',').map(Number);
-  const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: Math.max(...cps) + 2, checkpoints: cps, extraMem: [[0, 0x10000], [0x4000, 0xc000, 0x7e]] });
+  const r = await runScenario(d64, img, { ...SCENARIOS.level1, name: 'cq1', hits: Math.max(...cps) + 2, checkpoints: cps, extraMem: [[0, 0x10000], [0x4000, 0xc000, 0x7e], [0x0400, 0x3c00, 0x7e]] });
   let verified = 0, colourPairs = 0;
   for (const hit of cps) {
-    const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []), m1 = Uint8Array.from(r.checkpoints[hit]?.mem_4000_7e ?? []);
+    const m = Uint8Array.from(r.checkpoints[hit]?.mem_0 ?? []), m1 = Uint8Array.from(r.checkpoints[hit]?.mem_4000_7e ?? []), m1lo = Uint8Array.from(r.checkpoints[hit]?.mem_400_7e ?? []);
     if (m.length !== 65536 || m1.length !== 0xc000) { fails.push(`no memory image at frame ${hit}`); continue; }
     // the transparent objects of the frame: replay the frame in the emulator and take the calls of _drawColumnTransparent (their arguments come from the objects and the player, which the dump has)
     const { CPU } = await import('./tools/emu.mjs'); const rm = Uint8Array.from(m), cpu = new CPU(rm), calls = [];
-    const rb1 = new Uint8Array(65536); rb1.set(m1, 0x4000); let rcr = 0x0e;      // bank 1 modelled (CR bit 6 at $ff00): the pass's stores must not land in the game's code
-    cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? rcr : q >= 0x4000 && (q < 0xd800 || q >= 0xdc00) && (rcr & 0x40) ? rb1[q] : rm[q]; };
-    cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) rcr = w; else if (q >= 0x4000 && (q < 0xd800 || q >= 0xdc00) && (rcr & 0x40)) rb1[q] = w; else rm[q] = w; };
+    const rb1 = new Uint8Array(65536); rb1.set(m1, 0x4000); rb1.set(m1lo, 0x0400); let rcr = 0x0e;      // bank 1 modelled (CR bit 6 at $ff00): the pass's stores must not land in the game's code
+    cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? rcr : (rcr & 0x40) && (q >= 0x4000 ? (q < 0xd800 || q >= 0xdc00) : q >= 0x0400) ? rb1[q] : rm[q]; };
+    cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) rcr = w; else if (q === 0xff01) rcr = 0x3e; else if (q === 0xff02) rcr = 0x7e; else if ((rcr & 0x40) && (q >= 0x4000 ? (q < 0xd800 || q >= 0xdc00) : q >= 0x0400)) rb1[q] = w; else rm[q] = w; };
     cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._displayRenderFrame;
     cpu.run([0x0300], 5e7, c => { if (c.pc === S._drawColumnTransparent && rm[S.cqObjCol] !== TYPECOL[rm[S.dobType]]) fails.push(`frame ${hit}: object type ${rm[S.dobType]} is drawn with the cell ${rm[S.cqObjCol]}`);
       if (c.pc === S._drawColumnTransparent) calls.push({ x: (((rm[S.dct_curX] << 24) >> 24) + 40), h: c.a, tex: rm[S.dct_texIndex], ti: rm[S.dct_texI], sy: rm[S.dct_texYStart], ht: rm[S.dct_texYEnd], curY: rm[S.dct_curY] | rm[S.dct_curY + 1] << 8 }); });
@@ -49,9 +49,9 @@ if (mode === 'frames' && HR) {
     if (v.bad && calls.length) {      // which call: each one alone on the wall codes, asm against model
       const { CPU } = await import('./tools/emu.mjs'); const { overlayColumnHR } = await import('./tools/hrcheck.mjs'); const { BAND_PAGE, NB } = await import('./generators/charhalf.mjs');
       calls.forEach((c, k) => {
-        const mm = Uint8Array.from(m), b1 = new Uint8Array(65536); b1.set(m1, 0x4000); let cr = 0x0e; const cpu = new CPU(mm);
-        cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? cr : q >= 0x4000 && (q < 0xd800 || q >= 0xdc00) && (cr & 0x40) ? b1[q] : mm[q]; };
-        cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) cr = w; else if (q >= 0x4000 && (q < 0xd800 || q >= 0xdc00) && (cr & 0x40)) b1[q] = w; else mm[q] = w; };
+        const mm = Uint8Array.from(m), b1 = new Uint8Array(65536); b1.set(m1, 0x4000); b1.set(m1lo, 0x0400); let cr = 0x0e; const cpu = new CPU(mm);
+        cpu.rd = q => { q &= 0xffff; return q === 0xff00 ? cr : (cr & 0x40) && (q >= 0x4000 ? (q < 0xd800 || q >= 0xdc00) : q >= 0x0400) ? b1[q] : mm[q]; };
+        cpu.wr = (q, w) => { q &= 0xffff; w &= 255; if (q === 0xff00) cr = w; else if (q === 0xff01) cr = 0x3e; else if (q === 0xff02) cr = 0x7e; else if ((cr & 0x40) && (q >= 0x4000 ? (q < 0xd800 || q >= 0xdc00) : q >= 0x0400)) b1[q] = w; else mm[q] = w; };
         mm[S.cqBack] = v.base; for (let j = 0; j < NB; j++) b1.set(v.codes0[j], BAND_PAGE[j] + v.base);
         mm[S.dct_curX] = (c.x - 40) & 255; mm[S.dct_texIndex] = c.tex; mm[S.dct_texI] = c.ti; mm[S.dct_texYStart] = c.sy; mm[S.dct_texYEnd] = c.ht; mm[S.dct_curY] = c.curY & 255; mm[S.dct_curY + 1] = c.curY >> 8;
         cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S._drawColumnTransparent; cpu.a = c.h; cpu.run([0x0300], 5e7); cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = S.cqoFlush; cpu.run([0x0300], 5e7);
@@ -68,10 +68,10 @@ if (mode === 'frames' && HR) {
     const { CPU } = await import('./tools/emu.mjs');
     const { overlayColumnHR } = await import('./tools/hrcheck.mjs');
     const { BAND_PAGE, NB } = await import('./generators/charhalf.mjs');
-    const m0 = Uint8Array.from(r.checkpoints[cps[0]].mem_0), m1 = new Uint8Array(65536); m1.set(r.checkpoints[cps[0]].mem_4000_7e, 0x4000);
+    const m0 = Uint8Array.from(r.checkpoints[cps[0]].mem_0), m1 = new Uint8Array(65536); m1.set(r.checkpoints[cps[0]].mem_4000_7e, 0x4000); m1.set(r.checkpoints[cps[0]].mem_400_7e ?? [], 0x0400);
     let cr = 0x0e; const cpu = new CPU(m0);
-    cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : a >= 0x4000 && (a < 0xd800 || a >= 0xdc00) && (cr & 0x40) ? m1[a] : m0[a]; };
-    cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a >= 0x4000 && (a < 0xd800 || a >= 0xdc00) && (cr & 0x40)) m1[a] = v; else m0[a] = v; };
+    cpu.rd = a => { a &= 0xffff; return a === 0xff00 ? cr : (cr & 0x40) && (a >= 0x4000 ? (a < 0xd800 || a >= 0xdc00) : a >= 0x0400) ? m1[a] : m0[a]; };
+    cpu.wr = (a, v) => { a &= 0xffff; v &= 255; if (a === 0xff00) cr = v; else if (a === 0xff01) cr = 0x3e; else if (a === 0xff02) cr = 0x7e; else if ((cr & 0x40) && (a >= 0x4000 ? (a < 0xd800 || a >= 0xdc00) : a >= 0x0400)) m1[a] = v; else m0[a] = v; };
     const goHits = []; const trace = []; const call = (pc, aa) => { cpu.sp = 0xee; cpu.push(0x02); cpu.push(0xff); cpu.pc = pc; cpu.a = aa ?? 0; trace.length = 0; try { cpu.run([0x0300], 5e7, c => { trace.push(c.pc); if (trace.length > 60) trace.shift(); if (c.pc === S.cqod_go) goHits.push({ cell: m0[S.cqCOL], k0: c.x, k1: m0[S.cqoK1], v: m0[S.cqoV], ra: m0[S.cqRA], rb: m0[S.cqRB], ht: m0[S.cqoHt], hh: m0[S.cqoH] }); }); } catch (e) { console.log('call failed:', e.message, 'trace', trace.map(p => p.toString(16)).join(' '), 'start', pc.toString(16), 'A', aa); throw e; } };
     m0[S.cqBack] = 0;     // the code draws into columns 0..39
     const codes = Array.from({ length: NB }, (_, j) => Array.from(m1.subarray(BAND_PAGE[j], BAND_PAGE[j] + 40)));

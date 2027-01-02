@@ -7,7 +7,7 @@ import { resolve } from 'path';
 const [specFile, out] = process.argv.slice(2);
 const L = (await import(pathToFileURL(resolve(specFile)).href)).default;
 const P = L.name + '__', err = [];
-const NSEC = 64, NVERT = 140, NEDGE = 200, NOBJ = 48;
+const NSEC = 64, NVERT = 160, NEDGE = 240, NOBJ = 48;
 if (L.sectors.length > NSEC || L.verts.length > NVERT || L.edges.length > NEDGE || L.objects.length > NOBJ) err.push('a table is over its size');
 L.sectors.forEach((s, i) => { if (s.verts.length > 8 || s.verts.length !== s.edges.length) err.push(`sector ${i}: up to 8 slots, one edge per vertex`); });
 // geometry
@@ -80,6 +80,10 @@ ${P}secretSectors:
 ${P}secNumVerts:
 ${lines(pad(L.sectors.map(s => s.verts.length), NSEC))}
 
+; the colour scheme of each sector (0-2: the global colours of the view, asm/charhalf.asm cqSchemes; the spec's color of a sector)
+${P}secColor:
+${lines(pad(L.sectors.map(s => s.color ?? 0), NSEC))}
+
 ; object data
 ${P}objXhi:
 ${lines(pad(L.objects.map(o => o.x), NOBJ))}
@@ -100,7 +104,7 @@ ${lines(pad(L.verts.map(p => p[0]), NVERT))}
 ${P}vertY:
 ${lines(pad(L.verts.map(p => p[1]), NVERT))}
 
-; edge data
+; edge data (edgeTex = type * 16 + appearance)
 ${P}edgeTex:
 ${lines(pad(L.edges.map(e => e.tex), NEDGE))}
 

@@ -23,6 +23,10 @@ PP_VOUT = 388
 PP_ROUT = 516	; and the distance the player is put at: a little further, so that the next frame's compare of an unmoved player does not touch again
 
 !segment BSS
+ppMoved:
+	!fill 1, 0	; a wall pushed the player in this call
+ppHop:
+	!fill 1, 0	; ppLocate: the hops left
 ppN:
 	!fill 1, 0	; the sectors to look at (the player's, and those his open portals lead to that the player's box overlaps): ppSec, a queue
 ppQ:
@@ -121,6 +125,7 @@ hyptab:
 _push_out:
 	lda #0
 	sta ppNW
+	sta ppMoved
 	sta ppQ
 	lda #12
 	sta ppNC
@@ -206,6 +211,88 @@ ppCnext:
 	inc ppK
 	jmp ppCl
 ppDone:
+	lda ppN
+	cmp #2
+	bcs ppLocate	; (the player's box touches a portal: see that the sector is the one the point is in)
+	lda ppMoved
+	bne ppLocate	; (or a push moved him: it can have carried him over a portal's line)
+	rts
+
+; ---- ppLocate: the sector of the player is the one his point is in. The sectors are convex, so the point is outside a sector when it is behind the line of one of its edges, wherever the edge's ends are (the
+; test of ppCross, a portal crossed between its ends, misses a point that has gone past an end, round a vertex where three sectors meet, and it takes the portals of the sectors the box touches as if the player were in
+; them). So: for each open portal of the player's sector, in order, if the point is behind its line (H < 0: ppEval, evMode 2) the sector across is the player's, its special is done, and the look goes round again,
+; at most 8 times (a point on a vertex of a fan can go round).
+ppLocate:
+	lda #8
+	sta ppHop
+ppLoc:
+	ldx _playerSector
+	lda secNumVerts,x
+	sta ppNv
+	lda secBaseLo,x
+	clc
+	adc #<slotVert
+	sta ptr1
+	lda secBaseHi,x
+	adc #>slotVert
+	sta ptr1+1
+	lda ptr1
+	clc
+	adc #<264
+	sta ptr2
+	lda ptr1+1
+	adc #>264
+	sta ptr2+1
+	lda ptr2
+	clc
+	adc #<264
+	sta ptr3
+	lda ptr2+1
+	adc #>264
+	sta ptr3+1
+	ldy #0
+ppLv:
+	lax (ptr1),y
+	lda vertX,x
+	sta pvx,y
+	lda vertY,x
+	sta pvy,y
+	iny
+	cpy ppNv
+	bne ppLv
+	ldy #0
+ppLe:
+	sty ppI
+	iny
+	cpy ppNv
+	bcc ppLj
+	ldy #0
+ppLj:
+	sty ppJ
+	ldy ppI
+	jsr ppOpen	; C set: an open portal
+	bcc ppLn
+	ldx #0	; (the slot 0: the walls of the push are done with)
+	jsr ppGeom
+	lda #2
+	sta evMode
+	ldx #0
+	jsr ppEval
+	bcs ppLhop
+ppLn:
+	ldy ppI
+	iny
+	cpy ppNv
+	bne ppLe
+	rts
+ppLhop:
+	ldy ppI
+	lda (ptr3),y
+	sta _playerSector
+	lax (ptr2),y
+	jsr _doEdgeSpecial
+	dec ppHop
+	jne ppLoc
 	rts
 
 ; ---- ppScan: A = a sector. Its vertices' outcodes, then each edge that is not out: a wall (a solid edge or a closed door) is kept, an open portal puts the sector across it in the queue
@@ -297,8 +384,8 @@ ppEj:
 	and #$0f
 	bne ppWall	; a closed door
 	lda edgeTex,x
-	and #$f8
-	cmp #$08
+	and #$f0
+	cmp #$20
 	jeq ppWall	; a window: its face blocks, the windowsill is never entered
 	ldx #0	; an open portal: is the sector across already in the queue?
 ppFind:
@@ -398,8 +485,8 @@ ppOpen:
 	and #$0f
 	bne ppOn
 	lda edgeTex,x
-	and #$f8
-	cmp #$08
+	and #$f0
+	cmp #$20
 	beq ppOn	; a window
 	sec
 	rts
@@ -493,8 +580,14 @@ ppEvR:
 	rts
 ppEvC:
 	lda evH+2	; a portal: only a player behind its line can have crossed it
-	bmi ppEv2
+	bmi ppEvC2
 	clc
+	rts
+ppEvC2:
+	lda evMode
+	cmp #2
+	jne ppEv2
+	sec	; (evMode 2, ppLocate: behind the line is all it asks, wherever the edge's ends are)
 	rts
 ppEv2:
 	; the logs of |ex|, |ey| and the length
@@ -610,6 +703,8 @@ ppQyp:
 	sta evQy
 ; ---- ppApply: the push of size evS (positive 16 bits) along (evQx, evQy)/128: the player moves by evS * q >> 7
 ppApply:
+	lda #1
+	sta ppMoved
 	lda evQx
 	ldy #0
 	jsr ppAp
